@@ -1,0 +1,97 @@
+# ClassIntel - Requirements v1
+
+DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18  |  STATUS: **Draft for the user's approval (Phase 0).**
+Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the user's words, [file] seen in a repo file, [inherited] taken from a sister add-on's docs, [inferred], [assumed].
+
+## 1. Product
+
+- ClassIntel: a class helper for **WoW Forever**, client 1.60.1, `## Interface: 16001`, Lua 5.1 [user]. Same family and look as GoldIntel, EmpireIntel, BiSIntel.
+- Addon folder `ClassIntel/`, global table `ClassIntel`, frames `ClassIntel*`, SavedVariables `ClassIntelDB` (per account) [proposed].
+- Slash: `/classintel` always; `/ci` only if no other add-on has it (BiSIntel's `/bis` rule) [proposed].
+- Licence MIT (repo LICENSE) [file].
+
+## 2. Who it is for
+
+- **A player on a class for the first time** [user]. Nothing is assumed.
+- **10-second rule** [user]: every screen must make sense to a brand-new player in under 10 seconds; "that outranks feature count".
+  - Each screen opens with one plain sentence that says what it is for.
+  - At most 7 rows visible before scrolling on the main view of a page.
+  - Every game word (DPS, aggro, CC, Seal, proc, mana, downtime, hit...) has a tooltip in plain words (a shared glossary, NFR-04).
+  - No numbers without a unit or a label ("weapon damage per second", not "DPS 14.2").
+
+## 3. Functional requirements
+
+### FR-KIT - "My kit"
+- FR-KIT-1: Read the character's spellbook, talents and level from the game; list each learned ability.
+- FR-KIT-2: Each ability shows: icon, name, **what it is for** in one plain line, and a role tag: **Damage, Survival, Crowd control, Healing, Tanking** [user], plus **Helps the group** (blessings, auras) and **Other** (travel, utility) [Claude, within D-001: a Paladin's blessings and auras fit none of the five].
+- FR-KIT-3: Group the list by role tag; the player can filter by tag.
+- FR-KIT-4: Hover shows the game's own spell tooltip, and our plain line with its source label.
+- FR-KIT-5: "New since last time": abilities learned since the last open are marked (needs a list of known spell IDs per character in saved data; see section 6).
+- FR-KIT-6: "Coming soon": the next 1-3 abilities the class learns by level, with the level (from our class table, source **guide**, or **game** if the client gives it; Evidence_Plan E-07).
+
+### FR-NOW - "How to play right now"
+- FR-NOW-1: A short priority list (3-7 lines) for the character's spec **at its current level**.
+- FR-NOW-2: Built from the WoWSims Forever level 60 rotation for the spec [user]; every action whose spell is not learned yet is dropped.
+- FR-NOW-3: Then leveling adjustments (mana and downtime, several mobs, no raid buffs), written by us from the leveling guides [user]. Each line carries its label: **sim** (from the WoWSims list, still learned), **guide** (a leveling change), or "guide-based" when no sim exists for this case.
+- FR-NOW-4: A "Several enemies" toggle switches to the multi-mob list (guide-based).
+- FR-NOW-5: Below level 10 (no talents, no spec yet) the page shows a class-level starter list and says so [inferred: Forever talents start at 10; Evidence E-04].
+- FR-NOW-6: Header line: "Based on: WoWSims level 60 list for <spec>, trimmed to what you know at level N, adjusted for leveling (guide)". At 60, a link to BiSIntel's rotation when BiSIntel is installed (Q-03).
+
+### FR-ROLE - Role cards
+- FR-ROLE-1: "Tanking as <class/spec>" and "Healing as <class/spec>", also for off-specs [user] (a Ret paladin tanking, a Feral druid healing).
+- FR-ROLE-2: Each card has three blocks [user]:
+  1. **You have** - abilities from this character's own spellbook that help that role.
+  2. **The real <spec> also has** - what the main spec for that role gets that this character lacks (talents, or spells learned later), with the level or talent.
+  3. **Tips** - 2-3 short tips, each with a source label.
+- FR-ROLE-3: A card for a role the class can't do says so in one line (for example a Rogue healing) [inferred].
+- FR-ROLE-4: A one-line honest verdict on top: "Fine for normal dungeons while leveling" / "Hard; tell your group" (guide-based).
+
+### FR-GEAR - Leveling gear hint
+- FR-GEAR-1: A simple, labelled estimate [user]: **weapon damage per second and your main stat first; Stamina and Spirit for less downtime**.
+- FR-GEAR-2: Hit counts a little: about 5% miss against same-level mobs [user]; shown as a short note, never as a cap to reach.
+- FR-GEAR-3: Shows the equipped weapon's damage per second and the spec's main stat; hovering an item in bags or a quest reward is **out of v1** (Q-06) to keep it lean.
+- FR-GEAR-4: At level 60 the page hands over to BiSIntel: if BiSIntel is loaded, a button opens BiSIntel's window for this spec through its interface (Q-02); if not, one line says BiSIntel does this. ClassIntel never shows its own level 60 gear list.
+- FR-GEAR-5: The page says "estimate, guide-based" in its header.
+
+### FR-WELCOME - First run
+- FR-WELCOME-1: On the first login with ClassIntel (per character), a small welcome shows: class, level, spec found (or "no spec yet, you get talents at level 10"), and one button per page; the right page is pre-selected [user].
+  - Below 10: My kit. 10 and up with a spec: How to play. 60: How to play, with the BiSIntel link.
+- FR-WELCOME-2: It never opens in combat; if login happens in combat it waits for combat end [inherited: Intel windows hide in combat].
+- FR-WELCOME-3: "Don't show again" (per character) and `/classintel welcome` to see it again.
+
+## 4. Non-functional requirements
+
+- NFR-01 **Display only** [user]: no casting, targeting, buying, clicking, keybinding or macro writing; no secure templates; no protected calls.
+- NFR-02 **Sources on every tip** [user]: label game / sim / guide; guide links shown as text the player can copy (the game can't open a browser).
+- NFR-03 **No guide text copied** [user]: our own words, a link to the guide.
+- NFR-04 Glossary: one table of plain-word tooltips shared by all pages.
+- NFR-05 Look: EmpireIntel Theme / Window / Table reused (MIT), credited [user].
+- NFR-06 Performance: nothing scanned in combat; the spellbook and talents are read on login, level up, spells changed and talent change events, then cached. No OnUpdate work while the window is closed.
+- NFR-07 Robust: every client call in `pcall`; a missing API shows "can't read this on your client" instead of an error, plus an `UNEXPECTED` line (standing orders section 7).
+- NFR-08 Privacy: no names, GUIDs, account names in the repo [user]; saved data holds only class, level, spec and spell IDs per character key.
+- NFR-09 English only in v1 [assumed, as BiSIntel].
+- NFR-10 Tests: headless tests on Lua 5.1 and 5.3 with a mock client (Plan M1).
+
+## 5. Out of scope for v1
+
+- Classes other than Paladin until the Paladin milestone passes its live gate (Plan.md).
+- Level 60 gear lists, enchants, consumables, sims (BiSIntel does these).
+- Talent build advice beyond naming the spec (Q-05).
+- PvP.
+- Any action on the player's behalf (NFR-01).
+
+## 6. Saved data (needs the user's approval, standing orders section 2)
+
+```
+ClassIntelDB = {
+  version = 1,
+  window  = { x, y, w, h, page },          -- shared by all characters
+  chars   = { ["<Name-Realm>"] = {   -- stays on the player's PC only; never in the repo (Q-08)
+    welcomeSeen = true, lastLevel = 23, knownSpells = { [id] = true }, multiMob = false } },
+}
+```
+
+## 7. Acceptance for v1 (Paladin)
+
+- A new Paladin at level 1, 10, 20, 40 and 60 (Holy, Protection, Retribution where talents allow) sees the right page on first run, a kit with every learned ability tagged, a priority list with only learned spells, two role cards and the gear hint, with no Lua error and no action taken for the player.
+- A tester new to Paladin answers "what is this page for?" in under 10 seconds on each page (the user's check in the live gate).

@@ -1,0 +1,38 @@
+# ClassIntel - Evidence plan
+
+DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. Which client calls must be proven on WoW Forever 1.60.1 before ClassIntel uses them. Nothing here is run until M1 is approved.
+
+**How:** a separate probe add-on, `ClassIntelCheck/` (the EmpireIntelCheck pattern). It runs every check in `pcall`, writes results to `ClassIntelCheckDB` (class, level and spell IDs only: no names, GUIDs or realm), and prints one summary line. The user plays normally, `/reload`s, and sends `WTF\Account\<account>\SavedVariables\ClassIntelCheck.lua`. First install of a new add-on folder: **full client restart** until `/reload` is seen to work for it (standing orders section 3).
+
+**Test characters:** a Paladin at level 1-9 (no talents), one at 10+ with points spent, and one at 60 if the user has one. A non-Paladin is a bonus (shows the class-agnostic parts work).
+
+## Already known (not re-proven, but re-checked by the probe)
+
+| Fact | Status | From |
+|---|---|---|
+| `C_SpellBook.IsSpellKnown(id)` works with one argument and returns true / false | observed on 1.60.1 | EmpireIntel EI-E-44 [inherited] |
+| Forever: one spec per class; talents are one trait tree split into groups (Holy / Protection / Retribution) | reported by the user to BiSIntel | BiSIntel Core.lua comment [inherited] |
+| Points per group via `C_Traits.GetGroupDisplayInfoByTreeID` + `C_Traits.GetGroupCurrencyInfo` (what Forever's own talent frame does) | used by BiSIntel | BiSIntel Core.lua [inherited] |
+| `C_SpecializationInfo.GetTalentInfo` errors on 1.60.1 and taints: **never call** | reported | BiSIntel Core.lua [inherited] |
+| Events listed above in Sources.md exist on 1.60.1 | file | BiSIntel tools/wow_events_1.60.1.txt [file] |
+
+## Checks
+
+| ID | Question | Calls tried (in order; first that works wins) | Pass when | If it fails |
+|---|---|---|---|---|
+| E-01 | Can we list the spellbook? | `C_SpellBook.GetNumSpellBookSkillLines` + `GetSpellBookSkillLineInfo` + `GetSpellBookItemInfo(i, Enum.SpellBookSpellBank.Player)`; old `GetNumSpellTabs` / `GetSpellTabInfo` / `GetSpellBookItemInfo(i, "spell")` | Every class ability on the character's action bars appears with a spell ID | Fall back to `IsSpellKnown` over our class table only |
+| E-02 | Ranks: does the book show every rank or only the highest? Which ID does `IsSpellKnown` want (rank 1 or current)? | E-01 list + `C_Spell.GetSpellSubtext`, `IsSpellKnown(rank1ID)`, `IsPlayerSpell` | We can map a WoWSims spell ID to "known" correctly for a rank-2+ spell | Match by spell name from `C_Spell.GetSpellInfo` |
+| E-03 | `IsSpellKnown` vs `IsPlayerSpell` for talent-granted spells (for example Holy Shock, Consecration) | both, on a talent spell | Both true when learned; false when not | Use the trait read (E-05) for talent spells |
+| E-04 | Do talents exist below level 10? What does the tree say with 0 points? | `C_ClassTalents.GetActiveConfigID`, `C_Traits.GetConfigInfo` | Below 10: no points, no error; 10+: a config ID | Show "no spec yet" |
+| E-05 | Points per group (spec detection) | `C_Traits.GetGroupDisplayInfoByTreeID`, `GetGroupCurrencyInfo`; else the sum of purchased ranks per group via `GetTreeNodes` / `GetNodeInfo` | The three group totals match the talent frame | Spec unknown; the player picks one on the welcome (stored, display only) |
+| E-06 | Which talents are bought, and their spell IDs (for role cards "you have / lacks") | `C_Traits.GetNodeInfo` -> `GetEntryInfo` -> `GetDefinitionInfo` (`spellID`) | Every bought talent gives a spell ID and rank | Role cards list spells only, not talents |
+| E-07 | Can the game tell us future spells (level learned)? | `C_SpellBook` future-spell flags in E-01 list (`isFuture` / item type "FUTURESPELL"), `C_Spell.GetSpellLevelLearned` | A level-5 Paladin's list holds spells for later levels with their level | "Coming soon" uses our class table (guide) |
+| E-08 | Tooltip for a spell ID | `GameTooltip:SetSpellByID(id)` | Tooltip shows on hover, no taint warning | Show our plain line only |
+| E-09 | Spell icon and name | `C_Spell.GetSpellInfo(id)` (table) / `GetSpellInfo` (old) / `C_Spell.GetSpellTexture` | Name and icon for every kit spell | Name only |
+| E-10 | Equipped weapon damage per second | `GetInventoryItemLink("player", 16/17/18)` + `C_Item.GetItemStats` / `GetItemStats` (`ITEM_MOD_DAMAGE_PER_SECOND_SHORT`); `UnitDamage` + `UnitAttackSpeed` as a cross-check | Matches the item tooltip's "damage per second" | Show `UnitDamage`-based figure, labelled estimate |
+| E-11 | Main stats | `UnitStat("player", 1..5)` | Matches the character pane | Hide the stat line |
+| E-12 | Events fire as expected | `SPELLS_CHANGED`, `LEARNED_SPELL_IN_SKILL_LINE`, `PLAYER_LEVEL_UP`, `TRAIT_CONFIG_UPDATED`, `PLAYER_TALENT_UPDATE`, `CHARACTER_POINTS_CHANGED` (counted while the user levels / respecs) | Each fires once or more on its action | Re-read on window open |
+| E-13 | BiSIntel present and readable at run time | `C_AddOns.IsAddOnLoaded("BiSIntel")`, `type(_G.BiSIntel)`; record which functions exist (no call) | Recorded; nothing called until Q-02 is decided | Text-only handoff |
+| E-14 | Combat and taint | Open/close the probe's frame in and out of combat; `InCombatLockdown()` | No `ADDON_ACTION_BLOCKED` / `FORBIDDEN` | Keep the window closed in combat (Intel default) |
+
+Output per check: `pass` / `fail` / `fallback used`, the call that worked, and a short value sample (spell IDs, counts). The M1 report lists each with tags [reported] (from the user's file).
