@@ -1,12 +1,19 @@
 # Third-party code and data
 
-ClassIntel is MIT. Policy: ClassIntel_Docs/CODE_STANDING_ORDERS.md (Part B section 8). Nothing is copied yet (Phase 0, docs only).
+ClassIntel is MIT. Policy: ClassIntel_Docs/CODE_STANDING_ORDERS.md (Part B section 8).
 
-## Planned (listed when copied, with commit and the licence file read)
+## Copied (MIT)
+
+| Source | Commit | Licence (file read) | What was copied | Where in ClassIntel |
+|---|---|---|---|---|
+| EmpireIntel (shawn571/EmpireIntel), same author | cfaa3eb | MIT (LICENSE) | Platform/UI.lua, UI/Theme.lua, UI/Table.lua (namespace and media path changed); Media/Icons.tga, Mark.tga, White8.tga; Tests/helpers/testlib.lua and fakeui.lua (unchanged) | ClassIntel/Platform/UI.lua, ClassIntel/UI/Theme.lua, ClassIntel/UI/Table.lua, ClassIntel/Media/, Tests/helpers/ |
+| EmpireIntel, same author | cfaa3eb | MIT (LICENSE) | UI/Window.lua adapted: frame, header, tab bar, close button, footer, grip, saved geometry | ClassIntel/UI/Window.lua |
+| GoldIntel (shawn571/GoldIntel), same author | b2d11ee | MIT (LICENSE) | the combat hide rule of UI/Window.lua (idea, rewritten) | ClassIntel/UI/Window.lua |
+
+## Planned
 
 | Source | Licence | What | Where |
 |---|---|---|---|
-| EmpireIntel (shawn571/EmpireIntel), same author | MIT | UI/Theme.lua, UI/Window.lua, UI/Table.lua, Platform/UI.lua (the Intel look) | ClassIntel/UI, ClassIntel/Platform (M1) |
 | WoWSims Forever (github.com/wowsims/forever) | MIT | Level 60 rotation data (spell IDs and order) per spec, imported by our own tool | ClassIntel data files (M3) |
 
 ## Read at run time only (optional; nothing copied)

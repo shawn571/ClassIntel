@@ -1,0 +1,310 @@
+local ADDON, CI = ...
+-- ClassIntel / UI / Window.lua                                                             (M1)
+--
+-- PURPOSE
+--   The main window: header (mark, title, the tabs My kit / How to play / Roles / Gear, close), one pane per tab,
+--   footer (who you are; the source key); movable, resizable with our own grip, size and position saved per
+--   character (Core/Store.lua); Escape closes it. It hides when combat starts and comes back when combat ends.
+--   Made on first open, never before. M1: each page shows its one plain sentence and says it comes in a later
+--   package; the pages are filled in M2..M5 (Plan.md).
+--
+--   W.Open(tab?) -> true | false, why        tab = 'kit' | 'play' | 'roles' | 'gear'
+--   W.Close() / W.Toggle() / W.IsShown() / W.Tab() / W.Show(tab)
+--
+-- ADAPTED from EmpireIntel EmpireIntel/UI/Window.lua at commit cfaa3eb (shawn571/EmpireIntel, MIT, same author;
+--   THIRD_PARTY.md): the frame, border, 36 px header and line, W.TabButton (the Intel tab bar), the icon close
+--   button, the footer line, the resize grip, the saved geometry (top-left corner against the screen's top-left).
+--   The combat hide follows GoldIntel UI/Window.lua (MIT, same author). The Plan tab, Up Next card, rows, Options
+--   and pickers of EmpireIntel are not taken.
+--
+-- RULES
+--   * Display only (NFR-01): no secure frame, no template, nothing done for the player.
+
+CI = CI or {}
+local P, T = CI.Platform, CI.Theme
+assert(P and P.UI and T and CI.Store, 'load order: Platform, Platform/UI, UI/Theme, Core/Store, UI/Window')
+local UI, S = P.UI, CI.Store
+
+local W = {}
+CI.Window = W
+W.NAME = 'ClassIntelMainWindow'
+W.TABS = {
+  { key = 'kit', label = 'My kit', line = 'What each of your abilities is for.', due = 'M2' },
+  { key = 'play', label = 'How to play', line = 'Do the first thing on this list you can. Then start again from the top.', due = 'M3' },
+  { key = 'roles', label = 'Roles', line = 'Can you tank or heal with this character?', due = 'M4' },
+  { key = 'gear', label = 'Gear', line = 'What to look for in new gear while leveling.', due = 'M5' },
+}
+W.DEFAULT_TAB = 'kit'
+W.tab = W.DEFAULT_TAB
+W.hiddenForCombat = false
+W.openAfterCombat = nil
+
+local function fill(parent, layer, color)
+  local t = UI.Texture(parent, layer)
+  if t then UI.Fill(t, color) end
+  return t
+end
+
+local function text(parent, font, size, color, justify, wrap)
+  local fs = UI.Text(parent, font, size)
+  if fs then
+    fs:SetJustifyH(justify or 'LEFT')
+    if fs.SetWordWrap then fs:SetWordWrap(wrap == true) end
+    fs:SetTextColor(color[1], color[2], color[3], color[4] or 1)
+  end
+  return fs
+end
+
+local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+
+--- The saved (or default) size and position, kept within the limits and the screen.
+function W.Geometry()
+  local s = S.Window() or {}
+  local D = T.WINDOW
+  local w = clamp(tonumber(s.w) or D.w, D.minW, D.maxW)
+  local h = clamp(tonumber(s.h) or D.h, D.minH, D.maxH)
+  local sw, sh = UI.ScreenSize()
+  w, h = math.min(w, math.max(D.minW, sw)), math.min(h, math.max(D.minH, sh))
+  if tonumber(s.x) and tonumber(s.y) then return { point = 'TOPLEFT', x = tonumber(s.x), y = tonumber(s.y), w = w, h = h } end
+  return { point = 'CENTER', x = 0, y = 0, w = w, h = h }
+end
+
+local function save()
+  local f = W.frame
+  if not f then return end
+  local left, top = f:GetLeft(), f:GetTop()
+  local _, sh = UI.ScreenSize()
+  local D = T.WINDOW
+  local g = { x = math.floor((left or 0) + 0.5), y = math.floor(((top or sh) - sh) + 0.5),
+    w = clamp(math.floor((f:GetWidth() or D.w) + 0.5), D.minW, D.maxW),
+    h = clamp(math.floor((f:GetHeight() or D.h) + 0.5), D.minH, D.maxH) }
+  local ok, why = S.SetWindow(g)
+  if not ok and not W.saidReadOnly then W.saidReadOnly = true; P.Print('window: ' .. tostring(why)) end
+end
+W.Save = save
+
+--- A tab of the Intel family's tab bar (EmpireIntel W.TabButton).
+function W.TabButton(parent, label)
+  local C = T.C
+  local b = UI.Create('Button', parent)
+  b:SetSize(T.TAB_W, T.TAB_H)
+  local bg = fill(b, 'BACKGROUND', C.switchBg)
+  if bg then bg:SetAllPoints(b) end
+  local hv = fill(b, 'BORDER', C.menuHover)
+  if hv then hv:SetAllPoints(b); hv:Hide() end
+  local fs = text(b, T.FONTS.title, T.SIZE.small, C.text, 'CENTER')
+  fs:SetPoint('CENTER', b, 'CENTER', 0, 0)
+  fs:SetText(label)
+  local o = { button = b, bg = bg, hover = hv, label = fs, on = false }
+  b:SetScript('OnEnter', function() if hv and not o.on then hv:Show() end end)
+  b:SetScript('OnLeave', function() if hv then hv:Hide() end; UI.HideTooltip() end)
+  function o.Set(on)
+    o.on = on
+    UI.Fill(o.bg, on and C.switchOn or C.switchBg)
+    local c = on and C.strong or C.text
+    fs:SetTextColor(c[1], c[2], c[3], 1)
+    if on and hv then hv:Hide() end
+  end
+  return o
+end
+
+local function tabDef(key)
+  for _, t in ipairs(W.TABS) do if t.key == key then return t end end
+end
+
+local function buildPane(pane, tdef)
+  local C = T.C
+  local head = text(pane, T.FONTS.title, T.SIZE.text, C.strong)
+  head:SetPoint('TOPLEFT', pane, 'TOPLEFT', T.PAD, -10)
+  head:SetText(tdef.line)
+  local body = text(pane, T.FONTS.rows, T.SIZE.text, C.muted)
+  body:SetPoint('TOPLEFT', head, 'BOTTOMLEFT', 0, -10)
+  body:SetText('This page is being built. It comes in a later test package.')
+  return { head = head, body = body }
+end
+
+local function footerText()
+  local who = P.Player()
+  local left = (who.classLoc or 'Your class') .. (who.level and (' - level ' .. who.level) or '')
+  return left, 'Sources: game / sim / guide'
+end
+
+local build
+
+--- Shows a tab (the window must exist).
+function W.Show(key)
+  if not W.frame or not W.panes or not W.panes[key] then return false end
+  W.tab = key
+  for k, pane in pairs(W.panes) do if k == key then pane:Show() else pane:Hide() end end
+  for k, b in pairs(W.tabs) do b.Set(k == key) end
+  S.SetPage(key)
+  W.Redraw()
+  return true
+end
+
+function W.Tab() return W.tab end
+
+--- Fills the footer (and, from M2, the shown page).
+function W.Redraw()
+  if not W.frame then return end
+  local l, r = footerText()
+  W.footLeft:SetText(l)
+  W.footRight:SetText(r)
+end
+
+--- Opens the window on a tab. In combat it waits for combat to end and says so.
+function W.Open(key)
+  if key ~= nil and not tabDef(key) then return false, 'no such page' end
+  key = key or S.Page() or W.tab or W.DEFAULT_TAB
+  if P.InCombat() then
+    W.openAfterCombat = key
+    P.Print('the window opens when combat ends.')
+    return false, 'combat'
+  end
+  if not W.frame then
+    local ok, f = pcall(build)
+    if not ok or not f then
+      UI.Unexpected('window', ok and 'could not be made' or f)
+      W.frame = nil
+      return false, 'window could not be made'
+    end
+  end
+  W.frame:Show()
+  W.Show(key)
+  return true
+end
+
+function W.Close()
+  W.openAfterCombat = nil
+  W.hiddenForCombat = false
+  if W.frame then W.frame:Hide() end
+end
+
+function W.IsShown() return W.frame ~= nil and W.frame:IsShown() == true end
+
+function W.Toggle(key)
+  if W.IsShown() and (key == nil or key == W.tab) then W.Close(); return true end
+  return W.Open(key)
+end
+
+--- Combat: hide the window when combat starts, bring it back when combat ends (GoldIntel's rule).
+function W.OnCombat(inCombat)
+  if inCombat then
+    if W.IsShown() then W.hiddenForCombat = true; W.frame:Hide() end
+  else
+    if W.hiddenForCombat then W.hiddenForCombat = false; W.Open(W.tab)
+    elseif W.openAfterCombat then local k = W.openAfterCombat; W.openAfterCombat = nil; W.Open(k) end
+  end
+end
+
+--- Puts the window back to its default size and place.
+function W.ResetGeometry()
+  local ok, why = S.ResetWindow()
+  if W.frame then
+    local g = W.Geometry()
+    W.frame:SetSize(g.w, g.h)
+    W.frame:ClearAllPoints()
+    W.frame:SetPoint(g.point, UI.Screen(), g.point, g.x, g.y)
+  end
+  return ok, why
+end
+
+build = function()
+  local C, D = T.C, T.WINDOW
+  local f = UI.Create('Frame')
+  if not f then return nil end
+  W.frame = f
+  f:Hide()
+  UI.ProbeFill(f)
+  local g = W.Geometry()
+  f:SetSize(g.w, g.h)
+  f:ClearAllPoints()
+  f:SetPoint(g.point, UI.Screen(), g.point, g.x, g.y)
+  f:SetFrameStrata('MEDIUM')
+  f:SetToplevel(true)
+  f:SetClampedToScreen(true)
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:RegisterForDrag('LeftButton')
+  f:SetScript('OnDragStart', function(self) self:StartMoving() end)
+  f:SetScript('OnDragStop', function(self) self:StopMovingOrSizing(); save() end)
+  local okR = pcall(function()
+    f:SetResizable(true)
+    if f.SetResizeBounds then f:SetResizeBounds(D.minW, D.minH, D.maxW, D.maxH)
+    else f:SetMinResize(D.minW, D.minH); f:SetMaxResize(D.maxW, D.maxH) end
+  end)
+  W.resizable = okR
+  if not okR then UI.Unexpected('resize', 'the client refused SetResizable; the window keeps a fixed size') end
+
+  W.edge = fill(f, 'BACKGROUND', C.border)
+  if W.edge then W.edge:SetAllPoints(f) end
+  W.bg = fill(f, 'BORDER', C.bg)
+  if W.bg then W.bg:SetPoint('TOPLEFT', f, 'TOPLEFT', 1, -1); W.bg:SetPoint('BOTTOMRIGHT', f, 'BOTTOMRIGHT', -1, 1) end
+
+  -- header
+  local mark = UI.Texture(f, 'ARTWORK')
+  if mark then mark:SetSize(16, 16); mark:SetPoint('TOPLEFT', f, 'TOPLEFT', 12, -10); UI.Icon(mark, T.ICON.route, C.accent) end
+  local title = text(f, T.FONTS.title, T.SIZE.title, C.strong)
+  title:SetPoint('LEFT', mark or f, mark and 'RIGHT' or 'LEFT', 8, 0)
+  title:SetText('ClassIntel')
+  W.title = title
+  W.tabs = {}
+  local prev = title
+  for _, tdef in ipairs(W.TABS) do
+    local b = W.TabButton(f, tdef.label)
+    b.button:SetPoint('LEFT', prev, 'RIGHT', prev == title and 14 or 2, 0)
+    b.button:SetScript('OnClick', function() W.Show(tdef.key) end)
+    W.tabs[tdef.key] = b
+    prev = b.button
+  end
+  local close = UI.Create('Button', f)
+  close:SetSize(20, 20)
+  close:SetPoint('TOPRIGHT', f, 'TOPRIGHT', -8, -8)
+  local cx = UI.Texture(close, 'ARTWORK')
+  if cx then cx:SetSize(12, 12); cx:SetPoint('CENTER', close, 'CENTER', 0, 0); UI.Icon(cx, T.ICON.close, C.muted) end
+  close:SetScript('OnClick', function() W.Close() end)
+  close:SetScript('OnEnter', function(self) UI.Tooltip(self, { { text = 'Close' }, { text = 'Open again with /classintel.' } }) end)
+  close:SetScript('OnLeave', function() UI.HideTooltip() end)
+  W.closeButton = close
+  local hl = fill(f, 'ARTWORK', C.line)
+  if hl then hl:SetHeight(1); hl:SetPoint('TOPLEFT', f, 'TOPLEFT', 1, -T.HEADER_H); hl:SetPoint('TOPRIGHT', f, 'TOPRIGHT', -1, -T.HEADER_H) end
+
+  -- one pane per tab, between the header and the footer
+  W.panes, W.pageText = {}, {}
+  for _, tdef in ipairs(W.TABS) do
+    local pane = UI.Create('Frame', f)
+    pane:SetPoint('TOPLEFT', f, 'TOPLEFT', 1, -(T.HEADER_H + 1))
+    pane:SetPoint('BOTTOMRIGHT', f, 'BOTTOMRIGHT', -1, T.FOOTER_H + 1)
+    pane:Hide()
+    W.panes[tdef.key] = pane
+    W.pageText[tdef.key] = buildPane(pane, tdef)
+  end
+
+  -- footer
+  local fl = fill(f, 'ARTWORK', C.line)
+  if fl then fl:SetHeight(1); fl:SetPoint('BOTTOMLEFT', f, 'BOTTOMLEFT', 1, T.FOOTER_H); fl:SetPoint('BOTTOMRIGHT', f, 'BOTTOMRIGHT', -1, T.FOOTER_H) end
+  W.footLeft = text(f, T.FONTS.rows, T.SIZE.small, C.muted)
+  W.footLeft:SetPoint('BOTTOMLEFT', f, 'BOTTOMLEFT', 12, 10)
+  W.footRight = text(f, T.FONTS.rows, T.SIZE.small, C.muted, 'RIGHT')
+  W.footRight:SetPoint('BOTTOMRIGHT', f, 'BOTTOMRIGHT', -26, 10)
+
+  if W.resizable then
+    local grip = UI.Create('Button', f)
+    grip:SetSize(16, 16)
+    grip:SetPoint('BOTTOMRIGHT', f, 'BOTTOMRIGHT', -2, 2)
+    local gt = UI.Texture(grip, 'OVERLAY')
+    if gt then gt:SetAllPoints(grip); UI.Icon(gt, T.ICON.grip, C.dim) end
+    grip:SetScript('OnMouseDown', function() f:StartSizing('BOTTOMRIGHT') end)
+    grip:SetScript('OnMouseUp', function() f:StopMovingOrSizing(); save(); W.Redraw() end)
+    W.grip = grip
+  end
+  f:SetScript('OnHide', function() UI.HideTooltip() end)
+  UI.CloseOnEscape(f, W.NAME)
+  return f
+end
+
+--- Forgets the window (tests).
+function W.Reset()
+  W.frame, W.panes, W.tabs, W.pageText, W.saidReadOnly = nil, nil, nil, nil, nil
+  W.tab, W.hiddenForCombat, W.openAfterCombat = W.DEFAULT_TAB, false, nil
+end

@@ -1,6 +1,6 @@
 # ClassIntel - Requirements v1
 
-DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18  |  STATUS: **Draft for the user's approval (Phase 0).**
+DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18  |  STATUS: **Approved (D-002, 2026-12-18).**
 Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the user's words, [file] seen in a repo file, [inherited] taken from a sister add-on's docs, [inferred], [assumed].
 
 ## 1. Product
@@ -35,7 +35,8 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - FR-NOW-3: Then leveling adjustments (mana and downtime, several mobs, no raid buffs), written by us from the leveling guides [user]. Each line carries its label: **sim** (from the WoWSims list, still learned), **guide** (a leveling change), or "guide-based" when no sim exists for this case.
 - FR-NOW-4: A "Several enemies" toggle switches to the multi-mob list (guide-based).
 - FR-NOW-5: Below level 10 (no talents, no spec yet) the page shows a class-level starter list and says so [inferred: Forever talents start at 10; Evidence E-04].
-- FR-NOW-6: Header line: "Based on: WoWSims level 60 list for <spec>, trimmed to what you know at level N, adjusted for leveling (guide)". At 60, a link to BiSIntel's rotation when BiSIntel is installed (Q-03).
+- FR-NOW-6: Header line: "Based on: WoWSims level 60 list for <spec>, trimmed to what you know at level N, adjusted for leveling (guide)".
+- FR-NOW-7 (D-002 Q-03): at level 60 with BiSIntel installed, the page shows only an "Open BiSIntel" button; our own short list only when BiSIntel is missing.
 
 ### FR-ROLE - Role cards
 - FR-ROLE-1: "Tanking as <class/spec>" and "Healing as <class/spec>", also for off-specs [user] (a Ret paladin tanking, a Feral druid healing).
@@ -80,14 +81,17 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - PvP.
 - Any action on the player's behalf (NFR-01).
 
-## 6. Saved data (needs the user's approval, standing orders section 2)
+## 6. Saved data (approved, D-002 Q-08)
+
+`## SavedVariablesPerCharacter: ClassIntelCharDB` (no account-wide file, no character keys):
 
 ```
-ClassIntelDB = {
+ClassIntelCharDB = {
   version = 1,
-  window  = { x, y, w, h, page },          -- shared by all characters
-  chars   = { ["<Name-Realm>"] = {   -- stays on the player's PC only; never in the repo (Q-08)
-    welcomeSeen = true, lastLevel = 23, knownSpells = { [id] = true }, multiMob = false } },
+  window  = { x, y, w, h },   -- top-left corner against the screen's top-left
+  page    = 'kit',            -- the last page shown
+  welcomeSeen = true,         -- M2
+  lastLevel = 23, knownSpells = { [id] = true }, multiMob = false,   -- M2/M3
 }
 ```
 
