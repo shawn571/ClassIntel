@@ -1,0 +1,119 @@
+# ClassIntel - UI mockups (in words)
+
+DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. Look: EmpireIntel Theme / Window / Table (dark surface, 36 px header, mode-button tabs, 22 px rows, footer line). Example character: a level 24 Retribution Paladin. Every underlined word = tooltip from the glossary.
+
+## Window frame (all pages)
+
+```
++--------------------------------------------------------------------------+
+| [mark] ClassIntel   [My kit] [How to play] [Roles] [Gear]          [?] [x] |
+|--------------------------------------------------------------------------|
+| <one plain sentence: what this page is for>                               |
+| <page body>                                                               |
+|--------------------------------------------------------------------------|
+| Paladin - Retribution - level 24     Sources: game / sim / guide   (grip) |
++--------------------------------------------------------------------------+
+```
+- `[?]` opens a short "How to read this" page and the glossary.
+- Footer: who you are, and the source label key. The window hides in combat and comes back after.
+
+## 1. First-run welcome (small, centred, 360 x 220)
+
+```
++-----------------------------------------------+
+| Welcome to ClassIntel                     [x] |
+|                                               |
+| You are a level 24 Paladin.                   |
+| Your talents say: Retribution (damage).       |
+|                                               |
+| Start here:  [ How to play right now ]  <- lit|
+| Also:        [ My kit ]  [ Roles ]  [ Gear ]  |
+|                                               |
+| [ ] Don't show this again      /classintel    |
++-----------------------------------------------+
+```
+- Below 10: "You get talents at level 10. Until then, here is what your abilities do." -> [My kit] lit.
+- At 60: [How to play] lit, plus "For gear at 60, see BiSIntel."
+
+## 2. My kit
+
+```
+What each of your abilities is for.          Show: [All] Damage Survival CC Healing Tanking Group
+---------------------------------------------------------------------------------------------
+DAMAGE
+ [icon] Seal of Command      Makes your weapon hits deal extra Holy damage.      game   NEW
+ [icon] Judgement            Spends your Seal for a burst of damage.             game
+SURVIVAL
+ [icon] Divine Protection    A few seconds where enemies can't hurt you.         guide
+HEALING
+ [icon] Holy Light           A slow, big heal. Use between fights.               game
+GROUP HELP
+ [icon] Blessing of Might    Your (or a friend's) attacks hit harder.            game
+---------------------------------------------------------------------------------------------
+Coming soon: <next spell> at 26, <next spell> at 28                                   game or guide
+```
+- Hover a row: the game's spell tooltip, then our line and its source.
+- NEW = learned since you last opened ClassIntel.
+- (Spell names above are placeholders for the layout; the real list comes from the spellbook, E-01.)
+
+## 3. How to play right now
+
+```
+Do the first thing on this list you can. Then start again from the top.
+Based on: WoWSims level 60 list for Retribution, trimmed to level 24, adjusted for leveling.
+                                                          [ One enemy ] [ Several enemies ]
+---------------------------------------------------------------------------------------------
+ 1. Keep a Seal on.                                                         sim
+ 2. Judge when it's ready, then put the Seal back.                          sim
+ 3. Between fights: sit and drink when mana is under half.                  guide
+ 4. Keep Blessing of Might on yourself.                                     guide
+---------------------------------------------------------------------------------------------
+Why some lines are missing: you'll learn them later (see My kit > Coming soon).
+```
+- At most 7 lines. "Several enemies" swaps in the guide-based multi-mob list.
+- Holy at 60 shows "WoWSims has only a test list for Holy" (R-1).
+
+## 4. Roles (two cards side by side; a third tab-button picks the spec card when more than one spec fits)
+
+```
+Can you tank or heal with this character?
+
++------------------------------------+ +------------------------------------+
+| TANKING as Retribution Paladin     | | HEALING as Retribution Paladin     |
+| OK for easy dungeons while leveling| | OK for easy dungeons; you'll run   |
+| (guide)                            | | out of mana fast (guide)           |
+|                                    | |                                    |
+| You have                           | | You have                           |
+|  [i] Righteous Fury  more threat   | |  [i] Holy Light   big slow heal     |
+|  [i] Seal of Fury    taunt + guard | |  [i] Flash of Light quick heal     |
+| A Protection Paladin also has      | | A Holy Paladin also has            |
+|  [i] Holy Shield (talent)          | |  [i] Holy Shock (talent)           |
+| Tips                               | | Tips                               |
+|  - Pull one group at a time. guide | |  - Ask the group to wait for mana. |
+|  - ...                             | |  - ...                             |
++------------------------------------+ +------------------------------------+
+```
+- Spell names are layout examples; real content from the spellbook and our Paladin table, checked against the game (R-2).
+
+## 5. Gear
+
+```
+What to look for in new gear while leveling. (Estimate, guide-based.)
+---------------------------------------------------------------------------------------------
+ 1. A better weapon first: higher "damage per second".  Yours now: 18.4                game
+ 2. Then Strength (your main stat).                      Yours now: 61                  game
+ 3. Stamina and Spirit: less time sitting between fights.                               guide
+ Note: hit chance helps a little (you miss about 5% against same-level enemies).        guide
+---------------------------------------------------------------------------------------------
+At 60: BiSIntel lists the best gear for your spec.   [ Open BiSIntel ]  (or: "Install BiSIntel")
+```
+
+## 10-second check per page (for the live gate)
+
+| Page | The question a new player should answer in 10 s |
+|---|---|
+| Welcome | "What should I open first?" |
+| My kit | "What does this button do?" |
+| How to play | "What do I press next?" |
+| Roles | "Can I tank or heal this dungeon?" |
+| Gear | "Is this new weapon better?" |
