@@ -34,7 +34,7 @@ W.NAME = 'ClassIntelMainWindow'
 W.TABS = {
   { key = 'home', ready = true },   -- D-011: Home is the first tab, always there, and /classintel opens on it
   { key = 'kit', ready = true },
-  { key = 'play', ready = false },
+  { key = 'play', ready = true },    -- M3
   { key = 'roles', ready = false },
   { key = 'gear', ready = false },
 }

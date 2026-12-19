@@ -65,6 +65,28 @@ L.KIT_NEW = 'NEW'
 L.KIT_NEW_RANK = 'NEW RANK'
 L.KIT_TIP_NEW_RANK = 'NEW RANK: you learned a higher rank of this since you last played this character.'
 L.KIT_RANK = '%s (Rank %s)'
+-- How to play right now (M3, FR-NOW)
+L.PLAY_BASED = 'Based on: the WoWSims level 60 list for %s, trimmed to what you know at level %s, changed for leveling (guide).'
+L.PLAY_BASED_TEST = 'WoWSims has only a test list for %s, so this one may be weaker.'
+L.PLAY_STARTER = 'You get talents at level 10. Until then, these steps are for you (guide).'
+L.PLAY_NOSPEC = 'Your talents do not point to one spec yet, so these are the first steps (guide).'
+L.PLAY_UNSUPPORTED = 'ClassIntel supports %s for now. How to play for your class comes later.'
+L.PLAY_MODE = { single = 'One enemy', multi = 'Several enemies', solo = 'Alone', group = 'In a group' }
+L.PLAY_MODE_TIP = {
+  single = 'The steps for fighting one enemy at a time.',
+  multi = 'The steps when two or more enemies fight you at once.',
+  solo = 'The steps when you fight alone.',
+  group = 'The steps when you heal a group.',
+}
+L.PLAY_MISSING_ONE = '1 spell of the level 60 list comes later. See My kit, Trainer.'
+L.PLAY_MISSING = '%s spells of the level 60 list come later. See My kit, Trainer.'
+L.PLAY_NONE = 'No step fits yet: you do not know the spells for it.'
+L.PLAY_BIS = 'At level 60, BiSIntel shows the full rotation for your spec.'
+L.PLAY_BIS_BUTTON = 'Open BiSIntel'
+L.PLAY_BIS_TYPE = 'Type /bisintel to open it.'
+L.PLAY_TIP_SIM = 'This step is in the WoWSims level 60 list for your spec. The words are ours.'
+L.PLAY_TIP_GUIDE = 'A leveling change, from %s (%s). The words are ours.'
+
 -- the Trainer section at the top of My kit (D-012 UX change), and its line on Home
 L.TRAINER_HEAD = 'TRAINER'
 L.TRAINER_READY = 'Ready now'
@@ -73,6 +95,7 @@ L.TRAINER_LEVEL = 'level %s'
 L.TRAINER_VISIT = 'Visit your class trainer once, and ClassIntel lists here what you can learn now and next.'
 L.TRAINER_NOTHING_READY = 'Nothing new to learn at your trainer right now.'
 L.TRAINER_NOTHING_SOON = 'Nothing more on your trainer\'s list.'
+L.TRAINER_NOTHING = 'Nothing new to learn now, and nothing more on the list.'
 L.TRAINER_CHANGED = 'Your talents changed since your last trainer visit. Visit your trainer again to see what you can learn now.'
 L.TRAINER_TIP_READY = 'Your class trainer teaches this now.'
 L.TRAINER_TIP_SOON = 'Your class trainer teaches this at level %s.'
@@ -95,6 +118,7 @@ L.WELCOME_NONE = 'You have talent points to spend. Open your talents to choose w
 L.WELCOME_SPLIT = 'Your talent points are split evenly (%s), so you have no main spec yet.'
 L.WELCOME_UNREADABLE = 'ClassIntel cannot read your talents on this client.'
 L.WELCOME_START = 'Start here: what each of your abilities is for.'
+L.WELCOME_START_PLAY = 'Start here: what to do, in order, at your level.'
 L.WELCOME_UNSUPPORTED = 'ClassIntel supports %s for now. More classes come later.'
 L.WELCOME_UNSUPPORTED_KIT = 'You can still open My kit to see your abilities with the game\'s own text.'
 L.WELCOME_HINT = 'Open ClassIntel any time with /classintel.'

@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""ClassIntel / tools / import_wowsims.py (M3, D-002 Q-12; our own reader, written fresh, MIT)
+
+Reads the pinned WoWSims Forever Paladin rotation files from a local checkout and writes
+ClassIntel/Data/Rotations.lua: for each spec, the spells of the level 60 priority list in order (first use kept),
+plus the opener (prepull) spells, the file's path and sha256 and the commit.
+
+  python3 tools/import_wowsims.py WOWSIMS_DIR            write Data/Rotations.lua
+  python3 tools/import_wowsims.py WOWSIMS_DIR --check    exit 1 when a file's sha256 or the output differs
+
+Only the order of spell names is taken; WoWSims' conditions are not translated. Items, movement, item swaps,
+sequences and comment lines are skipped. Holy has no .siml list at the pinned commit: its list is the priorityList
+of builds/holy_testing.build.json ("test build", D-002 Q-12), read by spell ID.
+"""
+import hashlib, json, os, re, subprocess, sys
+
+COMMIT = '784897e1083b0a2cb0cc1bba9c969c92bdd29cf6'
+FILES = {
+    'retribution': ('ui/specs/paladin/retribution/apls/default.apl.siml', 'siml', False),
+    'protection': ('ui/specs/paladin/protection/apls/default.apl.siml', 'siml', False),
+    'holy': ('ui/specs/paladin/holy/builds/holy_testing.build.json', 'build', True),
+}
+# spell IDs in the Holy build -> the game's English name (sim/paladin/holy/holy_test.go names the Forever ones)
+HOLY_IDS = {1328548: 'Oath of Light', 1311595: "Light's Vigil", 25903: 'Holy Shock', 20216: 'Divine Favor',
+            10329: 'Holy Light', 19943: 'Flash of Light'}
+SMALL = {'of', 'the'}
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ClassIntel', 'Data', 'Rotations.lua')
+
+
+def title(snake):
+    words = snake.split('_')
+    return ' '.join(w if (i > 0 and w in SMALL) else w.capitalize() for i, w in enumerate(words))
+
+
+def parse_siml(text):
+    """-> (prepull spell names, priority spell names), first use kept, groups expanded in place."""
+    blocks, cur = {}, None
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        if not line.strip() or line.lstrip().startswith('//'):
+            continue
+        m = re.match(r'^(prepull|priority):\s*$', line) or re.match(r'^group "([^"]+)":\s*$', line)
+        if m:
+            cur = m.group(1) if m.re.pattern.startswith('^(') else 'group:' + m.group(1)
+            blocks[cur] = []
+            continue
+        if not line.startswith(' '):
+            cur = None
+            continue
+        if cur is None or not re.match(r'^ {2}\S', line):
+            continue                                   # a condition's continuation line
+        blocks[cur].append(line.strip())
+
+    def casts(block, seen_groups=()):
+        out = []
+        for item in blocks.get(block, []):
+            item = re.sub(r'^-?[\d.]+s\s+', '', item)  # prepull time
+            m = re.match(r'^cast ([a-z_]+)\b', item)
+            if m:
+                out.append(title(m.group(1)))
+                continue
+            g = re.match(r'^group "([^"]+)"', item)
+            if g and g.group(1) not in seen_groups:
+                out += casts('group:' + g.group(1), seen_groups + (g.group(1),))
+        return out
+
+    def first(lst):
+        seen, out = set(), []
+        for x in lst:
+            if x not in seen:
+                seen.add(x); out.append(x)
+        return out
+    return first(casts('prepull')), first(casts('priority'))
+
+
+def parse_build(text):
+    d = json.loads(text)
+    rot = d['player']['rotation']
+    def ids(action, out):
+        if not isinstance(action, dict):
+            return
+        cs = action.get('castSpell')
+        if cs and 'spellId' in cs.get('spellId', {}):
+            out.append(cs['spellId']['spellId'])
+        for seq in ('strictSequence', 'sequence'):
+            for a in action.get(seq, {}).get('actions', []):
+                ids(a, out)
+    pre, pri = [], []
+    for a in rot.get('prepullActions', []):
+        ids(a.get('action'), pre)
+    for a in rot.get('priorityList', []):
+        ids(a.get('action'), pri)
+    def names(lst):
+        out = []
+        for i in lst:
+            n = HOLY_IDS.get(i)
+            if n is None:
+                raise SystemExit('unknown Holy spell ID %s: add it to HOLY_IDS from the sim source' % i)
+            if n not in out:
+                out.append(n)
+        return out
+    return names(pre), names(pri)
+
+
+def lua_list(names):
+    return '{ ' + ', '.join(json.dumps(n) for n in names) + ' }'
+
+
+def build(root):
+    specs = []
+    for key in ('holy', 'protection', 'retribution'):
+        path, kind, test = FILES[key]
+        data = open(os.path.join(root, path), 'rb').read()
+        sha = hashlib.sha256(data).hexdigest()
+        pre, pri = (parse_siml if kind == 'siml' else parse_build)(data.decode('utf-8'))
+        specs.append((key, path, sha, test, pre, pri))
+    lines = [
+        'local ADDON, CI = ...',
+        '-- ClassIntel / Data / Rotations.lua: GENERATED by tools/import_wowsims.py, do not edit by hand.',
+        '-- From WoWSims Forever (github.com/wowsims/forever, MIT; THIRD_PARTY.md) at commit ' + COMMIT + '.',
+        '-- The level 60 priority list of each Paladin spec: spell names in order (first use kept); conditions are not',
+        '-- taken. WoWSims sims level 60 only (sim/core/constants.go CharacterLevel = 60). holy: a "test build" list.',
+        'CI = CI or {}',
+        'CI.Data = CI.Data or {}',
+        'CI.Data.ROTATIONS = {',
+        '  commit = %s,' % json.dumps(COMMIT),
+        '  PALADIN = {',
+    ]
+    for key, path, sha, test, pre, pri in specs:
+        lines.append('    %s = { file = %s, sha256 = %s, test = %s,' % (key, json.dumps(path), json.dumps(sha), 'true' if test else 'false'))
+        lines.append('      opener = %s,' % lua_list(pre))
+        lines.append('      priority = %s },' % lua_list(pri))
+    lines += ['  },', '}', '']
+    return '\n'.join(lines), specs
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__); return 2
+    root = argv[1]
+    try:
+        head = subprocess.run(['git', '-C', root, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        head = ''
+    if head and head != COMMIT:
+        print('warning: the checkout is at %s, the pin is %s' % (head, COMMIT))
+    text, specs = build(root)
+    for key, path, sha, test, pre, pri in specs:
+        print('%-12s %s %s  opener %d, priority %d%s' % (key, sha[:16], path, len(pre), len(pri), '  (test build)' if test else ''))
+    if '--check' in argv:
+        cur = open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
+        if cur != text:
+            print('check: Data/Rotations.lua differs from the pinned files'); return 1
+        print('check: Data/Rotations.lua matches the pinned files'); return 0
+    with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text)
+    print('wrote', os.path.relpath(OUT))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

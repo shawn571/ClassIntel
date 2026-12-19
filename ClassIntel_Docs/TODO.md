@@ -1,11 +1,10 @@
 # TODO
 
-## After the M2 fix 4 test (0.2.4-m2)
-- Read `mobLog` (saved, errors, secretAPI) and `mobs[n].secret`; record whether `issecretvalue` / `canaccessvalue` exist on Forever (D-012).
-- Read the E-16 chat lines at login and after /reload: if "not read" then a count, the login timing was the cause.
-- Trainer section and Home line on the Paladin 60, including a dual-spec switch; the Warrior's row count.
-- 0.2.3-alpha1 is not cut (D-012). The next alpha waits for a passing test and the A-8(f) review.
-- The user decides on merging the M2 PR. M3 not started.
+## After the M3 test (0.3.0-m3)
+- How to play at several levels (below 10, 10-20, 40+, 60) and on all three specs; Several enemies; Holy Alone / In a group; 60 with and without BiSIntel.
+- Carried from D-013: Paladin trainer visit (no Holy Shield / Holy Shock in Ready now, each spell once); dual-spec switch with My kit open; the row-count fix.
+- Each guide step against the game tooltip (Plan R-2); report any that disagree.
+- No CurseForge alpha until M3 is tested (D-013). The user decides on merging the M3 PR. M4 not started.
 
 ## Queued after M2 is approved (D-009 point 8)
 - Talent plan Phase 0, docs only, no code until approved: sources (game / sim / guide), clean-room process in two sessions (principles from guides; orders from principles plus game data), scope (Solo and Dungeon plan per spec, next point with a reason, "off plan" note; no auto-learn, no clicking, no stat weights), feasibility of a WoWSims fork against our own small model (effort, accuracy, upkeep, sessions; a recommendation), a Paladin Ret example. Never read Sharpie's builds or code. Base stats evidence: D-009 point 7.

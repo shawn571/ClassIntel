@@ -281,7 +281,7 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     for _, r in ipairs(CI.KitPage.rows) do
       if r.button.shown and r.item then
         local k = r.item.kind
-        if k == 'trainerHead' then out[#out + 1] = 'H:' .. r.head.text
+        if k == 'trainerHead' then out[#out + 1] = 'H:' .. r.head.text .. (r.note.shown and r.note.text ~= '' and (' ' .. r.note.text) or '')
         elseif k == 'trainerSub' then out[#out + 1] = 'S:' .. r.head.text
         elseif k == 'trainerNote' then out[#out + 1] = 'N:' .. r.note.text
         elseif k == 'train' then out[#out + 1] = 'R:' .. r.name.text .. ' | ' .. r.line.text end
@@ -329,7 +329,8 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     W.env.C_SpellBook.IsSpellKnown = function(id) return id == 19750 end
     T.eq(#CI.Trainer.Lists().ready, 0)
     W:slash('/classintel', 'kit')
-    T.truthy(section(CI):find('S:Ready now\nN:Nothing new to learn at your trainer right now.', 1, true))
+    T.eq(section(CI), 'H:TRAINER Nothing new to learn now, and nothing more on the list.')    -- D-013 nit 2: one line
+    T.eq(CI.KitPage.lines[2].kind, 'role')
   end)
   T.it('a level up moves a "coming soon" spell to "ready now"', function()
     local W, CI = session(); trainer(W, { { 'Exorcism', 'unavailable', 26, 879 } })
@@ -659,11 +660,13 @@ T.describe('ClassIntel M2 fix 3: Home and its first-run welcome (D-011)', functi
   T.it('a page button opens that page; Home lists only ready pages', function()
     local W, CI = session()
     enter(W, true, false)
-    for _, k in ipairs({ 'play', 'roles', 'gear' }) do T.falsy(CI.Home.pageButtons[k].button.shown, k) end
-    T.truthy(CI.Home.pageButtons.kit.button.shown)
-    T.eq(CI.Home.pageLines.kit.text, CI.L.WELCOME_START)
+    for _, k in ipairs({ 'roles', 'gear' }) do T.falsy(CI.Home.pageButtons[k].button.shown, k) end
+    T.truthy(CI.Home.pageButtons.kit.button.shown); T.truthy(CI.Home.pageButtons.play.button.shown)
+    T.eq(CI.Home.pageLines.play.text, CI.L.WELCOME_START_PLAY)           -- level 24 Retribution: start on How to play
+    T.eq(CI.Home.pageLines.kit.text, CI.L.PAGES.kit.line)
+    T.truthy(CI.Home.pageButtons.play.on); T.falsy(CI.Home.pageButtons.kit.on)
     CI.Home.startButton.button.scripts.OnClick()
-    T.eq(CI.Window.Tab(), 'kit'); T.falsy(CI.Welcome.IsShown())
+    T.eq(CI.Window.Tab(), 'play'); T.falsy(CI.Welcome.IsShown())
     for _, t in ipairs(CI.Window.TABS) do t.ready = true end          -- as a later version will
     CI.Window.Show('home')
     T.truthy(CI.Home.pageButtons.roles.button.shown)
@@ -761,10 +764,11 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
   end
   for _, size in ipairs({ { 640, 440 }, { 520, 320 } }) do
     for _, who in ipairs({ { 'Paladin', nil }, { 'Warrior', WAR } }) do
-      T.it(who[1] .. ' at ' .. size[1] .. 'x' .. size[2] .. ': Home and My kit, every text wraps or fits', function()
+      T.it(who[1] .. ' at ' .. size[1] .. 'x' .. size[2] .. ': Home, My kit and How to play, every text wraps or fits', function()
         local W, CI, ui = session(who[2], { version = 1, window = { x = 0, y = 0, w = size[1], h = size[2] } })
         W:slash('/classintel'); checkFonts(ui, who[1] .. ' Home')
         W:slash('/classintel', 'kit'); checkFonts(ui, who[1] .. ' My kit')
+        W:slash('/classintel', 'play'); checkFonts(ui, who[1] .. ' How to play')
       end)
     end
   end

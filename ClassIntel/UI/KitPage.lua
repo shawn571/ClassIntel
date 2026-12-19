@@ -52,6 +52,8 @@ function KP.TrainerLines(player)
   local l = Tr.Lists(player)
   local out = { { kind = 'trainerHead' } }
   if not l.has then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_VISIT }; return out, l end
+  -- D-013 nit 2: nothing to learn now and nothing on the list: one line, the heading with its note
+  if not l.changed and #l.ready == 0 and #l.soon == 0 then out[1].note = L.TRAINER_NOTHING; return out, l end
   out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_READY }
   if l.changed then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_CHANGED }
   elseif #l.ready == 0 then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_NOTHING_READY } end
@@ -119,7 +121,7 @@ local function trainerHeadTip(owner)
 end
 
 -- columns of a row (D-011 bug 3: the line wraps and the row grows to fit it, never cut with "...")
-KP.COL = { icon = 14, name = 38, nameW = 166, new = 208, line = 262, sourceW = 48 }
+KP.COL = { icon = 14, name = 38, nameW = 166, new = 208, line = 262, sourceW = 48, headNote = 96 }
 
 local function makeRow(list)
   local C = T.C
@@ -327,7 +329,8 @@ function KP.DrawRows()
       local function vis(fs, on) if fs then if on then fs:Show() else fs:Hide() end end end
       vis(r.name, spell or train); vis(r.new, spell); vis(r.line, spell or train); vis(r.source, spell or train)
       vis(r.icon, spell or train); vis(r.head, k == 'role' or k == 'trainerHead' or k == 'trainerSub')
-      vis(r.note, k == 'trainerNote')
+      vis(r.note, k == 'trainerNote' or (k == 'trainerHead' and item.note ~= nil))
+      if r.note then r.note:ClearAllPoints(); r.note:SetPoint('TOPLEFT', r.button, 'TOPLEFT', k == 'trainerHead' and KP.COL.headNote or KP.COL.name, -4) end
       if spell then
         local a = item.a
         r.name:SetWidth(KP.COL.nameW); r.name:SetText(a.name)
@@ -348,7 +351,9 @@ function KP.DrawRows()
       else
         local C = T.C
         local color, label = C.accent, nil
-        if k == 'trainerHead' then color, label = C.gold, L.TRAINER_HEAD
+        if k == 'trainerHead' then
+          color, label = C.gold, L.TRAINER_HEAD
+          if item.note then r.note:SetWidth(KP.noteW - (KP.COL.headNote - KP.COL.name)); r.note:SetText(item.note); r.note:SetHeight(h - 6) end
         elseif k == 'trainerSub' then color, label = C.soft, item.text
         else label = string.upper(Gl.ROLE[item.role].label) end
         r.head:ClearAllPoints()

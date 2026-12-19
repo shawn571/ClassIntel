@@ -120,6 +120,22 @@ function G.Subtext(id)
 end
 
 --- true / false, or nil when the client can't be asked.
+--- Is another add-on loaded (C_AddOns.IsAddOnLoaded, then the old global)?
+function G.AddonLoaded(name)
+  local v = P.CallIn('C_AddOns', 'IsAddOnLoaded', name)
+  if v == nil then v = P.Call('IsAddOnLoaded', name) end
+  return v == true or v == 1
+end
+
+--- Opens BiSIntel's window by its own slash command handler (D-002 Q-03; BiSIntel has no documented interface yet,
+--- Q-02b). Only on the player's click. True when the handler was there and ran.
+function G.OpenBiSIntel()
+  local list = P.env.SlashCmdList
+  local fn = type(list) == 'table' and list.BISINTEL or nil
+  if type(fn) ~= 'function' then return false end
+  return (pcall(fn, ''))
+end
+
 --- A spell's icon from the game, or nil.
 function G.SpellIcon(id)
   if type(id) ~= 'number' then return nil end

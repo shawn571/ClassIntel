@@ -668,5 +668,17 @@ T.describe('ClassIntelCheck: M2 fix 3 probe bugs (D-011)', function()
     for _, l in ipairs(W.chat) do if l:find('E-16: talent groups not read', 1, true) then n = n + 1 end end
     T.eq(n, 4); T.eq(#W.timers, 0)
   end)
+  T.it('D-013 nit 1: a mob log from another version starts again (no old lastError beside errors 0)', function()
+    local W = F.new({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3, talents = { { 101, { 503 }, 2, 1 } } })
+    W.env.UnitIsPlayer = function(u) if u == 'player' then return true end end
+    W.env.ClassIntelCheckDB = { version = 1, runs = {}, mobLog = { version = '0.2.3-m2', events = 12, saved = 0, errors = 0,
+      lastError = "Run.lua:197: invalid value (secret) at index 3 in table for 'concat'" } }
+    local NS, db = boot(W)
+    W:setTarget({ 13, 'normal', 300, false, 'Beast' })
+    T.eq(db.mobLog.version, NS.VERSION); T.isnil(db.mobLog.lastError); T.eq(db.mobLog.events, 1); T.eq(db.mobLog.errors, 0)
+    NS.Checks.Target = function() error('boom') end
+    W:setTarget({ 14, 'normal', 300, false, 'Beast' })
+    T.eq(db.mobLog.lastErrorVersion, NS.VERSION); T.eq(db.mobLog.errors, 1)
+  end)
 end)
 

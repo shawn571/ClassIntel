@@ -274,3 +274,45 @@ Don't cut 0.2.3-alpha1. Send 0.2.4-m2 as a test package with the usual package b
 - **Bug 4:** the list kept 18 px for the "more below" line even when only one row was left to show. Now, when every line fits in the list plus that room (16 px), all are shown and the line is empty. The list also fills down to the footer now that the two bottom lines are gone. A test checks every window height from 300 to 760 px.
 - **UX:** the Trainer section is the top of My kit under "All": a gold TRAINER heading, then "Ready now" and "Coming soon" rows with the trainer's icon, the name (with rank) and "level N", source game, and the game's spell tooltip on hover. With no visit yet it shows one line asking for a visit. Home has a gold line under the spec ("2 new spells waiting at your trainer", the next spell, or what to do) that opens My kit at the top on "All".
 - **Not done:** 0.2.3-alpha1 is not cut (the user's word). The dual-spec switch test is in the 0.2.4-m2 steps.
+
+## D-013 (2026-12-19): 0.2.4-m2 approved, PR #3 merged, M3 started
+
+User's words:
+
+"0.2.4-m2 tested on the Paladin 60 Ret and the Tauren Warrior 13 Prot. File read after logout. Approved. Merge PR #3 into main and start M3 (How to play).
+Passed:
+
+* Mob log: 5 saved, maxHealth = "secret" via issecretvalue. `issecretvalue` and `canaccessvalue` both exist on Forever (discover.globals = function). Record that as proven in the API facts.
+* E-16: "N of N talent nodes have groupIDs saved" printed after "run N saved", pass on all 4 runs (Paladin 51/51, Warrior 53/53).
+* TRAINER section and Home trainer line:
+   * Warrior Coming soon matched the trainer: Demoralizing Shout, Revenge and Tactical Mastery at 14, then Heroic Strike R3 and Mocking Blow at 16.
+   * Home showed "Next at your trainer: Demoralizing Shout (Rank 1) at level 14".
+   * Paladin showed "Nothing new" on both.
+* Runs 9–12: 0 fails (Warrior E-07 fallback as expected). Stats keyed by spec and loadout.
+
+Not tested; carry these into the M3 test steps:
+
+* Paladin trainer visit: Ready now should show no Holy Shield or Holy Shock, and each spell once.
+* Dual-spec switch with My kit open: the "talents changed, visit again" line on My kit and Home.
+* Row-count fix ("more below: 1" with room for the row).
+
+Nits, fold into M3 (no separate package):
+
+1. `mobLog.lastError` still holds the 0.2.3 crash text while errors = 0. Clear mobLog on a version change, or stamp lastError with the version.
+2. When Ready now and Coming soon are both empty (e.g. at 60), TRAINER takes four rows to say nothing. Collapse it to one line.
+3. Most of Home is still empty space. Let the M3 entry fill it (a How to play button and line).
+
+M3 rules as before: phase gate, all text in Text.lua under the banned-words test, sources labelled game, sim or guide, our own words (no copied guide text), regression tests and a code audit, a test package with a package block, a compact report in ClassIntel_Docs/Reports/, and a one-line reply. No CurseForge alpha until M3 is tested."
+
+### API facts (proven, D-013)
+- `issecretvalue` and `canaccessvalue` exist on Forever (both `function` in discover.globals) [user, 0.2.4-m2 file]; the target's max health is secret, found by `issecretvalue` [user]. ClassIntel never uses unit health (D-012).
+- E-16 groupIDs are readable at every run (Paladin 51/51, Warrior 53/53) [user].
+
+### Claude, within D-013
+- **Merge:** PR #3 merged by the REST command at `345b552`; the work branch moved forward to it (fast-forward, no force).
+- **WoWSims pin:** the newest commit on 2026-12-19, `784897e1083b0a2cb0cc1bba9c969c92bdd29cf6` (the user had checked `23a4e1e`). Paladin files there: Retribution `apls/default`, `holy_shock`, `uw_sor_sof` (`.apl.siml`); Protection `apls/default.apl.siml`; Holy only `builds/holy_testing.build.json`. As D-002 says: Retribution default, Protection default, Holy "test build". `CharacterLevel = 60` checked in `sim/core/constants.go`.
+- **Importer:** `tools/import_wowsims.py`, ours, writes `Data/Rotations.lua` (spell names in order, opener and priority, file path and sha256 per spec). Conditions are not taken. Holy's two Forever spell IDs are named from the sim's own test file (1328548 Oath of Light, 1311595 Light's Vigil).
+- **Steps:** `Data/PaladinPlay.lua`, our words. A sim step keeps the list's order; a guide step names Method or Warcraft Tavern (the WoW Forever Paladin leveling guides, read 2026-12-19). Icy Veins and Mobalytics refused automated reads (HTTP 403) and are not used. Neither guide gives a mana number to drink at, so the step gives none. Left out while leveling, with reasons: Seal of Fury for Retribution (an item swap at 60; its Judgement taunts), Seal of the Crusader (a raid seal).
+- **Holy:** the toggle is Alone / In a group. Alone shows the melee steps (Method's levels 1-10 steps); In a group shows the sim's heals.
+- **BiSIntel:** at 60 with BiSIntel loaded, the button runs BiSIntel's own `/bisintel` handler (it has no documented interface yet, Q-02b). Read from BiSIntel's Core.lua at `5677e98`, no code copied.
+- **Nits:** 1. the mob log starts again when the probe's version changes, and `lastErrorVersion` stamps each error. 2. TRAINER with nothing to learn and nothing on the list is one line. 3. Home shows the How to play button and line, lit from level 10 with a spec.

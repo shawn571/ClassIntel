@@ -42,3 +42,9 @@
 ## 0.2.4-m2 (2026-12-19)
 - ClassIntel My kit: a Trainer section at the top (gold heading; "Ready now" and "Coming soon" rows with icon, name and level). Ready now lists only spells the trainer marks available, once each at the highest rank, and asks for a new visit after a spec switch. Home: a line such as "2 new spells waiting at your trainer" that opens it. The list no longer hides one last row that fits.
 - ClassIntelCheck: mob records are safe with secret values (saved as "secret"; issecretvalue / canaccessvalue recorded); errors and lastError always agree; the E-16 line prints after every run, and E-16 is read again when the talents were not ready.
+
+## 0.3.0-m3 (2026-12-19)
+- ClassIntel How to play: up to 7 steps for your spec at your level, from the WoWSims level 60 list (sim) trimmed to what you know, with leveling steps from the WoW Forever leveling guides (guide); One enemy / Several enemies (Holy: Alone / In a group); starter steps below 10; at 60 with BiSIntel, a button to open it. Home starts on How to play from level 10 with a spec.
+- My kit: TRAINER is one line when there is nothing to learn and nothing more on the list.
+- ClassIntelCheck: the mob log starts again on a new version.
+- tools/import_wowsims.py: our WoWSims reader, pinned at 784897e.

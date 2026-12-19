@@ -1,4 +1,4 @@
-ClassIntelCheck 0.2.4-m2 (ClassIntel test package M2; secret-safe mob log, E-16 line after every run)
+ClassIntelCheck 0.3.0-m3 (ClassIntel test package M3; mob log starts again on a new version)
 
 A passive, read-only check. It never casts, targets, buys or clicks anything, and saves no character name,
 GUID, realm or account: only class, race (English file name and race ID), level, spell and talent IDs, stats,

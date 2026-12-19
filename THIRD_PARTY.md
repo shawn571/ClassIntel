@@ -10,11 +10,13 @@ ClassIntel is MIT. Policy: ClassIntel_Docs/CODE_STANDING_ORDERS.md (Part B secti
 | EmpireIntel, same author | cfaa3eb | MIT (LICENSE) | UI/Window.lua adapted: frame, header, tab bar, close button, footer, grip, saved geometry | ClassIntel/UI/Window.lua |
 | GoldIntel (shawn571/GoldIntel), same author | b2d11ee | MIT (LICENSE) | the combat hide rule of UI/Window.lua (idea, rewritten) | ClassIntel/UI/Window.lua |
 
-## Planned
+## Imported data (MIT)
 
-| Source | Licence | What | Where |
-|---|---|---|---|
-| WoWSims Forever (github.com/wowsims/forever) | MIT | Level 60 rotation data (spell IDs and order) per spec, imported by our own tool | ClassIntel data files (M3) |
+| Source | Commit | Licence (file read) | What | Where |
+|---|---|---|---|---|
+| WoWSims Forever (github.com/wowsims/forever) | 784897e1083b0a2cb0cc1bba9c969c92bdd29cf6 | MIT (LICENSE: "Copyright (c) 2022 wowsims team") | the order of spell names in the level 60 priority lists of the three Paladin specs (Retribution and Protection `default.apl.siml`, Holy `holy_testing.build.json`), read by our own tool `tools/import_wowsims.py`; the names of two Forever spell IDs from `sim/paladin/holy/holy_test.go`. No code, no conditions | ClassIntel/Data/Rotations.lua (generated) |
+
+WoWSims Forever's licence notice: MIT License, Copyright (c) 2022 wowsims team. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files, to deal in the Software without restriction, subject to including this notice; the software is provided "as is", without warranty of any kind.
 
 ## Read at run time only (optional; nothing copied)
 
@@ -24,6 +26,6 @@ ClassIntel is MIT. Policy: ClassIntel_Docs/CODE_STANDING_ORDERS.md (Part B secti
 
 ## Guides (facts only, our own words, linked)
 
-Mobalytics, Method, Warcraft Tavern, Icy Veins: no text copied.
+Mobalytics, Method, Warcraft Tavern, Icy Veins: no text copied. M3 (2026-12-19) uses Method's and Warcraft Tavern's WoW Forever Paladin leveling guides (Data/PaladinPlay.lua names each); Icy Veins and Mobalytics refused automated reads (HTTP 403), so nothing comes from them yet.
 
 **Not copied:** VendorIntel (shawn571/VendorIntel, same author) is GPL-3.0. Only its What's new note's layout idea is followed by the welcome (a header, a footer with Close, the height fitted to the text); no code, text or data is taken (D-008).

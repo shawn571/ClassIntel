@@ -24,5 +24,7 @@ DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. What each fact comes from, the la
 - "guide-based" is shown wherever no sim covers the case (all levels below 60, multi-mob, off-spec roles).
 - Guide links are shown as copyable text (the game cannot open a browser).
 - Each guide tip stores: guide name, URL, date read, our wording. No guide text is stored in the repo.
+- M3 (D-013): How to play's guide steps come from method.gg/wow-forever/wow-forever-paladin-leveling-guide-and-talents (read in full, page updated 14 Nov 2026) and warcrafttavern.com/forever/guides/paladin-leveling (read in part), both on 2026-12-19; the facts used are listed at the top of Data/PaladinPlay.lua. Icy Veins (wow-forever/protection-paladin-leveling) and Mobalytics (wow-forever/classes/paladin-leveling-guide) answered HTTP 403 to an automated read: not used. Neither used guide gives a drink-at threshold, so ClassIntel gives none.
+- WoWSims refresh: `python3 tools/import_wowsims.py <checkout>` rewrites Data/Rotations.lua; `--check` fails when a pinned file's sha256 or the output changed; Tests/test_play.lua fails when a new spell in a list has no step and no reason.
 
 | "Coming soon" levels | The class trainer window (`GetTrainerServiceLevelReq`), saved when it closes | game | the game | Each trainer visit (D-007) |

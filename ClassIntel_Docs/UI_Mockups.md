@@ -77,22 +77,22 @@ HEALING
 - The list fills the window; the mouse wheel scrolls; the role buttons filter (only roles you have are shown).
 - (Spell names above are placeholders for the layout; the real list comes from the spellbook, E-01.)
 
-## 3. How to play right now
+## 3. How to play right now (M3, D-013)
 
 ```
 Do the first thing on this list you can. Then start again from the top.
-Based on: WoWSims level 60 list for Retribution, trimmed to level 24, adjusted for leveling.
-                                                          [ One enemy ] [ Several enemies ]
----------------------------------------------------------------------------------------------
- 1. Keep a Seal on.                                                         sim
- 2. Judge when it's ready, then put the Seal back.                          sim
- 3. Between fights: sit and drink when mana is under half.                  guide
- 4. Keep Blessing of Might on yourself.                                     guide
----------------------------------------------------------------------------------------------
-Why some lines are missing: you'll learn them later (see My kit > Coming soon).
+Based on: the WoWSims level 60 list for Retribution, trimmed to what you know at level 24, changed for leveling (guide).
+[ One enemy ] [ Several enemies ]
+ 1. Before you pull: Blessing of Might on yourself (and Retribution Aura, once you have it).       guide
+ 2. Keep a Seal on: Seal of Command if you have it, else Seal of Righteousness.                     sim
+ 3. Judgement whenever it is ready. Your Seal stays on.                                             sim
+ 4. Carry water. Between fights, sit and drink when your mana runs low.                             guide
+5 spells of the level 60 list come later. See My kit, Trainer.
 ```
-- At most 7 lines. "Several enemies" swaps in the guide-based multi-mob list.
-- Holy at 60 shows "WoWSims has only a test list for Holy" (R-1).
+- At most 7 steps. "Several enemies" adds the area steps (Consecration). Holy: [ Alone ] [ In a group ].
+- Holy adds "WoWSims has only a test list for Holy, so this one may be weaker." Below 10 / no main spec: starter steps.
+- Level 60 with BiSIntel: only [ Open BiSIntel ] and one line. Hover a step: its source, the guide (name and address), glossary words.
+- Home: from 10 with a spec, How to play is the lit start page ("Start here: what to do, in order, at your level.").
 
 ## 4. Roles (two cards side by side; a third tab-button picks the spec card when more than one spec fits)
 

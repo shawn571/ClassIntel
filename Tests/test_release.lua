@@ -63,7 +63,7 @@ T.describe('release rules: player text (A-8a, A-8b)', function()
     for _, s in ipairs(strings(CI.Data)) do T.isnil(banned(s, false), 'Data: "' .. s .. '"') end
   end)
   T.it('UI and Core files show no text of their own: no quoted sentence passed to SetText or P.Print', function()
-    for _, f in ipairs({ 'ClassIntel/UI/Window.lua', 'ClassIntel/UI/KitPage.lua', 'ClassIntel/UI/Home.lua',
+    for _, f in ipairs({ 'ClassIntel/UI/Window.lua', 'ClassIntel/UI/KitPage.lua', 'ClassIntel/UI/Home.lua', 'ClassIntel/UI/PlayPage.lua', 'ClassIntel/Core/Play.lua',
       'ClassIntel/Core/Boot.lua', 'ClassIntel/Core/Store.lua', 'ClassIntel/Core/Kit.lua', 'ClassIntel/Core/Trainer.lua' }) do
       local src = read(f)
       for line in src:gmatch('[^\n]+') do
@@ -128,7 +128,7 @@ T.describe('release rules: pages (A-8c)', function()
   T.it('every page has a ready flag; a page marked ready has its page code', function()
     local W = F.new(); FU.install(W)
     local CI = F.load(W, 'ClassIntel', root)
-    local PAGE_CODE = { home = 'Home', kit = 'KitPage' }
+    local PAGE_CODE = { home = 'Home', kit = 'KitPage', play = 'PlayPage' }
     for _, t in ipairs(CI.Window.TABS) do
       T.eq(type(t.ready), 'boolean', t.key .. ' has no ready flag')
       if t.ready then T.truthy(PAGE_CODE[t.key] and CI[PAGE_CODE[t.key]], t.key .. ' is ready but has no page code') end

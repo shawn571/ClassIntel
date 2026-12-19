@@ -255,7 +255,8 @@ end
 function R.RecordTarget()
   local d = db()
   if type(d.mobs) ~= 'table' then d.mobs = {} end
-  if type(d.mobLog) ~= 'table' then d.mobLog = newLog() end
+  -- D-013 nit 1: a log from another version starts again, so an old lastError never sits beside errors = 0
+  if type(d.mobLog) ~= 'table' or d.mobLog.version ~= NS.VERSION then d.mobLog = newLog(); d.mobLog.version = NS.VERSION end
   local log = d.mobLog
   for k, v in pairs(newLog()) do if type(log[k]) ~= 'number' then log[k] = v end end
   log.events = log.events + 1
@@ -264,6 +265,7 @@ function R.RecordTarget()
   if not ok then
     log.errors = log.errors + 1
     log.lastError = tostring(NS.plain(t))
+    log.lastErrorVersion = NS.VERSION
     return nil
   end
   return t
