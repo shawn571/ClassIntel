@@ -98,3 +98,9 @@ T.describe('static: privacy (public repo)', function()
     p:close()
   end)
 end)
+
+T.describe('static: /reload is enough (D-003)', function()
+  T.it('no shipped file tells the player to restart the client', function()
+    for _, f in ipairs(SHIPPED) do T.falsy(read(root .. '/' .. f):lower():find('restart', 1, true), f .. ' says restart') end
+  end)
+end)

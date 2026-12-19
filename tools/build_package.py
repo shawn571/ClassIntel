@@ -3,9 +3,16 @@
 
 Pattern from EmpireIntel tools/build_package.py (MIT, same author). Checks that every file a TOC names exists, every
 shipped text file is ASCII with LF endings, Media/ holds only .tga files of at most 64 KB, both TOCs carry the same
-version, and the zip holds exactly the listed files, byte for byte. Fixed timestamps, so the same tree gives the
-same sha256.
-Usage (from the repository root):  python3 tools/build_package.py  -> dist/ClassIntel_M1_v<version>.zip
+version, and the zip holds exactly the listed files, byte for byte.
+
+Reproducible (the user's M1 report: a rebuild on another machine gave another sha256): the same files give the same
+zip on any OS and Python. Entries are sorted, STORED (no compression: deflate bytes depend on the zlib version),
+with a fixed date, create_system 3, create_version / extract_version 20 and mode 0644 (Python records the host OS
+and its own defaults otherwise). The build fails if a file has CR line endings (a Windows checkout without
+.gitattributes). It also prints a manifest (sha256 per file) to compare content when zips differ.
+Usage (from the repository root):
+  python3 tools/build_package.py           -> dist/ClassIntel_M1_v<version>.zip
+  python3 tools/build_package.py --check   builds twice and fails unless both sha256 match
 """
 import hashlib, os, sys, zipfile
 
@@ -59,22 +66,36 @@ def main():
     version = versions.pop()
     os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)
     out = os.path.join(ROOT, 'dist', 'ClassIntel_M1_v' + version + '.zip')
-    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
-        for addon, rel in allfiles:
-            info = zipfile.ZipInfo(addon + '/' + rel, date_time=(2026, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(info, open(os.path.join(ROOT, addon, rel), 'rb').read())
+    entries = sorted((a + '/' + r, os.path.join(ROOT, a, r)) for a, r in allfiles)
+    digest = build(out, entries)
+    if '--check' in sys.argv:
+        again = build(out + '.check', entries)
+        os.remove(out + '.check')
+        if again != digest:
+            fail('two builds differ: ' + digest + ' vs ' + again)
+        print('check: two builds give the same sha256')
+    print('built', os.path.relpath(out, ROOT), 'version', version, len(entries), 'files, sha256', digest)
+    for name, path in entries:
+        print('  ', hashlib.sha256(open(path, 'rb').read()).hexdigest()[:16], name)
+
+def build(out, entries):
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as z:
+        for name, path in entries:
+            info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.create_system = 3
+            info.create_version = 20
+            info.extract_version = 20
+            info.external_attr = 0o644 << 16
+            z.writestr(info, open(path, 'rb').read())
     with zipfile.ZipFile(out) as z:
         names = z.namelist()
-        if sorted(names) != sorted(a + '/' + r for a, r in allfiles):
+        if names != [n for n, _ in entries]:
             fail('zip content differs from the file list')
-        for n in names:
-            if z.read(n) != open(os.path.join(ROOT, n), 'rb').read():
+        for (n, path) in entries:
+            if z.read(n) != open(path, 'rb').read():
                 fail('zip copy differs for ' + n)
-    digest = hashlib.sha256(open(out, 'rb').read()).hexdigest()
-    print('built', os.path.relpath(out, ROOT), 'version', version, len(names), 'files, sha256', digest)
-    for n in sorted(names):
-        print('  ', n)
+    return hashlib.sha256(open(out, 'rb').read()).hexdigest()
 
 if __name__ == '__main__':
     main()

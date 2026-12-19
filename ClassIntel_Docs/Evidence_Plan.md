@@ -2,7 +2,7 @@
 
 DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. Which client calls must be proven on WoW Forever 1.60.1 before ClassIntel uses them. Nothing here is run until M1 is approved.
 
-**How:** a separate probe add-on, `ClassIntelCheck/` (the EmpireIntelCheck pattern). It runs every check in `pcall`, writes results to `ClassIntelCheckDB` (class, level and spell IDs only: no names, GUIDs or realm), and prints one summary line. The user plays normally, `/reload`s, and sends `WTF\Account\<account>\SavedVariables\ClassIntelCheck.lua`. First install of a new add-on folder: **full client restart** until `/reload` is seen to work for it (standing orders section 3).
+**How:** a separate probe add-on, `ClassIntelCheck/` (the EmpireIntelCheck pattern). It runs every check in `pcall`, writes results to `ClassIntelCheckDB` (class, level and spell IDs only: no names, GUIDs or realm), and prints one summary line. The user plays normally, `/reload`s, and sends `WTF\Account\<account>\SavedVariables\ClassIntelCheck.lua`. Install or update: `/reload` is enough, a first install of a new add-on folder too (D-003).
 
 **Test characters:** a Paladin at level 1-9 (no talents), one at 10+ with points spent, and one at 60 if the user has one. A non-Paladin is a bonus (shows the class-agnostic parts work).
 

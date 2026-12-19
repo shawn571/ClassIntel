@@ -13,6 +13,9 @@ F.new(opts) -> W            opts (all optional):
   noModernBook = true       no C_SpellBook skill-line calls (forces the old spell-tab path)
   noApis = true             none of the C_ namespaces, no UnitStat / UnitDamage (every check must survive)
   timer = 'queue' | 'none'  C_Timer.After queues (W:flush runs them) or is missing
+  itemLate = true            item stats are an empty table until W:loadItem() (then GET_ITEM_INFO_RECEIVED fires)
+  oldItemStats = true        no C_Item.GetItemStats; the global GetItemStats only
+  maxLevel = n               GetMaxPlayerLevel returns n (default: missing)
 W:fire(event, ...)          sends an event to every frame registered for it
 W:flush()                   runs queued C_Timer callbacks
 W:slash(cmd, msg)           runs a slash command the way the chat box would
@@ -75,6 +78,7 @@ function F.new(opts)
   env.GetRealmName = function() return F.REALM end
   env.UnitGUID = function(u) if u == 'player' then return F.GUID end end
   env.InCombatLockdown = function() return W.combat end
+  if opts.maxLevel then env.GetMaxPlayerLevel = function() return opts.maxLevel end end
   env.time = function() return 1800000000 end
   env.Enum = { SpellBookSpellBank = { Player = 0, Pet = 1 }, SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 } }
   env.GameTooltip = {
@@ -141,7 +145,14 @@ function F.new(opts)
       GetSpecializationInfo = function(i) return i, 'Spec' .. i end,
       GetTalentInfo = function() W.calls.badTalentInfo = (W.calls.badTalentInfo or 0) + 1; error('GetTalentInfo errors on 1.60.1 (fake)') end,
     }
-    env.C_Item = { GetItemStats = function(link) if link == 'item:1' then return { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 18.4, ITEM_MOD_STRENGTH_SHORT = 7 } end end }
+    W.itemLoaded = not opts.itemLate
+    local function stats(link)
+      if link ~= 'item:1' then return nil end
+      if not W.itemLoaded then return {} end
+      return { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 18.4, ITEM_MOD_STRENGTH_SHORT = 7 }
+    end
+    env.C_Item = { RequestLoadItemDataByID = function(id) W.calls.requested = id end }
+    if opts.oldItemStats then env.GetItemStats = stats else env.C_Item.GetItemStats = stats end
     env.C_AddOns = { IsAddOnLoaded = function(n) return env[n] ~= nil end }
     env.GetInventoryItemID = function(u, slot) if slot == 16 then return 1 end end
     env.GetInventoryItemLink = function(u, slot) if slot == 16 then return 'item:1' end end
@@ -181,6 +192,7 @@ function F.new(opts)
     error('no slash command ' .. cmd)
   end
   function W:setLevel(l) level = l end
+  function W:loadItem() W.itemLoaded = true; W:fire('GET_ITEM_INFO_RECEIVED', 1, true) end
   return W
 end
 

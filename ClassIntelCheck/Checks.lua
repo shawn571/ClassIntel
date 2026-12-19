@@ -127,7 +127,8 @@ function C.E03(class)
     if k.ik == true or k.ip == true then known = known + 1 end
     out[#out + 1] = { id = p[1], classic = p[2], name = name, ik = k.ik, ip = k.ip }
   end
-  return { status = exists > 0 and 'pass' or 'fail', path = 'C_SpellBook.IsSpellKnown + IsPlayerSpell',
+  local canAsk = NS.has('C_SpellBook', 'IsSpellKnown') or NS.has('IsSpellKnown') or NS.has('IsPlayerSpell')
+  return { status = canAsk and 'pass' or 'fail', path = 'C_SpellBook.IsSpellKnown + IsPlayerSpell',
     idsTheClientKnows = exists, idsThePlayerHas = known, ids = out }
 end
 
@@ -144,7 +145,9 @@ function C.E04(level)
     local okU, un = NS.callIn('C_ClassTalents', 'HasUnspentTalentPoints')
     r.unspent = NS.orNA(okU, un)
   end
-  r.status = (ok and configID and r.treeIDs) and 'pass' or (ok and 'pass-no-config' or 'fail')
+  if ok and configID and r.treeIDs then r.status = 'pass'
+  elseif ok and tonumber(level) and level < 10 then r.status = 'pass-no-config'    -- no talents before level 10: right
+  else r.status = 'fail'; r.why = ok and 'no trait config at level ' .. tostring(level) or 'GetActiveConfigID missing' end
   r.path = 'C_ClassTalents.GetActiveConfigID + C_Traits.GetConfigInfo'
   return r
 end
@@ -183,7 +186,12 @@ function C.E05(e04)
   r.specInfo = {}
   for i = 1, 3 do r.specInfo[i] = NS.pack(NS.callIn('C_SpecializationInfo', 'GetSpecializationInfo', i)) end
   r.getSpecialization = NS.pack(NS.call('GetSpecialization'))
-  if not (configID and treeID) then r.status = 'fail'; r.why = 'no config or tree (below level 10?)'; return r end
+  if not (configID and treeID) then
+    local lvl = tonumber(e04 and e04.level)
+    if lvl and lvl < 10 then r.status, r.why = 'n/a', 'level ' .. lvl .. ': no talents before level 10'
+    else r.status, r.why = 'fail', 'no config or tree' end
+    return r
+  end
   local t, why = readTree(configID, treeID)
   if not t then r.status, r.why = 'fail', why; return r end
   r.nodeCount, r.perGroup = t.count, t.perGroup
@@ -230,7 +238,14 @@ end
 -- E-07 future spells, E-08 tooltip, E-09 name and icon
 ---------------------------------------------------------------------------
 
-function C.E07(book)
+-- the level cap: GetMaxPlayerLevel when the client has it, else 60 (WoW Forever's cap [user])
+function C.MaxLevel()
+  local ok, v = NS.call('GetMaxPlayerLevel')
+  if ok and tonumber(v) and v > 0 then return v end
+  return 60
+end
+
+function C.E07(book, level)
   local future, levels = 0, {}
   local enum = NS.env.Enum
   local FUTURE = type(enum) == 'table' and type(enum.SpellBookItemType) == 'table' and enum.SpellBookItemType.FutureSpell or 2
@@ -247,7 +262,13 @@ function C.E07(book)
   end
   local withLevel = 0
   for _, l in ipairs(levels) do if tonumber(l.level) then withLevel = withLevel + 1 end end
-  return { status = future > 0 and (withLevel > 0 and 'pass' or 'fallback') or 'fail',
+  local maxLevel = C.MaxLevel()
+  local status, why
+  if future > 0 then status = withLevel > 0 and 'pass' or 'fallback'
+  elseif (book.entries == nil or #book.entries == 0) then status, why = 'fail', 'no spellbook read (E-01)'
+  elseif tonumber(level) and level >= maxLevel then status, why = 'n/a', 'level ' .. level .. ' is the cap (' .. maxLevel .. '): nothing left to learn'
+  else status, why = 'fail', 'no future spells listed below the cap' end
+  return { status = status, why = why, maxLevel = maxLevel,
     path = 'spellbook FutureSpell + GetSpellBookItemLevelLearned / GetSpellLevelLearned', futureCount = future, sample = levels }
 end
 
@@ -281,18 +302,30 @@ end
 -- E-10 weapon, E-11 stats
 ---------------------------------------------------------------------------
 
+-- an item's stats, or nil when the client has not loaded the item yet (an empty table counts as not loaded)
+local function itemStats(link)
+  local ok, st = NS.callIn('C_Item', 'GetItemStats', link)
+  if ok and type(st) == 'table' and next(st) ~= nil then return st, 'C_Item.GetItemStats' end
+  ok, st = NS.call('GetItemStats', link)
+  if ok and type(st) == 'table' and next(st) ~= nil then return st, 'GetItemStats' end
+  return nil
+end
+
 function C.E10()
-  local slots = {}
+  local slots, waiting = {}, {}
   for _, slot in ipairs({ 16, 17, 18 }) do
     local okI, id = NS.call('GetInventoryItemID', 'player', slot)
     local okL, link = NS.call('GetInventoryItemLink', 'player', slot)
     local s = { slot = slot, item = okI and id or nil }
     if okL and link then
-      local okS, st = NS.callIn('C_Item', 'GetItemStats', link)
-      if not (okS and type(st) == 'table') then okS, st = NS.call('GetItemStats', link) end
-      if okS and type(st) == 'table' then
-        s.stats = NS.raw(st, 1)
+      local st, how = itemStats(link)
+      if st then
+        s.stats, s.statsPath = NS.raw(st, 1), how
         s.dps = st.ITEM_MOD_DAMAGE_PER_SECOND_SHORT
+      elseif s.item then
+        s.notLoaded = true
+        waiting[#waiting + 1] = s.item
+        NS.callIn('C_Item', 'RequestLoadItemDataByID', s.item)   -- asks the client to load the item's data (read only)
       end
     end
     slots[#slots + 1] = s
@@ -302,8 +335,12 @@ function C.E10()
   local est
   if okD and okA and tonumber(minD) and tonumber(maxD) and tonumber(speed) and speed > 0 then est = ((minD + maxD) / 2) / speed end
   local main = slots[1]
-  local status = (main.dps and 'pass') or (est and 'fallback') or (main.item and 'fail' or 'n/a')
-  return { status = status, path = 'GetItemStats ITEM_MOD_DAMAGE_PER_SECOND_SHORT', slots = slots,
+  local status, path
+  if main.dps then status, path = 'pass', main.statsPath .. ' ITEM_MOD_DAMAGE_PER_SECOND_SHORT'
+  elseif est then status, path = 'fallback', 'UnitDamage / UnitAttackSpeed (estimate)'
+  elseif main.item then status = 'fail'
+  else status = 'n/a' end
+  return { status = status, path = path, slots = slots, waitingFor = #waiting > 0 and waiting or nil,
     unitDamage = okD and { minD, maxD } or nil, speed = okA and speed or nil, unitDps = est }
 end
 

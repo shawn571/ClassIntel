@@ -36,3 +36,17 @@ What it means:
 - The probe add-on saves account-wide (`ClassIntelCheckDB`, one file to send) but only class, level, spell and talent IDs and call results; ClassIntel itself saves per character only (Q-08).
 - The window hides in combat and comes back after (GoldIntel's rule); opening it in combat waits for combat to end.
 - `/classintel` commands in M1: no word (toggle), kit, play (or how), roles, gear, reset, version, help.
+
+## D-003 (the user, 2026-12-19): M1 live-test bugs; /reload is enough
+
+The user's words: "M1 test, level 60 Ret Paladin, file read by my reviewer: E01–E06, E08, E09, E11, E13 pass. Bugs: (1) E07 says "fail" at max level when nothing is left to learn; it should be "n/a" at 60. Fix it with a regression test. (2) E10 passed on the first login but fell back on the second (after /reload); GetItemStats is probably empty before the item loads. Retry on GET_ITEM_INFO_RECEIVED and record which path worked. (3) The package build isn't reproducible: my reviewer rebuilt PR #2 and got the same files but a different sha256; build twice and compare. (4) Correction: on Forever, /reload is enough even for a first install of a new add-on folder; packages never say full restart. Put this in Part A of the standing orders and record it in Decisions.md with my words. Fix these on the M1 branch and audit the probe for any other correct answer that gets reported as a failure. I'll send combat and low-level results next."
+
+What it means:
+- Evidence [reported, the user's reviewer, level 60 Ret Paladin]: E-01..E-06, E-08, E-09, E-11, E-13 pass on 1.60.1.
+- (4) is in CODE_STANDING_ORDERS.md Part A item 6 and replaces Part B section 3's first bullet. Every package and test step says `/reload`.
+
+### Claude, within D-003
+- E-07: the cap is `GetMaxPlayerLevel()` when the client has it, else 60.
+- E-10: an empty stats table counts as "not loaded"; the probe asks `C_Item.RequestLoadItemDataByID` (a data request, nothing done for the player) and reads again on GET_ITEM_INFO_RECEIVED for that item only.
+- Audit results: E-05 below level 10 with no talents is n/a (was fail); E-03 is pass whenever the client can be asked, even if it knows none of the classic IDs (that is the answer); and the reverse, E-04 at level 10+ with no trait config is now fail (it said pass-no-config).
+- Build: STORED zip with fixed headers; `--check` builds twice; `.gitattributes` keeps LF on Windows checkouts. Version 0.1.1-m1.

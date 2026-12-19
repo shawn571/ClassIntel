@@ -3,6 +3,7 @@ local ADDON, NS = ...
 --
 -- PURPOSE
 --   When the checks run and where the results go.
+--     * E-10 is read again when GET_ITEM_INFO_RECEIVED says a weapon it waited for has loaded.
 --     * 5 seconds after login; 3 seconds after a level up or a talent change (one run per change); /cicheck.
 --     * ClassIntelCheckDB = { version = 1, runs = { newest last, at most 12 } }. A run saves class, level, spell and
 --       talent IDs and the call results; never a character name, GUID, realm or account.
@@ -56,7 +57,7 @@ function R.RunAll(reason)
   local e04 = safe('E04', C.E04, level)
   local e05 = safe('E05', C.E05, e04)
   safe('E06', C.E06, e04, e05)
-  safe('E07', C.E07, book)
+  safe('E07', C.E07, book, level)
   local first
   for _, e in ipairs(book.entries or {}) do if type(e.id) == 'number' and not e.pas then first = e.id; break end end
   safe('E08', C.E08, first)
@@ -74,16 +75,44 @@ function R.RunAll(reason)
   table.insert(d.runs, run)
   while #d.runs > R.MAX_RUNS do table.remove(d.runs, 1) end
   R.lastRun = run
-  local n = { pass = 0, fallback = 0, fail = 0, other = 0 }
-  for _, r in pairs(res) do
-    local s = r.status
-    if s == 'pass' then n.pass = n.pass + 1 elseif s == 'fallback' then n.fallback = n.fallback + 1
-    elseif s == 'fail' then n.fail = n.fail + 1 else n.other = n.other + 1 end
+  R.waitItems = nil
+  if res.E10 and res.E10.waitingFor then
+    R.waitItems = {}
+    for _, id in ipairs(res.E10.waitingFor) do R.waitItems[id] = true end
   end
-  run.summary = n
+  local n = R.Summarize(run)
   NS.print(string.format('run %d saved (%s, level %s): %d pass, %d fallback, %d fail, %d other. Send the file after /reload or logout.',
     #d.runs, tostring(classLoc or class or '?'), tostring(level or '?'), n.pass, n.fallback, n.fail, n.other))
   return run
+end
+
+--- Counts the statuses of a run into run.summary.
+function R.Summarize(run)
+  local n = { pass = 0, fallback = 0, fail = 0, other = 0 }
+  for _, r in pairs(run.results) do
+    local st = r.status
+    if st == 'pass' then n.pass = n.pass + 1 elseif st == 'fallback' then n.fallback = n.fallback + 1
+    elseif st == 'fail' then n.fail = n.fail + 1 else n.other = n.other + 1 end
+  end
+  run.summary = n
+  return n
+end
+
+--- E-10 again, once an item the first read waited for has loaded (GET_ITEM_INFO_RECEIVED). The first result is
+--- kept in `first`, and `retry` says what triggered the second read.
+function R.RetryWeapon(itemID, success)
+  local run = R.lastRun
+  if not (run and R.waitItems and R.waitItems[itemID]) then return false end
+  R.waitItems = nil
+  local before = run.results.E10
+  local ok, again = pcall(C.E10)
+  if not ok then again = { status = 'fail', why = 'check raised: ' .. tostring(again) } end
+  again.first = { status = before.status, path = before.path, waitingFor = before.waitingFor }
+  again.retry = { trigger = 'GET_ITEM_INFO_RECEIVED', item = itemID, success = success }
+  run.results.E10 = again
+  R.Summarize(run)
+  NS.print('weapon check read again after the item loaded: ' .. tostring(again.status) .. ' (' .. tostring(again.path) .. ')')
+  return true
 end
 
 local function later(sec, reason)
@@ -95,7 +124,7 @@ local function later(sec, reason)
 end
 R.Later = later
 
-function R.OnEvent(_, event, a1)
+function R.OnEvent(_, event, a1, a2)
   if R.counts[event] ~= nil then R.counts[event] = R.counts[event] + 1 end
   if event == 'PLAYER_LOGIN' then later(5, 'login')
   elseif event == 'PLAYER_LEVEL_UP' then later(3, 'level up')
@@ -105,6 +134,8 @@ function R.OnEvent(_, event, a1)
     if a1 == 'ClassIntel' or a1 == 'ClassIntelCheck' then
       if event == 'ADDON_ACTION_BLOCKED' then R.combat.blocked = R.combat.blocked + 1 else R.combat.forbidden = R.combat.forbidden + 1 end
     end
+  elseif event == 'GET_ITEM_INFO_RECEIVED' then
+    R.RetryWeapon(a1, a2)
   elseif event == 'PLAYER_REGEN_DISABLED' then
     R.combat.starts = R.combat.starts + 1
     local _, lock = NS.call('InCombatLockdown'); R.combat.lockdownAtStart = lock
@@ -138,7 +169,7 @@ function R.Start()
   if not ok or not f then NS.print('UNEXPECTED: CreateFrame failed; the checks cannot run'); return false end
   R.frame = f
   for _, e in ipairs(R.EVENTS) do R.counts[e] = 0; pcall(f.RegisterEvent, f, e) end
-  for _, e in ipairs({ 'PLAYER_LOGIN', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED' }) do
+  for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED' }) do
     pcall(f.RegisterEvent, f, e)
   end
   pcall(f.SetScript, f, 'OnEvent', R.OnEvent)
