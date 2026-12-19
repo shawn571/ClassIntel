@@ -33,3 +33,8 @@
 
 ## 0.2.2-alpha1 (2026-12-19)
 - First CurseForge alpha (D-010): the 0.2.2-m2 code, built with `--release` (ClassIntel only). Player changelog: Release/CHANGELOG_0.2.2-alpha1.md.
+
+## 0.2.3-m2 (2026-12-19)
+- ClassIntel: a Home page, first tab, where /classintel opens; the welcome is Home's first-run version. My kit: one row per ability at its highest rank (NEW / NEW RANK), every line wraps, rows grow to fit, the list fills the window, role tooltips below the buttons, empty row lines and one hover line at the top for a class with no data, the footer lists only the sources shown.
+- ClassIntelCheck: E-16 groupIDs read by index and saved under that name, with a chat check and the node field list; a log and chat line for mob records; stats records keyed by talent loadout, with the aura or stance on; a failed call never stores its error text as a value.
+

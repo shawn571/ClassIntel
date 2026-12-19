@@ -63,7 +63,7 @@ T.describe('release rules: player text (A-8a, A-8b)', function()
     for _, s in ipairs(strings(CI.Data)) do T.isnil(banned(s, false), 'Data: "' .. s .. '"') end
   end)
   T.it('UI and Core files show no text of their own: no quoted sentence passed to SetText or P.Print', function()
-    for _, f in ipairs({ 'ClassIntel/UI/Window.lua', 'ClassIntel/UI/KitPage.lua', 'ClassIntel/UI/Welcome.lua',
+    for _, f in ipairs({ 'ClassIntel/UI/Window.lua', 'ClassIntel/UI/KitPage.lua', 'ClassIntel/UI/Home.lua',
       'ClassIntel/Core/Boot.lua', 'ClassIntel/Core/Store.lua', 'ClassIntel/Core/Kit.lua', 'ClassIntel/Core/Trainer.lua' }) do
       local src = read(f)
       for line in src:gmatch('[^\n]+') do
@@ -120,7 +120,7 @@ T.describe('release rules: what a player sees (A-8b, A-8d)', function()
         T.falsy(string.lower(s):find('%f[%a]' .. c .. '%f[%A]'), 'Warrior sees ' .. c .. ': "' .. s .. '"')
       end
     end
-    T.falsy(CI.Welcome.startButton.on)
+    for _, o in pairs(CI.Home.pageButtons) do T.falsy(o.on) end
   end)
 end)
 
@@ -128,7 +128,7 @@ T.describe('release rules: pages (A-8c)', function()
   T.it('every page has a ready flag; a page marked ready has its page code', function()
     local W = F.new(); FU.install(W)
     local CI = F.load(W, 'ClassIntel', root)
-    local PAGE_CODE = { kit = 'KitPage' }
+    local PAGE_CODE = { home = 'Home', kit = 'KitPage' }
     for _, t in ipairs(CI.Window.TABS) do
       T.eq(type(t.ready), 'boolean', t.key .. ' has no ready flag')
       if t.ready then T.truthy(PAGE_CODE[t.key] and CI[PAGE_CODE[t.key]], t.key .. ' is ready but has no page code') end
@@ -139,7 +139,7 @@ T.describe('release rules: pages (A-8c)', function()
     for _, t in ipairs(CI.Window.TABS) do
       if not t.ready then
         T.falsy(CI.Window.tabs[t.key].button.shown, t.key .. ' tab')
-        T.falsy(CI.Welcome.pageButtons[t.key] and CI.Welcome.pageButtons[t.key].button.shown, t.key .. ' button')
+        T.falsy(CI.Home.pageButtons[t.key] and CI.Home.pageButtons[t.key].button.shown, t.key .. ' button')
         T.falsy(CI.Window.Tab() == t.key, t.key .. ' opened')
       end
     end

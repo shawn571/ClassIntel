@@ -21,7 +21,7 @@ L.CLOSE_HINT = 'Open again with /classintel.'
 L.OPENS_AFTER_COMBAT = 'the window opens when combat ends.'
 L.WINDOW_BACK = 'window put back to its normal size and place.'
 L.WINDOW_PROBLEM = 'window: %s'
-L.FOOTER_SOURCES = 'Sources: game / sim / guide'
+L.FOOTER_SOURCES = 'Sources: %s'
 L.FOOTER_CLASS = 'Your class'
 L.FOOTER_LEVEL = ' - level %s'
 L.PAGE_NOT_READY = 'that page is not in this version yet.'
@@ -30,6 +30,7 @@ L.SAVED_READONLY = 'saved data is read-only'
 
 -- pages: label and the one plain sentence at the top (Requirements section 2)
 L.PAGES = {
+  home = { label = 'Home', line = 'Your character at a glance, and where to go next.' },
   kit = { label = 'My kit', line = 'What each of your abilities is for.' },
   play = { label = 'How to play', line = 'Do the first thing on this list you can. Then start again from the top.' },
   roles = { label = 'Roles', line = 'Can you tank or heal with this character?' },
@@ -38,15 +39,14 @@ L.PAGES = {
 
 -- chat commands
 L.HELP = {
-  '/classintel - open or close the window%s',
+  '/classintel - open or close the window on Home%s',
   '/classintel %s - open that page',
-  '/classintel welcome - show the welcome again',
+  '/classintel welcome - open Home with the welcome',
   '/classintel reset - put the window back in the middle at its normal size',
   '/classintel version - which version you have',
 }
 L.HELP_SHORT = ' (or %s)'
 L.VERSION = 'version %s'
-L.WELCOME_AFTER_COMBAT = 'the welcome opens when combat ends.'
 
 -- My kit
 L.KIT_ALL = 'All'
@@ -62,6 +62,9 @@ L.KIT_TIP_OURS = 'ClassIntel: %s'
 L.KIT_TIP_SOURCE = 'Source: %s'
 L.KIT_TIP_NEW = 'NEW: you learned this since you last played this character.'
 L.KIT_NEW = 'NEW'
+L.KIT_NEW_RANK = 'NEW RANK'
+L.KIT_TIP_NEW_RANK = 'NEW RANK: you learned a higher rank of this since you last played this character.'
+L.KIT_RANK = '%s (Rank %s)'
 L.SOON_VISIT = 'Coming soon: visit your class trainer once, and ClassIntel shows what you learn next.'
 L.SOON_READY = 'Ready to learn at your trainer now: %s'
 L.SOON_READY_MORE = ' and %s more'
@@ -73,8 +76,6 @@ L.SOON_TIP_TITLE = 'From your class trainer'
 L.SOON_TIP = 'The list is saved each time you close a class trainer\'s window. Tick "Unavailable" in its filter to see the later spells too.'
 
 -- the welcome
-L.WELCOME_TITLE = 'Welcome to ClassIntel'
-L.WELCOME_CLOSE_HINT = 'See this again with /classintel welcome.'
 L.WELCOME_WHO = 'You are a level %s %s.'
 L.WELCOME_SPEC_FOUND = 'Your talents point to: %s (%s).'
 L.WELCOME_SPEC_SETUP = 'Your talents point to: %s, set up for %s.'
@@ -85,10 +86,11 @@ L.WELCOME_UNREADABLE = 'ClassIntel cannot read your talents on this client.'
 L.WELCOME_START = 'Start here: what each of your abilities is for.'
 L.WELCOME_UNSUPPORTED = 'ClassIntel supports %s for now. More classes come later.'
 L.WELCOME_UNSUPPORTED_KIT = 'You can still open My kit to see your abilities with the game\'s own text.'
-L.WELCOME_ALSO = 'Also:'
 L.WELCOME_HINT = 'Open ClassIntel any time with /classintel.'
 L.WELCOME_TICK = "Don't show this again"
 L.WELCOME_SPEC_TIP = 'Your spec'
+L.HOME_FIRST = 'Welcome to ClassIntel. It explains your class in plain words, from your own spellbook and talents.'
+L.HOME_WHATS_HERE = "What's here:"
 L.TERM_LINE = '%s: %s'
 L.ROLE_WORD = { damage = 'damage', tanking = 'tanking', healing = 'healing' }
 

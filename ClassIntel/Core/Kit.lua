@@ -138,23 +138,40 @@ function K.Read()
   local book, path = G.Book(player.classLoc)
   m.path = path
   if not book then m.why = path; return m end
-  local ids, seen = {}, {}
+  -- one row per ability (D-011 bug 1): the book lists every rank as its own spell; keep the highest known rank
+  local ids, byName, order = {}, {}, {}
   for _, e in ipairs(book) do
-    if not e.passive and not seen[e.id] then
-      seen[e.id] = true
+    if not e.passive and not ids[e.id] then
       ids[e.id] = true
       local info = G.SpellInfo(e.id) or {}
-      local name = e.name or info.name
-      local a = d and name and d.abilities[name]
-      m.abilities[#m.abilities + 1] = {
-        id = e.id, name = name or ('spell ' .. e.id), sub = e.sub, icon = e.icon or info.icon,
-        role = a and a[1] or 'other', line = a and a[2] or CI.L.KIT_UNKNOWN_LINE,
-        source = a and (a[3] or 'guide') or 'game', listed = a ~= nil,
-      }
+      local name = e.name or info.name or ('spell ' .. e.id)
+      local rank = K.RankOf(e.sub)
+      local g = byName[name]
+      if not g then g = { name = name, ranks = {} }; byName[name] = g; order[#order + 1] = g end
+      g.ranks[#g.ranks + 1] = { id = e.id, rank = rank, sub = e.sub, icon = e.icon or info.icon }
     end
   end
   local base = newSet(ids)
-  for _, a in ipairs(m.abilities) do a.new = base ~= nil and not base[a.id] or nil end
+  for _, g in ipairs(order) do
+    table.sort(g.ranks, function(x, y)
+      if (x.rank or 0) ~= (y.rank or 0) then return (x.rank or 0) < (y.rank or 0) end
+      return x.id < y.id
+    end)
+    local top = g.ranks[#g.ranks]
+    local a = d and d.abilities[g.name]
+    local item = {
+      id = top.id, name = g.name, sub = top.sub, icon = top.icon, rank = top.rank, rankCount = #g.ranks,
+      role = a and a[1] or 'other', source = a and (a[3] or 'guide') or 'game', listed = a ~= nil,
+      -- a class with no data: the line is empty and the page says once what hovering does (D-011 bug 6)
+      line = a and a[2] or (d and CI.L.KIT_UNKNOWN_LINE or ''),
+    }
+    if base then
+      local anyOld = false
+      for _, r in ipairs(g.ranks) do if base[r.id] then anyOld = true end end
+      if not anyOld then item.new = 'ability' elseif not base[top.id] then item.new = 'rank' end
+    end
+    m.abilities[#m.abilities + 1] = item
+  end
   -- order: the spec's role first, then the glossary's role order; by name inside a role
   local first = m.spec.role
   table.sort(m.abilities, function(x, y)
@@ -164,6 +181,12 @@ function K.Read()
     return x.name < y.name
   end)
   return m
+end
+
+--- The rank number in a spell's subtext ("Rank 3" -> 3), or nil.
+function K.RankOf(sub)
+  if type(sub) ~= 'string' then return nil end
+  return tonumber(sub:match('(%d+)'))
 end
 
 local current

@@ -89,7 +89,7 @@ T.describe('ClassIntel M2: reading the kit', function()
     local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', book = book, talents = false, level = 5 })
     local m = CI.Kit.Read()
     T.falsy(m.supported); T.eq(#m.abilities, 2); T.eq(m.abilities[1].role, 'other')
-    W:slash('/classintel')
+    W:slash('/classintel', 'kit')
     T.truthy(CI.KitPage.head.text:find('ClassIntel supports Paladin for now', 1, true))
   end)
 end)
@@ -198,8 +198,8 @@ T.describe('ClassIntel M2: spec from talent points (E-04 / E-05)', function()
     local s = CI.Kit.Spec()
     T.eq(s.state, 'unreadable'); T.eq(#s.points, 0)
     W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
-    T.falsy(CI.Welcome.spec.text:find('group', 1, true))
-    T.truthy(CI.Welcome.spec.text:find('cannot read your talents', 1, true))
+    T.falsy(CI.Home.spec.text:find('group', 1, true))
+    T.truthy(CI.Home.spec.text:find('cannot read your talents', 1, true))
   end)
   T.it('a real split is only between spec trees', function()
     local W, CI = warrior({ talents = { { 101, { 501 }, 3, 1 }, { 102, { 12835, 503 }, 3, 2 } } })
@@ -211,7 +211,7 @@ T.describe('ClassIntel M2: spec from talent points (E-04 / E-05)', function()
     local s = CI.Kit.Spec()
     T.eq(s.setup, 'tanking')
     W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
-    T.eq(CI.Welcome.spec.text, 'Your talents point to: Protection, set up for tanking.')
+    T.eq(CI.Home.spec.text, 'Your talents point to: Protection, set up for tanking.')
   end)
   T.it('a Druid in Feral says "damage or tanking"; Feral with a tank key talent says set up for tanking', function()
     local groups = { { groupID = 1, displayName = 'Balance', orderIndex = 0 }, { groupID = 2, displayName = 'Feral Combat', orderIndex = 1 },
@@ -219,7 +219,7 @@ T.describe('ClassIntel M2: spec from talent points (E-04 / E-05)', function()
     local book = { { 5176, 'Wrath', 1, false, '', 'Druid' } }
     local W, CI = session({ class = 'DRUID', classLoc = 'Druid', book = book, groups = groups, talents = { { 101, 2, 1, 1 } } })
     W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
-    T.truthy(CI.Welcome.spec.text:find('Feral Combat (damage or tanking)', 1, true))
+    T.truthy(CI.Home.spec.text:find('Feral Combat (damage or tanking)', 1, true))
     local W2, CI2 = session({ class = 'DRUID', classLoc = 'Druid', book = book, groups = groups,
       names = { [16929] = 'Thick Hide' }, talents = { { 101, 2, 3, 16929 } } })
     T.eq(CI2.Kit.Spec().setup, 'tanking')
@@ -277,7 +277,7 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     { 'Divine Shield', 'unavailable', 34, 642 } }
   T.it('before any visit: tells you to visit your trainer', function()
     local W, CI = session()
-    W:slash('/classintel')
+    W:slash('/classintel', 'kit')
     T.truthy(CI.KitPage.soon1.text:find('visit your class trainer', 1, true))
   end)
   T.it('a visit is saved on close: ready now and the next 3 by level; used and header rows not kept', function()
@@ -289,7 +289,7 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     local l = CI.Trainer.Lists()
     T.eq(#l.ready, 1); T.eq(l.ready[1].name, 'Flash of Light')
     T.eq(#l.soon, 3); T.eq(l.soon[1].name, 'Exorcism'); T.eq(l.soon[2].name, 'Turn Undead'); T.eq(l.soon[3].level, 30)
-    W:slash('/classintel')
+    W:slash('/classintel', 'kit')
     T.truthy(CI.KitPage.soon1.text:find('Ready to learn at your trainer now: Flash of Light', 1, true))
     T.truthy(CI.KitPage.soon2.text:find('Coming soon: Exorcism at 26, Turn Undead at 28, Seal of Light at 30', 1, true))
     T.truthy(CI.KitPage.soon1.wrap); T.truthy(CI.KitPage.soon2.wrap)
@@ -312,7 +312,7 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     T.eq(#CI.Trainer.Lists().ready, 1)
     W.env.C_SpellBook.IsSpellKnown = function(id) return id == 19750 end
     T.eq(#CI.Trainer.Lists().ready, 0)
-    W:slash('/classintel')
+    W:slash('/classintel', 'kit')
     T.truthy(CI.KitPage.soon1.text:find('Nothing new to learn', 1, true))
   end)
   T.it('a level up moves a "coming soon" spell to "ready now"', function()
@@ -328,7 +328,7 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     local sub = W.env.C_Spell.GetSpellSubtext
     W.env.C_Spell.GetSpellSubtext = function(id) if id == 1026 then return 'Rank 4' end; return sub(id) end
     openTrainer(W); closeTrainer(W)
-    W:slash('/classintel')
+    W:slash('/classintel', 'kit')
     T.truthy(CI.KitPage.soon2.text:find('Holy Light (Rank 4) at 30', 1, true))
   end)
   T.it('a profession trainer is ignored; an empty visit keeps the saved list', function()
@@ -351,18 +351,69 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
 end)
 
 T.describe('ClassIntel M2: the My kit page', function()
-  T.it('at most 7 rows on view; the mouse wheel shows the rest', function()
-    local W, CI = session()
+  -- a book at 60: many abilities, several ranks each (D-011 bug 1: Consecration x5 ...)
+  local function bigBook()
+    local b, id = {}, 30000
+    local names = { 'Holy Light', 'Flash of Light', 'Consecration', 'Holy Shield', 'Seal of Fury', 'Judgement', 'Hammer of Justice',
+      'Seal of Righteousness', 'Seal of Command', 'Blessing of Might', 'Devotion Aura', 'Exorcism', 'Hammer of Wrath',
+      'Holy Strike', 'Divine Shield', 'Lay on Hands', 'Cleanse', 'Righteous Fury', 'Blessing of Wisdom', 'Retribution Aura' }
+    for _, n in ipairs(names) do
+      for r = 1, 5 do id = id + 1; b[#b + 1] = { id, n, 1, false, 'Rank ' .. r, 'Paladin' } end
+    end
+    return b
+  end
+  T.it('one row per ability at its highest known rank, not one per rank (D-011 bug 1)', function()
+    local W, CI = session({ book = bigBook() })
+    local m = CI.Kit.Read()
+    T.eq(#m.abilities, 20)
+    local n = byName(m)
+    T.eq(n['Consecration'].rank, 5); T.eq(n['Consecration'].rankCount, 5)
+    T.eq(n['Consecration'].id, 30015)                             -- the Rank 5 spell
+  end)
+  T.it('NEW for a new ability or a new rank of one, never for old ranks', function()
+    local book = { { 101, 'Consecration', 1, false, 'Rank 1', 'Paladin' }, { 102, 'Consecration', 1, false, 'Rank 2', 'Paladin' },
+      { 201, 'Holy Light', 1, false, 'Rank 1', 'Paladin' }, { 301, 'Exorcism', 1, false, 'Rank 1', 'Paladin' } }
+    local W, CI = session({ book = book }, { version = 1, knownSpells = { [101] = true, [201] = true } })
+    local n = byName(CI.Kit.Read())
+    T.eq(n['Consecration'].new, 'rank'); T.isnil(n['Holy Light'].new); T.eq(n['Exorcism'].new, 'ability')
+    W:slash('/classintel', 'kit')
+    local seen = {}
+    for _, r in ipairs(CI.KitPage.rows) do if r.button.shown and r.item.kind == 'spell' then seen[r.item.a.name] = r.new.text end end
+    T.eq(seen['Consecration'], 'NEW RANK'); T.eq(seen['Exorcism'], 'NEW'); T.eq(seen['Holy Light'], '')
+  end)
+  T.it('the list fills the height between the role buttons and Coming soon (D-011 bug 4); the wheel shows the rest', function()
+    local W, CI = session({ book = bigBook() })
     W:slash('/classintel', 'kit')
     local KP = CI.KitPage
-    T.eq(#KP.rows, 7)
-    T.truthy(#KP.lines > 7)
+    local used = 0
+    for _, r in ipairs(KP.rows) do if r.button.shown then used = used + r.button.h end end
+    T.truthy(KP.listH > 200, 'list height ' .. KP.listH)
+    T.truthy(used <= KP.listH and used > KP.listH - 60, 'rows use ' .. used .. ' of ' .. KP.listH)
+    T.truthy(KP.shown >= 7, "rows shown " .. KP.shown)
     T.truthy(KP.more.text:find('more below', 1, true))
     KP.list.scripts.OnMouseWheel(KP.list, -1)
     T.eq(KP.offset, 1)
-    for i = 1, 20 do KP.list.scripts.OnMouseWheel(KP.list, -1) end
-    T.eq(KP.offset, #KP.lines - 7)
+    for i = 1, 60 do KP.list.scripts.OnMouseWheel(KP.list, -1) end
+    T.eq(KP.offset + KP.shown, #KP.lines)                          -- the last line is on view
     T.eq(KP.more.text, 'top: scroll up')
+    local short = KP.listH
+    CI.Window.frame:SetSize(640, 800); CI.Window.Redraw()
+    T.truthy(KP.listH > short + 300, 'a taller window, a taller list')
+  end)
+  T.it('a long line wraps and its row grows; nothing is cut (D-011 bug 3)', function()
+    local W, CI = session()
+    W:slash('/classintel', 'kit')
+    local KP = CI.KitPage
+    local long
+    for _, r in ipairs(KP.rows) do
+      if r.button.shown and r.item.kind == 'spell' then
+        T.truthy(r.line.wrap); T.eq(r.line.w, KP.lineW); T.eq(r.line.text, r.item.a.line)
+        if #r.item.a.line * 11 * 0.55 > KP.lineW then long = r end
+      end
+    end
+    T.truthy(long, 'a line longer than the column')
+    T.truthy(long.button.h > 22, 'its row is taller')
+    T.truthy(long.line.h >= long.line:GetStringHeight())
   end)
   T.it('group headers, then rows with name, line, source; the filter shows one role', function()
     local W, CI = session()
@@ -407,86 +458,89 @@ T.describe('ClassIntel M2: the My kit page', function()
 end)
 
 local WARRIOR_BOOK_W = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' } }
-T.describe('ClassIntel M2: the welcome (FR-WELCOME)', function()
+T.describe('ClassIntel M2 fix 3: Home and its first-run welcome (D-011)', function()
   local function enter(W, initial, reload) W:fire('PLAYER_ENTERING_WORLD', initial, reload); W:flush() end
-  T.it('shows itself 3 s after the first login: class, level, spec, My kit lit', function()
+  T.it('at the first login the window opens on Home 3 s later: welcome line, class, level, spec, My kit lit', function()
     local W, CI = session()
     enter(W, true, false)
-    local WL = CI.Welcome
-    T.truthy(WL.IsShown())
-    T.eq(WL.who.text, 'You are a level 24 Paladin.')
-    T.eq(WL.spec.text, 'Your talents point to: Retribution (damage).')
-    T.truthy(WL.startButton.on)
-    T.eq(W.ui.special[1], 'ClassIntelWelcome')
+    local H = CI.Home
+    T.truthy(CI.Welcome.IsShown()); T.eq(CI.Window.Tab(), 'home')
+    T.eq(H.head.text, CI.L.HOME_FIRST)
+    T.eq(H.who.text, 'You are a level 24 Paladin.')
+    T.eq(H.spec.text, 'Your talents point to: Retribution (damage).')
+    T.truthy(H.startButton.on); T.truthy(H.tick.shown)
+    T.eq(CI.Window.footRight.text, 'Sources: game')
   end)
   T.it('not after a /reload, and only once per session', function()
     local W, CI = session()
     enter(W, false, true)
-    T.falsy(CI.Welcome.IsShown())
+    T.falsy(CI.Window.IsShown())
+  end)
+  T.it('/classintel always opens on Home, without the welcome line and tick box', function()
+    local W, CI = session(nil, { version = 1, page = 'kit', welcomeSeen = true })
+    W:slash('/classintel')
+    T.eq(CI.Window.Tab(), 'home'); T.eq(CI.Home.head.text, CI.L.PAGES.home.line); T.falsy(CI.Home.tick.shown)
+    CI.Window.tabs.kit.button.scripts.OnClick(); T.eq(CI.Window.Tab(), 'kit')
+    T.truthy(CI.Window.tabs.home.button.shown)                     -- Home stays one click away
+    CI.Window.tabs.home.button.scripts.OnClick(); T.eq(CI.Window.Tab(), 'home')
+    W:slash('/classintel'); W:slash('/classintel'); T.eq(CI.Window.Tab(), 'home')
   end)
   T.it('the texts for each spec state', function()
-    local WL
     local W, CI = session({ level = 5, talents = false }); enter(W, true, false)
-    T.truthy(CI.Welcome.spec.text:find('You get talents at level 10', 1, true))
+    T.truthy(CI.Home.spec.text:find('You get talents at level 10', 1, true))
     W, CI = session({ level = 12, talents = false }); enter(W, true, false)
-    T.truthy(CI.Welcome.spec.text:find('talent points to spend', 1, true))
+    T.truthy(CI.Home.spec.text:find('talent points to spend', 1, true))
     W, CI = session({ talents = { { 101, 1, 5, 1 }, { 102, 3, 5, 2 } } }); enter(W, true, false)
-    T.truthy(CI.Welcome.spec.text:find('split evenly (Holy 5, Protection 0, Retribution 5)', 1, true))
+    T.truthy(CI.Home.spec.text:find('split evenly (Holy 5, Protection 0, Retribution 5)', 1, true))
   end)
-  T.it('"Don\'t show this again" is saved per character and stops it', function()
+  T.it('"Don\'t show this again" is saved per character and stops it; /classintel welcome still opens it', function()
     local W, CI = session()
     enter(W, true, false)
-    CI.Welcome.tick.scripts.OnClick()
+    CI.Home.tick.scripts.OnClick()
     T.eq(W.env.ClassIntelCharDB.welcomeSeen, true)
     local W2, CI2 = session(nil, { version = 1, welcomeSeen = true })
     enter(W2, true, false)
-    T.falsy(CI2.Welcome.IsShown())
+    T.falsy(CI2.Window.IsShown())
     W2:slash('/classintel', 'welcome')
-    T.truthy(CI2.Welcome.IsShown()); T.truthy(CI2.Welcome.ticked)
-    CI2.Welcome.tick.scripts.OnClick()
+    T.truthy(CI2.Welcome.IsShown()); T.truthy(CI2.Home.ticked); T.truthy(CI2.Home.tick.shown)
+    CI2.Home.tick.scripts.OnClick()
     T.isnil(W2.env.ClassIntelCharDB.welcomeSeen)
   end)
-  T.it('a page button opens that page and closes the welcome', function()
+  T.it('a page button opens that page; Home lists only ready pages', function()
     local W, CI = session()
     enter(W, true, false)
-    CI.Welcome.startButton.button.scripts.OnClick()
-    T.falsy(CI.Welcome.IsShown()); T.truthy(CI.Window.IsShown()); T.eq(CI.Window.Tab(), 'kit')
-    W:slash('/classintel', 'welcome')
+    for _, k in ipairs({ 'play', 'roles', 'gear' }) do T.falsy(CI.Home.pageButtons[k].button.shown, k) end
+    T.truthy(CI.Home.pageButtons.kit.button.shown)
+    T.eq(CI.Home.pageLines.kit.text, CI.L.WELCOME_START)
+    CI.Home.startButton.button.scripts.OnClick()
+    T.eq(CI.Window.Tab(), 'kit'); T.falsy(CI.Welcome.IsShown())
     for _, t in ipairs(CI.Window.TABS) do t.ready = true end          -- as a later version will
-    CI.Welcome.Draw()
-    T.truthy(CI.Welcome.pageButtons.roles.button.shown)
-    CI.Welcome.pageButtons.roles.button.scripts.OnClick()
+    CI.Window.Show('home')
+    T.truthy(CI.Home.pageButtons.roles.button.shown)
+    CI.Home.pageButtons.roles.button.scripts.OnClick()
     T.eq(CI.Window.Tab(), 'roles')
-  end)
-  T.it('pages that are not ready: no button and no "Also" line (release rule A-8c)', function()
-    local W, CI = session()
-    enter(W, true, false)
-    for _, k in ipairs({ 'play', 'roles', 'gear' }) do T.falsy(CI.Welcome.pageButtons[k].button.shown, k) end
-    T.falsy(CI.Welcome.alsoText.shown)
-    T.falsy(CI.Welcome.hint.text:find('later', 1, true))
-    T.eq(CI.Welcome.hint.text, 'Open ClassIntel any time with /classintel.')
+    T.eq(CI.Home.hint.text, 'Open ClassIntel any time with /classintel.')
   end)
   T.it('a class with no data: says plainly it supports Paladin for now, and lights nothing (D-009 3b, A-8d)', function()
     local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = WARRIOR_BOOK_W,
       groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0 }, { groupID = 502, displayName = 'Fury', orderIndex = 1 },
         { groupID = 503, displayName = 'Protection', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } })
     enter(W, true, false)
-    local WL = CI.Welcome
-    T.truthy(WL.IsShown())
-    T.eq(WL.spec.text, 'Your talents point to: Protection (tanking).')
-    T.truthy(WL.startText.text:find('ClassIntel supports Paladin for now.', 1, true))
-    T.falsy(WL.startText.text:find('Start here', 1, true))
-    T.falsy(WL.startButton.on)
-    for _, o in pairs(WL.pageButtons) do T.falsy(o.on) end
+    local H = CI.Home
+    T.truthy(CI.Welcome.IsShown())
+    T.eq(H.spec.text, 'Your talents point to: Protection (tanking).')
+    T.truthy(H.pageLines.kit.text:find('ClassIntel supports Paladin for now.', 1, true))
+    T.falsy(H.pageLines.kit.text:find('Start here', 1, true))
+    for _, o in pairs(H.pageButtons) do T.falsy(o.on) end
   end)
   T.it('never in combat: it waits for combat to end, and hides when combat starts', function()
     local W, CI = session()
     W:fire('PLAYER_REGEN_DISABLED')
     enter(W, true, false)
-    T.falsy(CI.Welcome.IsShown())
+    T.falsy(CI.Window.IsShown())
     W:fire('PLAYER_REGEN_ENABLED')
     T.truthy(CI.Welcome.IsShown())
-    W:fire('PLAYER_REGEN_DISABLED'); T.falsy(CI.Welcome.IsShown())
+    W:fire('PLAYER_REGEN_DISABLED'); T.falsy(CI.Window.IsShown())
     W:fire('PLAYER_REGEN_ENABLED'); T.truthy(CI.Welcome.IsShown())
   end)
   T.it('/classintel welcome in combat says it waits', function()
@@ -495,60 +549,23 @@ T.describe('ClassIntel M2: the welcome (FR-WELCOME)', function()
     W:slash('/classintel', 'welcome')
     T.truthy(W.chat[#W.chat]:find('when combat ends', 1, true))
   end)
-end)
-
-T.describe('ClassIntel M2 fix 1: the welcome is an Intel window (D-008)', function()
-  local function open(opts, saved)
-    local W, CI, ui = session(opts, saved)
-    W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
-    return W, CI, ui
-  end
-  T.it('opened before the main window, it still has its background, border and header (the fill check runs)', function()
-    local W, CI = open()
-    local WL = CI.Welcome
-    T.truthy(WL.IsShown()); T.isnil(CI.Window.frame)
-    T.truthy(WL.chrome.bg and WL.chrome.bg.color, 'background filled')
-    T.truthy(WL.chrome.edge and WL.chrome.edge.color, 'border filled')
-    T.truthy(WL.chrome.line and WL.chrome.line.color, 'header line filled')
-    T.eq(WL.chrome.title.text, 'Welcome to ClassIntel')
-  end)
-  T.it('title bar close, a footer Close button, drag and Escape', function()
-    local W, CI, ui = open()
-    local WL = CI.Welcome
-    T.truthy(WL.frame.movable); T.truthy(WL.frame.drag)
-    WL.frame.scripts.OnDragStart(WL.frame); T.truthy(WL.frame.moving)
-    T.eq(ui.special[1], 'ClassIntelWelcome')
-    WL.footClose.button.scripts.OnClick(); T.falsy(WL.IsShown())
-    W:slash('/classintel', 'welcome'); T.truthy(WL.IsShown())
-    WL.closeButton.scripts.OnClick(); T.falsy(WL.IsShown())
-  end)
   local function top(fs) return -fs.points[1][5] end
-  T.it('every line wraps at the window\'s width and sits below the one before; the window grows to fit', function()
-    local W, CI = open()
-    local short = CI.Welcome.height
-    local W2, CI2 = open({ class = 'WARRIOR', classLoc = 'Warrior', book = { { 78, 'Heroic Strike', 1, false, '', 'Warrior' } },
+  T.it('every Home line wraps at the page width and sits below the one before', function()
+    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', book = WARRIOR_BOOK_W,
       talents = { { 101, 1, 5, 1 }, { 102, 3, 5, 2 } }, groups = { { groupID = 1, displayName = 'Arms' }, { groupID = 2, displayName = 'Fury' },
       { groupID = 3, displayName = 'Protection' } } })
-    local WL = CI2.Welcome
-    T.truthy(WL.spec.text:find('split evenly', 1, true))
-    T.truthy(WL.height > short, 'a longer text makes a taller window')
-    T.eq(WL.frame.h, WL.height); T.eq(CI.Welcome.frame.h, short)
-    local inner = WL.W - 2 * WL.PAD
+    enter(W, true, false)
+    local H = CI.Home
+    local inner = 638 - 2 * 12
     local prev
-    for _, fs in ipairs({ WL.who, WL.spec, WL.startText }) do
+    for _, fs in ipairs({ H.head, H.who, H.spec, H.whatsHere }) do
       T.eq(fs.w, inner); T.truthy(fs.wrap)
       if prev then T.truthy(top(fs) >= top(prev) + prev.h, 'no overlap') end
       prev = fs
     end
-    local btnTop = -WL.startButton.button.points[1][5]
-    T.truthy(btnTop >= top(WL.startText) + WL.startText.h, 'the spec text stays above the My kit button')
-    T.eq(WL.hint.w, inner); T.truthy(WL.hint.wrap)
-    T.truthy(top(WL.hint) + WL.hint.h <= WL.height - WL.FOOT_H, 'the hint ends above the footer')
-  end)
-  T.it('a very long text stops at the largest height', function()
-    local W, CI = open()
-    CI.Welcome.spec:SetText(string.rep('word ', 2000))
-    T.eq(CI.Welcome.Layout(), CI.Welcome.MAX_H)
+    T.truthy(H.pageLines.kit.wrap); T.truthy(H.pageLines.kit.w < inner)
+    T.truthy(-H.startButton.button.points[1][5] >= top(H.whatsHere) + H.whatsHere.h)
+    T.truthy(top(H.hint) >= top(H.pageLines.kit) + H.pageLines.kit.h)
   end)
 end)
 
@@ -556,11 +573,80 @@ T.describe('ClassIntel M2: privacy (NFR-08)', function()
   T.it('saved data holds no name, realm or GUID after a full session', function()
     local W, CI = session(); trainer(W, { { 'Exorcism', 'unavailable', 26, 879 } })
     W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
-    CI.Welcome.tick.scripts.OnClick()
+    CI.Home.tick.scripts.OnClick()
     openTrainer(W); closeTrainer(W)
     W:slash('/classintel', 'kit')
     for _, s in ipairs(F.strings(W.env.ClassIntelCharDB)) do
       T.falsy(s:find(F.NAME, 1, true)); T.falsy(s:find(F.REALM, 1, true)); T.falsy(s:find(F.GUID, 1, true))
     end
+  end)
+end)
+
+T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)', function()
+  local WAR = { class = 'WARRIOR', classLoc = 'Warrior', level = 13,
+    book = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' },
+      { 772, 'Rend', 1, false, 'Rank 1', 'Warrior' }, { 6546, 'Rend', 1, false, 'Rank 2', 'Warrior' } },
+    groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0 }, { groupID = 502, displayName = 'Fury', orderIndex = 1 },
+      { groupID = 503, displayName = 'Protection', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } }
+  local function visible(o)
+    while o do
+      if o.shown == false then return false end
+      o = o.owner or o.parent
+    end
+    return true
+  end
+  -- a text that does not wrap must fit in one line; a text that wraps must have a width to wrap at
+  local function checkFonts(ui, what)
+    local n = 0
+    for _, fs in ipairs(ui.fonts) do
+      if visible(fs) and type(fs.text) == 'string' and fs.text ~= '' then
+        n = n + 1
+        local w = fs:GetStringWidth()
+        if fs.wrap then T.truthy(fs.w and fs.w > 0, what .. ': wraps with no width: "' .. fs.text .. '"')
+        elseif fs.w then T.truthy(w <= fs.w + 1, what .. ': cut: "' .. fs.text .. '"')
+        else T.truthy(w <= 200, what .. ': runs on with no width: "' .. fs.text .. '"') end
+      end
+    end
+    T.truthy(n > 5, what .. ': texts checked')
+  end
+  for _, size in ipairs({ { 640, 440 }, { 520, 320 } }) do
+    for _, who in ipairs({ { 'Paladin', nil }, { 'Warrior', WAR } }) do
+      T.it(who[1] .. ' at ' .. size[1] .. 'x' .. size[2] .. ': Home and My kit, every text wraps or fits', function()
+        local W, CI, ui = session(who[2], { version = 1, window = { x = 0, y = 0, w = size[1], h = size[2] } })
+        W:slash('/classintel'); checkFonts(ui, who[1] .. ' Home')
+        W:slash('/classintel', 'kit'); checkFonts(ui, who[1] .. ' My kit')
+      end)
+    end
+  end
+  T.it('the unsupported intro line wraps inside the page (the bug: it ran off the right edge)', function()
+    local W, CI = session(WAR)
+    W:slash('/classintel', 'kit')
+    local head = CI.KitPage.head
+    T.truthy(head.text:find('supports Paladin for now', 1, true))
+    T.truthy(head.wrap); T.eq(head.w, 638 - 24)
+  end)
+  T.it('role and All tooltips open below the button, not over the title bar (bug 5)', function()
+    local W, CI, ui = session()
+    W:slash('/classintel', 'kit')
+    for _, key in ipairs({ 'all', 'damage', 'healing' }) do
+      local o = CI.KitPage.filters[key]
+      o.button.scripts.OnEnter(o.button)
+      T.eq(ui.tooltipAnchor, 'ANCHOR_BOTTOM', key)
+    end
+  end)
+  T.it('a class with no data: the hover line once at the top, empty row lines, footer "Sources: game" (bug 6)', function()
+    local W, CI, ui = session(WAR)
+    W:slash('/classintel', 'kit')
+    local KP = CI.KitPage
+    T.truthy(KP.head.text:find('hover one to read what the game says it does', 1, true))
+    local rows = 0
+    for _, r in ipairs(KP.rows) do
+      if r.button.shown and r.item.kind == 'spell' then rows = rows + 1; T.eq(r.line.text, ''); T.eq(r.source.text, 'game') end
+    end
+    T.eq(rows, 3)                                                  -- Rend once, at Rank 2
+    T.eq(CI.Window.footRight.text, 'Sources: game')
+    local r = KP.rows[2]
+    r.button.scripts.OnEnter(r.button)
+    T.falsy(table.concat(ui.tooltip, '\n'):find('ClassIntel: ', 1, true), 'no empty "ClassIntel:" line')
   end)
 end)

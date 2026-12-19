@@ -17,7 +17,22 @@ DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. Look: EmpireIntel Theme / Window 
 - `[?]` opens a short "How to read this" page and the glossary.
 - Footer: who you are, and the source label key. The window hides in combat and comes back after.
 
-## 1. First-run welcome (small, centred, 360 x 220)
+## 0. Home (D-011, 0.2.3-m2): replaces the welcome pop-up below
+
+```
+| ClassIntel   [Home] [My kit]                                     [x] |
+| (first run only) Welcome to ClassIntel. It explains your class ...   |
+| You are a level 24 Paladin.                                          |
+| Your talents point to: Retribution, set up for damage.               |
+| What's here:                                                         |
+| [ My kit ]  Start here: what each of your abilities is for.          |
+| Open ClassIntel any time with /classintel.                           |
+| (first run only) [ ] Don't show this again                           |
+| Paladin - Retribution - level 24                     Sources: game   |
+```
+The first tab; /classintel always opens here; one button per ready page with its plain line.
+
+## 1. First-run welcome (small, centred, 360 x 220) (replaced by Home, D-011)
 
 ```
 +-----------------------------------------------+

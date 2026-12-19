@@ -1,11 +1,9 @@
 # TODO
 
-## After the M2 fix 2 test (0.2.2-m2)
-- Read E-16 again: each group's skillLineID (prove or correct the classic numbers in Data/Specs.lua) and each node's `gs` / `gn` (D-009).
-- Read E-17 and the stats records (class:race:level:form), the shapeshift difference, and the mob records.
-- The user hovers the six Forever Paladin spells and Judgement: our line against the game's tooltip (D-009 3e).
-- Sort every Paladin ability that shows under Other, checked against its game tooltip.
-- D-007 finding 3 (trainer filters) still unanswered.
+## After the M2 fix 3 test (0.2.3-m2)
+- Read the E-16 chat line and `groupIDs` / `nodeFields`; read `mobLog` and `mobs`; read the stats records by loadout (D-011).
+- The user's A-8(f) screenshot review: one per screen (Home, My kit) on a Paladin and a class with no data.
+- If both pass: cut 0.2.3-alpha1 with `--release` for CurseForge (D-011).
 - The user decides on merging the M2 PR. M3 not started.
 
 ## Queued after M2 is approved (D-009 point 8)

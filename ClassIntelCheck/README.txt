@@ -1,4 +1,4 @@
-ClassIntelCheck 0.2.2-alpha1 (ClassIntel test package M2; E-16 talent groups saved three ways; new E-17: base stats)
+ClassIntelCheck 0.2.3-m2 (ClassIntel test package M2; E-16 groupIDs read by index, mob log, stats by loadout)
 
 A passive, read-only check. It never casts, targets, buys or clicks anything, and saves no character name,
 GUID, realm or account: only class, race (English file name and race ID), level, spell and talent IDs, stats,

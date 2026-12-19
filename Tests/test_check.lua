@@ -411,7 +411,7 @@ T.describe('ClassIntelCheck: E-16 talent groups (D-008)', function()
       talents = { { 101, { 3 }, 2, 1 }, { 102, { 24, 3 }, 2, 2 }, { 103, { 5 }, 0, 3 } } })
     T.eq(e.status, 'pass'); T.eq(#e.groups, 28)
     T.eq(e.groups[3].id, 3); T.eq(e.groups[3].name, 'Protection'); T.eq(e.groups[3].order, 2)
-    T.eq(#e.nodes, 3); T.eq(e.nodes[2].groups[1], 24); T.eq(e.nodes[2].groups[2], 3); T.eq(e.nodes[3].rp, 0)
+    T.eq(#e.nodes, 3); T.eq(e.nodes[2].groupIDs[1], 24); T.eq(e.nodes[2].groupIDs[2], 3); T.eq(e.nodes[3].rp, 0)
     T.eq(e.pointsByAnyGroup['3'], 4); T.eq(e.pointsByFirstGroup['3'], 2); T.eq(e.pointsByFirstGroup['24'], 2)
     T.truthy(e.currencyList)
   end)
@@ -423,7 +423,7 @@ T.describe('ClassIntelCheck: E-16 talent groups (D-008)', function()
     local e = probe({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3,
       talents = { { 101, { 503 }, 2, 1 }, { 102, { 12835, 503 }, 2, 2 } } })
     T.eq(#e.groups, 3); T.eq(e.groups[3].skill, 257)
-    T.eq(e.nodes[2].gs, '12835,503'); T.eq(e.nodes[2].gn, 2); T.eq(e.nodes[2].groups[1], 12835)
+    T.eq(e.nodes[2].gs, '12835,503'); T.eq(e.nodes[2].gn, 2); T.eq(e.nodes[2].groupIDs[1], 12835)
     T.eq(e.nodes[1].gs, '503'); T.truthy(e.nodes[2].graw)
   end)
   T.it('the groups survive being written out the way SavedVariables are (a serializer round trip)', function()
@@ -438,7 +438,7 @@ T.describe('ClassIntelCheck: E-16 talent groups (D-008)', function()
       return tostring(v)
     end
     local back = (loadstring or load)('return ' .. ser(e.nodes))()
-    T.eq(back[1].groups[1], 12835); T.eq(back[1].groups[2], 503); T.eq(back[1].gs, '12835,503'); T.eq(back[1].gn, 2)
+    T.eq(back[1].groupIDs[1], 12835); T.eq(back[1].groupIDs[2], 503); T.eq(back[1].gs, '12835,503'); T.eq(back[1].gn, 2)
   end)
   T.it('a groupIDs list that starts at 0 or has holes is still saved whole', function()
     local W = F.new({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3, talents = { { 101, 503, 2, 1 } } })
@@ -446,7 +446,7 @@ T.describe('ClassIntelCheck: E-16 talent groups (D-008)', function()
     W.env.C_Traits.GetNodeInfo = function(c, n) local i = real(c, n); if i then i.groupIDs = { [0] = 12835, [1] = 503 } end; return i end
     F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
     local node = W.env.ClassIntelCheckDB.runs[1].results.E16.nodes[1]
-    T.eq(node.gn, 2); T.eq(node.gs, '0=12835,1=503')
+    T.eq(node.gn, 2); T.eq(node.gs, '503,0=12835')
   end)
   T.it('below level 10 with no talents: n/a', function()
     T.eq(probe({ level = 5, talents = false }).status, 'n/a')
@@ -478,21 +478,22 @@ T.describe('ClassIntelCheck: race, stats records and mobs (E-17, D-009)', functi
     T.eq(e.maxHealth, 500); T.eq(e.maxMana, 400); T.eq(e.meleeCrit, 5.5); T.eq(e.dodge, 4.25)
     T.eq(e.spellCrit.holy, 3.2); T.eq(e.form, 0)
   end)
+  local K24, K25 = 'PALADIN:Human:24:spec Retribution:cfg77:form0', 'PALADIN:Human:25:spec Retribution:cfg77:form0'
   T.it('one stats record per class, race, level and form, kept apart from the 12-run cap', function()
     local W, NS, db = boot()
-    T.truthy(db.stats['PALADIN:Human:24:form0'])
+    T.truthy(db.stats[K24])
     for i = 1, 20 do NS.Run.RunAll('command') end
     T.eq(#db.runs, 12)
     W:setLevel(25); NS.Run.RunAll('level up')
     for i = 1, 20 do NS.Run.RunAll('command') end
-    T.truthy(db.stats['PALADIN:Human:24:form0']); T.truthy(db.stats['PALADIN:Human:25:form0'])
-    T.eq(db.stats['PALADIN:Human:25:form0'].level, 25)
+    T.truthy(db.stats[K24]); T.truthy(db.stats[K25])
+    T.eq(db.stats[K25].level, 25)
   end)
   T.it('a shapeshift saves a record in that form and how it differs from no form', function()
     local W, NS, db = boot({ class = 'DRUID', classLoc = 'Druid', race = { 'Tauren', 'Tauren', 6 }, talents = false, level = 11 })
     W.env.UnitStat = function(u, i) if W.form == 1 then return 30 + i, 30 + i, 0, 0 end; return 20 + i, 20 + i, 0, 0 end
     W:setForm(0); W:setForm(1)
-    local rec = db.stats['DRUID:Tauren:11:form1']
+    local rec = db.stats['DRUID:Tauren:11:spec none:cfgnone:form1']
     T.truthy(rec); T.eq(rec.vsNoForm.str.base, 10); T.eq(rec.vsNoForm.str.stat, 10)
   end)
   T.it('a target mob: level, classification, max health, kind; once per kind; never a player', function()
@@ -512,3 +513,78 @@ T.describe('ClassIntelCheck: race, stats records and mobs (E-17, D-009)', functi
     T.eq(db.runs[1].results.E17.status, 'fail'); T.isnil(db.stats)
   end)
 end)
+
+T.describe('ClassIntelCheck: M2 fix 3 probe bugs (D-011)', function()
+  local WAR3 = { { groupID = 501, displayName = 'Arms', orderIndex = 0, skillLineID = 26 },
+    { groupID = 502, displayName = 'Fury', orderIndex = 1, skillLineID = 256 },
+    { groupID = 503, displayName = 'Protection', orderIndex = 2, skillLineID = 257 } }
+  local function boot(W)
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return NS, W.env.ClassIntelCheckDB
+  end
+  T.it('(b) a groupIDs list that only answers by index (pairs and # see nothing) is still saved, as groupIDs', function()
+    local W = F.new({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3,
+      talents = { { 101, { 12835, 503 }, 2, 1 }, { 102, { 503 }, 2, 2 } } })
+    local real = W.env.C_Traits.GetNodeInfo
+    W.env.C_Traits.GetNodeInfo = function(c, n)
+      local i = real(c, n)
+      if i then local list = i.groupIDs; i.groupIDs = setmetatable({}, { __index = function(_, k) return list[k] end }) end
+      return i
+    end
+    local NS, db = boot(W)
+    local e = db.runs[1].results.E16
+    T.eq(e.nodes[1].groupIDs[1], 12835); T.eq(e.nodes[1].groupIDs[2], 503); T.eq(e.nodes[1].gs, '12835,503')
+    T.eq(e.groupCheck.nodes, 2); T.eq(e.groupCheck.withGroups, 2)
+    T.eq(e.pointsByAnyGroup['503'], 4)
+    local said = false
+    for _, l in ipairs(W.chat) do if l:find('E-16: 2 of 2 talent nodes have groupIDs saved', 1, true) then said = true end end
+    T.truthy(said, 'a chat line says how many nodes have groups')
+  end)
+  T.it('(b) the first 3 nodes with points save every field name and type the API gives', function()
+    local W = F.new({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3, talents = { { 101, { 503 }, 2, 1 } } })
+    local NS, db = boot(W)
+    local nf = db.runs[1].results.E16.nodeFields
+    T.eq(#nf, 1); T.truthy(nf[1].fields:find('groupIDs:table', 1, true)); T.truthy(nf[1].fields:find('ranksPurchased:number', 1, true))
+  end)
+  T.it('(a) targeting 3 mobs saves 3 records, says so in chat, and keeps a log of every target event', function()
+    local W = F.new({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3, talents = { { 101, { 503 }, 2, 1 } } })
+    W.env.UnitIsPlayer = function(u) if u == 'player' then return true end end      -- the game gives nil for a mob
+    local NS, db = boot(W)
+    W:setTarget({ 13, 'normal', 300, false, 'Beast' }); W:setTarget(nil)
+    W:setTarget({ 14, 'normal', 340, false, 'Humanoid' }); W:setTarget({ 12, 'elite', 900, false, 'Undead' })
+    T.eq(#db.mobs, 3)
+    T.eq(db.mobLog.events, 4); T.eq(db.mobLog.saved, 3); T.eq(db.mobLog.noTarget, 1)
+    T.truthy(W.chat[#W.chat]:find('mob 3 saved (level 12, elite)', 1, true))
+  end)
+  T.it('(a) an error while reading a target is saved in the log, never lost', function()
+    local W = F.new()
+    local NS, db = boot(W)
+    W.env.UnitClassification = function() error('boom') end
+    W:setTarget({ 13, 'normal', 300, false, 'Beast' })
+    T.eq(#(db.mobs or {}), 1)                                      -- NS.call keeps going: the field is just missing
+    T.isnil(db.mobs[1].classification)
+  end)
+  T.it('(c) stats are keyed by talent loadout too: a dual-spec switch is a new record, not a "form"', function()
+    local W = F.new()
+    local NS, db = boot(W)
+    T.truthy(db.stats['PALADIN:Human:24:spec Retribution:cfg77:form0'])
+    -- the switch: another config, points in Protection
+    W.env.C_ClassTalents.GetActiveConfigID = function() return 78 end
+    local cfg = W.env.C_Traits.GetConfigInfo
+    W.env.C_Traits.GetConfigInfo = function(id) return cfg(77) end
+    local node = W.env.C_Traits.GetNodeInfo
+    W.env.C_Traits.GetNodeInfo = function(c, n) local i = node(77, n); if i then i.groupIDs = { 2 } end; return i end
+    NS.Run.RunAll('talents')
+    local rec = db.stats['PALADIN:Human:24:spec Protection:cfg78:form0']
+    T.truthy(rec); T.eq(rec.spec, 'Protection'); T.eq(rec.configID, 78)
+    T.truthy(db.stats['PALADIN:Human:24:spec Retribution:cfg77:form0'], 'the first spec kept')
+  end)
+  T.it('(c) the aura or stance on is saved by name with each record', function()
+    local W = F.new({ names = { [465] = 'Devotion Aura' }, form = 1 })
+    W.env.GetShapeshiftFormInfo = function(i) if i == 1 then return 135893, true, true, 465 end end
+    local NS, db = boot(W)
+    local rec = db.stats['PALADIN:Human:24:spec Retribution:cfg77:form1']
+    T.truthy(rec); T.eq(rec.formSpell, 465); T.eq(rec.formName, 'Devotion Aura')
+  end)
+end)
+

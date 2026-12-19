@@ -32,13 +32,14 @@ W.NAME = 'ClassIntelMainWindow'
 -- ready (release rule A-8c, D-009): a page that is not ready has no tab, no welcome button and no command, in
 -- every build; tools/build_package.py --release fails if a page shown is not ready. Text: Core/Text.lua L.PAGES.
 W.TABS = {
+  { key = 'home', ready = true },   -- D-011: Home is the first tab, always there, and /classintel opens on it
   { key = 'kit', ready = true },
   { key = 'play', ready = false },
   { key = 'roles', ready = false },
   { key = 'gear', ready = false },
 }
 for _, t in ipairs(W.TABS) do t.label, t.line = L.PAGES[t.key].label, L.PAGES[t.key].line end
-W.DEFAULT_TAB = 'kit'
+W.DEFAULT_TAB = 'home'
 W.tab = W.DEFAULT_TAB
 W.hiddenForCombat = false
 W.openAfterCombat = nil
@@ -130,8 +131,9 @@ function W.RegisterPage(key, page) W.PAGES[key] = page end
 
 local function buildPane(pane, tdef)
   local C = T.C
-  local head = text(pane, T.FONTS.title, T.SIZE.text, C.strong)
+  local head = text(pane, T.FONTS.title, T.SIZE.text, C.strong, nil, true)   -- wraps (D-011 bug 2)
   head:SetPoint('TOPLEFT', pane, 'TOPLEFT', T.PAD, -10)
+  head:SetWidth((T.WINDOW.w - 2) - 2 * T.PAD)
   head:SetText(tdef.line)
   local page = W.PAGES[tdef.key]
   if page then
@@ -147,7 +149,15 @@ local function footerText()
   local spec = CI.Kit and CI.Kit.Current().spec
   local left = (who.classLoc or L.FOOTER_CLASS) .. (spec and spec.state == 'found' and (' - ' .. spec.name) or '')
     .. (who.level and string.format(L.FOOTER_LEVEL, who.level) or '')
-  return left, L.FOOTER_SOURCES
+  return left
+end
+
+--- "Sources: game / sim" with only the sources the shown page uses (D-011 bug 6); '' for none.
+W.SOURCE_ORDER = { 'game', 'sim', 'guide' }
+function W.SourcesText(set)
+  local out = {}
+  for _, k in ipairs(W.SOURCE_ORDER) do if set and set[k] then out[#out + 1] = k end end
+  return #out > 0 and string.format(L.FOOTER_SOURCES, table.concat(out, ' / ')) or ''
 end
 
 local build
@@ -168,21 +178,22 @@ function W.Tab() return W.tab end
 --- Fills the footer (and, from M2, the shown page).
 function W.Redraw()
   if not W.frame then return end
-  local l, r = footerText()
-  W.footLeft:SetText(l)
-  W.footRight:SetText(r)
+  W.footLeft:SetText(footerText())
   local pt = W.pageText and W.pageText[W.tab]
+  local set
   if pt and pt.page and W.frame:IsShown() and W.panes[W.tab]:IsShown() then
     local ok, err = pcall(pt.page.Draw)
     if not ok then UI.Unexpected('page ' .. W.tab, err) end
+    if pt.page.Sources then local okS, v = pcall(pt.page.Sources); if okS then set = v end end
   end
+  W.footRight:SetText(W.SourcesText(set))
 end
 
 --- Opens the window on a tab. In combat it waits for combat to end and says so.
 function W.Open(key)
   if key ~= nil and not tabDef(key) then return false, 'no such page' end
   if key ~= nil and not W.Ready(key) then P.Print(L.PAGE_NOT_READY); return false, 'not ready' end
-  key = key or S.Page() or W.tab or W.DEFAULT_TAB
+  key = key or W.DEFAULT_TAB          -- D-011: /classintel always opens on Home
   if not W.Ready(key) then key = W.DEFAULT_TAB end
   if P.InCombat() then
     W.openAfterCombat = key

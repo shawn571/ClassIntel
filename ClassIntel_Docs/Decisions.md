@@ -198,3 +198,48 @@ The user's words: "Cut a CurseForge alpha now from the current M2 branch: versio
 - A-8(f) still applies to every later release; this exception covers 0.2.2-alpha1 only.
 - ClassIntelCheck carries the same version number (0.2.2-alpha1), so the test package still builds; it is not in the alpha zip.
 - The zip is built into `dist/` (not committed: `dist/` is ignored) and attached in chat. Changelog: `ClassIntel_Docs/Release/CHANGELOG_0.2.2-alpha1.md`.
+
+## D-011 (the user, 2026-12-19): 0.2.2-alpha1 test results, six page bugs, a Home page, three probe bugs; package 0.2.3-m2
+
+The user's words: "0.2.2-alpha1 test results (my reviewer read ClassIntelCheck.lua runs 9–12 and my screenshots). Record this with my words in Decisions.md, fix everything with regression tests plus an audit, and send one test package. Don't start M3.
+Passed: welcome window on Warrior (wraps, "Protection, set up for tanking", "supports Paladin for now"; the My kit button with an explanation line is fine, keep it); spec on Paladin (Prot, then Ret after a dual-spec switch, footer updated with no reload); NEW marks (Seal of Command, Repentance); role buttons and their tooltips; combat hide; resize; Coming soon on Warrior from the trainer (Demoralizing Shout, Revenge, Tactical Mastery at 14); all 7 Forever Paladin lines match the game tooltips.
+Answers:
+
+* In 0.2.1 and 0.2.2, E-16 `groupIDs` is empty on every node (51 of 51), so your fix didn't take.
+* D-007 finding 3: the game does not switch filters off; Available and Unavailable can both be ticked.
+
+ClassIntel bugs:
+
+1. Duplicate ranks: My kit shows one row per rank (Consecration ×5, Holy Shield ×4, Flash of Light ×5, Seal of Fury ×5; about 125 rows at 60). Show one row per ability at the highest known rank, with "Rank N" if useful. NEW marks only for a new ability, or a new rank of one.
+2. Overflow: My kit's intro line on an unsupported class runs off the window's right edge. Wrap every text line in every page, and test it.
+3. Cut-off lines: row lines are cut with "…". Show the full line, wrapping to two lines, or put our full line at the top of the row tooltip above the game's text.
+4. List height: at default size the list shows about 6 rows and leaves half the window empty. The list must fill the available height.
+5. Role button tooltips cover the title bar and the My kit tab. Anchor them below the button.
+6. Unsupported class rows all repeat "Hover to read what the game says it does." Say it once at the top, and leave the row line empty. The footer's "Sources: game / sim / guide" should list only the sources shown.
+
+Design change (approved): add a Home page.
+
+* Home is the first tab, and `/classintel` always opens on it.
+* It shows class, level, what your talents point to, a short "what's here", and buttons to each ready page.
+* The Home tab stays visible on every page, so one click goes back.
+* The welcome pop-up becomes Home's first-run version (shown once; "Don't show this again" still works; `/classintel welcome` opens Home).
+
+Probe bugs:
+
+* (a) No mob records were saved after targeting 3 mobs on the Warrior. Fix and test.
+* (b) E-16 `groupIDs` is still empty (see above). Find the right field from the API and save it.
+* (c) Stats records are keyed by form, but a Paladin's "form" is an aura, and my spec change (Prot to Ret) shows up as a form change (melee crit 19.4 vs 25.4). Key stats records by spec or talent loadout too, and note which aura or stance was active.
+
+Release: after this package passes my test and the A-8(f) screenshot review, cut 0.2.3-alpha1 with `--release` for CurseForge (alpha)."
+
+### Claude, within D-011
+- **Bug 1:** the book's entries are grouped by name; the row is the highest rank ("Rank N" from the subtext, then the highest spell ID). The tooltip title says "Name (Rank N)" when there is more than one rank. NEW: "NEW" when no rank was known last session, "NEW RANK" when only lower ranks were.
+- **Bugs 2-4:** every page line and row line wraps at a set width; each row is as tall as its wrapped line (option one of bug 3: the full line in the row); the list fills the height between the role buttons and "Coming soon", and grows with the window. The role buttons move to a second row on a narrow window. A test checks every shown text on Home and My kit, Paladin and Warrior, at the default and the smallest size: it wraps at a width, or fits in one line.
+- **Bug 5:** role and All tooltips, and the Coming soon and spec tooltips, open below their owner (ANCHOR_BOTTOM).
+- **Bug 6:** on a class with no data the row line is empty (the page's top line says to hover); supported classes keep the line for an ability not in our table. The footer lists only the sources of the page shown: Home "game"; My kit "game" plus the sources of its rows.
+- **Home:** UI/Home.lua replaces UI/Welcome.lua. /classintel opens Home whatever page was last shown; after combat the window comes back on the page it was on. The first-run version adds a welcome line at the top and the "Don't show this again" box; it opens by itself at the first login of a session until ticked, and /classintel welcome opens it. The welcome is no longer a separate window, so its combat rules are the window's.
+- **Probe (b):** E-05 reads `n.groupIDs[1]` by index and its first-group counts were filled (the 12835 of D-009), and ClassIntel's spec reads the groups in game. So the API gives them under `groupIDs`; the probe's ipairs / pairs copies came out empty. Now read by index (as E-05), then pairs for any other key, saved under the API's own name `groupIDs`, plus `gs`, `gn`, `gtype` and every field name and type of the first 3 nodes with points (`nodeFields`). After each run a chat line says "E-16: N of M talent nodes have groupIDs saved". If it still says 0, the field list in `nodeFields` names the right one.
+- **Probe (a):** cause not found in the code (the fake client saves them). Each target event is now counted in `mobLog` (events, saved, again, no target, player, full, errors, last error), and the first 3 saves print "mob N saved (level L, classification)" in chat, so the test shows at once whether it works. Audit fix: a failed game call no longer puts its error text into a value (C.Target, levels, class, race, combat lockdown now use NS.val).
+- **Probe (c):** a stats record's key is class:race:level:spec <name>:cfg<configID>:form<n>; each record saves the spec, config ID, points per spec group, and the form's spell ID and name (a Paladin's aura, a Warrior's stance).
+- **D-007 finding 3:** answered: the game does not switch filters off. Nothing to change (ClassIntel's trainer reader already merges every read).
+- **Release:** 0.2.3-alpha1 is cut only after the user's test of 0.2.3-m2 passes and the A-8(f) screenshot review is done. Not done in this package.

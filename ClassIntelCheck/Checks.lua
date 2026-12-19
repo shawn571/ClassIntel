@@ -272,6 +272,7 @@ function C.E16(e04)
   r.currencyList = NS.pack(NS.callIn('C_Traits', 'GetGroupCurrencyInfo', configID, ids))
   local okN, nodes = NS.callIn('C_Traits', 'GetTreeNodes', treeID)
   r.nodes, r.pointsByAnyGroup, r.pointsByFirstGroup = {}, {}, {}
+  r.groupCheck, r.nodeFields = { nodes = 0, withGroups = 0 }, {}
   if not okN or type(nodes) ~= 'table' then r.status, r.why = 'fail', 'GetTreeNodes: ' .. tostring(nodes); return r end
   r.nodeCount = #nodes
   for i, nodeID in ipairs(nodes) do
@@ -279,25 +280,26 @@ function C.E16(e04)
     local okI, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
     if okI and type(n) == 'table' then
       local rp = tonumber(n.ranksPurchased) or 0
-      local g, gs = {}, {}
+      -- D-011: 0.2.1 and 0.2.2 files showed the node groups empty on 51 of 51 nodes [reported], while E-05 (which
+      -- reads n.groupIDs[1] by index) and ClassIntel's spec read them. So they are read here by index (1, 2, ...)
+      -- as E-05 does, which also works if the list is a proxy that pairs and # cannot see, and saved under the
+      -- API's own name, groupIDs, as well as a string (gs) and a count (gn).
+      local g, gs = C.GroupList(n.groupIDs)
+      local nG = #g
+      for _, gid in ipairs(g) do r.pointsByAnyGroup[tostring(gid)] = (r.pointsByAnyGroup[tostring(gid)] or 0) + rp end
       local src = n.groupIDs
-      -- every key, not only 1..n (a list that starts at 0 or has holes is saved too), in key order
-      local keys = {}
-      if type(src) == 'table' then for k in pairs(src) do keys[#keys + 1] = k end end
-      table.sort(keys, function(a, b)
-        if type(a) == type(b) and (type(a) == 'number' or type(a) == 'string') then return a < b end
-        return type(a) < type(b)
-      end)
-      local nG = #keys
-      for j, k in ipairs(keys) do
-        local gid = src[k]
-        g[j] = gid
-        gs[j] = (k == j) and tostring(gid) or (tostring(k) .. '=' .. tostring(gid))
-        r.pointsByAnyGroup[tostring(gid)] = (r.pointsByAnyGroup[tostring(gid)] or 0) + rp
-      end
       if g[1] ~= nil then r.pointsByFirstGroup[tostring(g[1])] = (r.pointsByFirstGroup[tostring(g[1])] or 0) + rp end
-      local item = { id = nodeID, rp = rp, mx = n.maxRanks, groups = g, gs = table.concat(gs, ','), gn = nG,
-        graw = NS.raw(src, 1), x = n.posX, y = n.posY }
+      local item = { id = nodeID, rp = rp, mx = n.maxRanks, groupIDs = g, gs = table.concat(gs, ','), gn = nG,
+        gtype = type(src), graw = NS.raw(src, 1), x = n.posX, y = n.posY }
+      r.groupCheck.nodes = r.groupCheck.nodes + 1
+      if nG > 0 then r.groupCheck.withGroups = r.groupCheck.withGroups + 1 end
+      -- every field the node has (name and type), for the first 3 nodes with points: shows the API's field names
+      if rp > 0 and #r.nodeFields < 3 then
+        local f = {}
+        for k, v in pairs(n) do f[#f + 1] = tostring(k) .. ':' .. type(v) end
+        table.sort(f)
+        r.nodeFields[#r.nodeFields + 1] = { id = nodeID, fields = table.concat(f, ' '), raw = NS.raw(n, 2) }
+      end
       if rp > 0 and type(n.activeEntry) == 'table' and n.activeEntry.entryID then
         local okE, entry = NS.callIn('C_Traits', 'GetEntryInfo', configID, n.activeEntry.entryID)
         if okE and type(entry) == 'table' and entry.definitionID then
@@ -311,6 +313,79 @@ function C.E16(e04)
   r.status = (#r.groups > 0 and #r.nodes > 0) and 'pass' or 'fail'
   if r.status == 'fail' then r.why = #r.groups == 0 and 'no groups' or 'no nodes' end
   return r
+end
+
+--- A node's group IDs as a list and as strings, read by index first (like E-05's n.groupIDs[1]), then any other
+--- keys with pairs (a list that starts at 0 or has holes): { ids }, { 'id' or 'key=id' }.
+function C.GroupList(src)
+  local g, gs, seen = {}, {}, {}
+  if type(src) ~= 'table' and type(src) ~= 'userdata' then return g, gs end
+  for i = 1, 64 do
+    local ok, v = pcall(function() return src[i] end)
+    if not ok or v == nil then break end
+    g[#g + 1] = v; gs[#gs + 1] = tostring(v); seen[i] = true
+  end
+  if type(src) == 'table' then
+    local keys = {}
+    for k in pairs(src) do if not seen[k] then keys[#keys + 1] = k end end
+    table.sort(keys, function(a, b)
+      if type(a) == type(b) and (type(a) == 'number' or type(a) == 'string') then return a < b end
+      return type(a) < type(b)
+    end)
+    for _, k in ipairs(keys) do g[#g + 1] = src[k]; gs[#gs + 1] = tostring(k) .. '=' .. tostring(src[k]) end
+  end
+  return g, gs
+end
+
+--- The active talent loadout, for keying stats records (D-011 probe bug c): config ID, the spec group with the
+--- most points (its display name and ID) and the points per group. A dual-spec switch changes it.
+function C.Loadout()
+  local out = { configID = 'none', spec = 'none' }
+  local okC, configID = NS.callIn('C_ClassTalents', 'GetActiveConfigID')
+  if not (okC and configID) then return out end
+  out.configID = configID
+  local okI, info = NS.callIn('C_Traits', 'GetConfigInfo', configID)
+  local treeID = okI and type(info) == 'table' and type(info.treeIDs) == 'table' and info.treeIDs[1] or nil
+  if not treeID then return out end
+  local okD, disp = NS.callIn('C_Traits', 'GetGroupDisplayInfoByTreeID', treeID)
+  local names, pts, order = {}, {}, {}
+  if okD and type(disp) == 'table' then
+    for i, d in ipairs(disp) do
+      if i > 10 then break end
+      if type(d) == 'table' and d.groupID ~= nil then names[d.groupID] = d.displayName or d.name; pts[d.groupID] = 0; order[#order + 1] = d.groupID end
+    end
+  end
+  local okN, nodes = NS.callIn('C_Traits', 'GetTreeNodes', treeID)
+  for i, nodeID in ipairs(okN and type(nodes) == 'table' and nodes or {}) do
+    if i > 500 then break end
+    local okG, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
+    local rp = okG and type(n) == 'table' and tonumber(n.ranksPurchased) or 0
+    if rp > 0 then
+      for _, gid in ipairs((C.GroupList(n.groupIDs))) do
+        if pts[gid] then pts[gid] = pts[gid] + rp; break end
+      end
+    end
+  end
+  local best, bestPts, parts = nil, 0, {}
+  for _, gid in ipairs(order) do
+    parts[#parts + 1] = tostring(pts[gid])
+    if pts[gid] > bestPts then best, bestPts = gid, pts[gid] end
+  end
+  out.points = table.concat(parts, '/')
+  if best then out.spec, out.specGroup = tostring(names[best] or best), best end
+  return out
+end
+
+--- The shapeshift form, stance, aura or presence on (index 0 = none) and its spell (D-011: a Paladin's "form" is
+--- an aura).
+function C.Form()
+  local okF, form = NS.call('GetShapeshiftForm')
+  local out = { index = okF and tonumber(form) or 0 }
+  if out.index > 0 then
+    local ok, icon, active, castable, spellID = NS.call('GetShapeshiftFormInfo', out.index)
+    if ok then out.spell = spellID; out.name = spellID and NS.spellName(spellID) or nil; out.icon = icon end
+  end
+  return out
 end
 
 ---------------------------------------------------------------------------
@@ -335,8 +410,9 @@ function C.E17()
   r.spellCrit = {}
   for i, k in ipairs(C.SCHOOLS) do r.spellCrit[k] = NS.orNA(NS.call('GetSpellCritChance', i)) end
   r.dodge = NS.orNA(NS.call('GetDodgeChance'))
-  local okF, form = NS.call('GetShapeshiftForm')
-  r.form = okF and tonumber(form) or 0
+  local fm = C.Form()
+  r.form, r.formSpell, r.formName = fm.index, fm.spell, fm.name
+  r.loadout = C.Loadout()
   r.status = any and 'pass' or 'fail'
   if not any then r.why = 'UnitStat gave nothing' end
   return r
@@ -348,11 +424,10 @@ function C.Target()
   if not (okE and exists) then return nil end
   local okP, isPlayer = NS.call('UnitIsPlayer', 'target')
   if okP and isPlayer then return nil end
-  local _, level = NS.call('UnitLevel', 'target')
-  local _, class = NS.call('UnitClassification', 'target')
-  local _, hp = NS.call('UnitHealthMax', 'target')
-  local _, kind = NS.call('UnitCreatureType', 'target')
-  return { level = level, classification = class, maxHealth = hp, creatureType = kind }
+  -- a call that fails gives nothing (never its error text in a value)
+  local function v(name) local ok, x = NS.call(name, 'target'); if ok then return x end end
+  return { level = v('UnitLevel'), classification = v('UnitClassification'), maxHealth = v('UnitHealthMax'),
+    creatureType = v('UnitCreatureType') }
 end
 
 ---------------------------------------------------------------------------

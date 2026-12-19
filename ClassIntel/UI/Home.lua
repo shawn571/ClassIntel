@@ -1,0 +1,208 @@
+local ADDON, CI = ...
+-- ClassIntel / UI / Home.lua                                                               (M2 fix 3, D-011)
+--
+-- PURPOSE
+--   The Home page (D-011 design change): the first tab, and where /classintel always opens. It says your class,
+--   level and what your talents point to, a short "what's here", and a button to each page that is ready, each with
+--   its one plain line. Every line wraps at the page's width and sits below the one before.
+--     H.Build(pane, head)   H.Draw()   H.Texts(model) -> { who, spec, start, lit }   H.Sources()
+--   The welcome is Home's first-run version (it replaces the 0.2.x pop-up): at the first login of a session (not
+--   after a /reload) the window opens on Home with a welcome line and "Don't show this again", until that is ticked.
+--   /classintel welcome opens it any time. In combat the window waits for combat to end (UI/Window.lua).
+--     WL.OnEnterWorld(isInitialLogin, isReload)   WL.Open()   WL.IsShown()   WL.Close()
+--   Frames only through Platform/UI; nothing here acts for the player (NFR-01).
+
+CI = CI or {}
+local P, T, W, S = CI.Platform, CI.Theme, CI.Window, CI.Store
+assert(P and P.UI and T and W and S and CI.Kit and CI.Glossary, 'load order: ... UI/Window, UI/KitPage, UI/Home')
+local UI, K, Gl, L = P.UI, CI.Kit, CI.Glossary, CI.L
+
+local H = {}
+CI.Home = H
+H.firstRun = false
+
+local function fill(parent, layer, color)
+  local t = UI.Texture(parent, layer)
+  if t then UI.Fill(t, color) end
+  return t
+end
+local function text(parent, size, color, wrap)
+  local fs = UI.Text(parent, T.FONTS.rows, size)
+  if fs then
+    fs:SetJustifyH('LEFT')
+    if fs.SetWordWrap then fs:SetWordWrap(wrap ~= false) end
+    fs:SetTextColor(color[1], color[2], color[3], color[4] or 1)
+  end
+  return fs
+end
+
+--- The page to start on: My kit (How to play is filled in M3; then 10+ starts there).
+function H.StartPage() return 'kit' end
+
+function H.Texts(m)
+  local p, sp = m.player, m.spec
+  local who = string.format(L.WELCOME_WHO, tostring(p.level or '?'), tostring(p.classLoc or p.class or ''))
+  local spec
+  if sp.state == 'found' then
+    if sp.setup then spec = string.format(L.WELCOME_SPEC_SETUP, sp.name, L.ROLE_WORD[sp.setup] or sp.setup)
+    else spec = string.format(L.WELCOME_SPEC_FOUND, sp.name, sp.roleText or L.ROLE_WORD[sp.role] or sp.role) end
+  elseif sp.state == 'below10' then spec = L.WELCOME_BELOW10
+  elseif sp.state == 'none' then spec = L.WELCOME_NONE
+  elseif sp.state == 'split' then spec = string.format(L.WELCOME_SPLIT, K.PointsText(sp))
+  else spec = L.WELCOME_UNREADABLE end
+  if not m.supported then
+    return { who = who, spec = spec, start = string.format(L.WELCOME_UNSUPPORTED, CI.Data.Supported()) .. ' '
+      .. L.WELCOME_UNSUPPORTED_KIT, lit = false }
+  end
+  return { who = who, spec = spec, start = L.WELCOME_START, lit = true }
+end
+
+function H.Sources() return { game = true } end
+
+function H.Build(pane, head)
+  local C = T.C
+  H.pane, H.head, H.LINE = pane, head, head:GetText()
+  H.who = text(pane, T.SIZE.cardName, C.text)
+  H.spec = text(pane, T.SIZE.text, C.soft)
+  local specHit = UI.Create('Frame', pane)
+  specHit:SetAllPoints(H.spec)
+  specHit:EnableMouse(true)
+  specHit:SetScript('OnEnter', function(self)
+    UI.Tooltip(self, { { text = L.WELCOME_SPEC_TIP }, { text = Gl.Get('spec') }, { text = Gl.Line('talents') } }, 'below')
+  end)
+  specHit:SetScript('OnLeave', function() UI.HideTooltip() end)
+  H.whatsHere = text(pane, T.SIZE.small, C.muted)
+  H.whatsHere:SetText(L.HOME_WHATS_HERE)
+  H.pageButtons, H.pageLines = {}, {}
+  for _, t in ipairs(W.TABS) do
+    if t.key ~= 'home' then
+      local o = W.TabButton(pane, t.label)
+      o.button:SetSize(120, T.TAB_H + 4)
+      o.button:SetScript('OnClick', function() H.firstRun = false; W.Show(t.key) end)
+      H.pageButtons[t.key] = o
+      H.pageLines[t.key] = text(pane, T.SIZE.small, C.soft)
+    end
+  end
+  H.startButton = H.pageButtons[H.StartPage()]
+  H.hint = text(pane, T.SIZE.small, C.dim)
+  H.hint:SetText(L.WELCOME_HINT)
+  -- the first-run tick box: "Don't show this again"
+  local tick = UI.Create('Button', pane)
+  tick:SetSize(220, 20)
+  local box = fill(tick, 'BORDER', C.switchOn)
+  if box then box:SetSize(12, 12); box:SetPoint('LEFT', tick, 'LEFT', 2, 0) end
+  local mark = UI.Texture(tick, 'ARTWORK')
+  if mark then mark:SetSize(12, 12); mark:SetPoint('LEFT', tick, 'LEFT', 2, 0); UI.Icon(mark, T.ICON.check, C.strong) end
+  H.tickMark = mark
+  local tl = text(tick, T.SIZE.small, C.text, false)
+  tl:SetPoint('LEFT', tick, 'LEFT', 20, 0)
+  tl:SetWidth(196)
+  tl:SetText(L.WELCOME_TICK)
+  H.tickLabel = tl
+  tick:SetScript('OnClick', function() H.SetTick(not H.ticked); S.SetWelcomeSeen(H.ticked) end)
+  H.tick = tick
+end
+
+function H.SetTick(on)
+  H.ticked = on == true
+  if H.tickMark then if H.ticked then H.tickMark:Show() else H.tickMark:Hide() end end
+end
+
+local function paneWidth()
+  local w = H.pane.GetWidth and H.pane:GetWidth()
+  if (not w or w <= 0) and W.frame then w = (W.frame:GetWidth() or T.WINDOW.w) - 2 end
+  return w or (T.WINDOW.w - 2)
+end
+
+--- Places every line under the one before, each as high as its wrapped text. Returns the height used.
+function H.Layout()
+  local pad = T.PAD
+  local inner = paneWidth() - 2 * pad
+  local y = 10
+  local function place(fs, x, width, size, gap)
+    fs:ClearAllPoints()
+    fs:SetPoint('TOPLEFT', H.pane, 'TOPLEFT', x, -y)
+    fs:SetWidth(width)
+    local h = UI.TextHeight(fs, width, size)
+    fs:SetHeight(h)
+    y = y + h + gap
+    return h
+  end
+  place(H.head, pad, inner, T.SIZE.text, 12)
+  place(H.who, pad, inner, T.SIZE.cardName, 6)
+  place(H.spec, pad, inner, T.SIZE.text, 14)
+  place(H.whatsHere, pad, inner, T.SIZE.small, 6)
+  local bw = 120
+  for _, t in ipairs(W.TABS) do
+    local o = H.pageButtons[t.key]
+    if o then
+      local line = H.pageLines[t.key]
+      if W.Ready(t.key) then
+        o.button:Show(); line:Show()
+        o.button:ClearAllPoints(); o.button:SetPoint('TOPLEFT', H.pane, 'TOPLEFT', pad, -y)
+        local top = y
+        y = y + 3
+        local lh = place(line, pad + bw + 10, inner - bw - 10, T.SIZE.small, 0)
+        y = math.max(top + T.TAB_H + 4, y) + 8
+      else
+        o.button:Hide(); line:Hide()
+      end
+    end
+  end
+  y = y + 4
+  place(H.hint, pad, inner, T.SIZE.small, 10)
+  if H.firstRun then
+    H.tick:ClearAllPoints(); H.tick:SetPoint('TOPLEFT', H.pane, 'TOPLEFT', pad, -y); H.tick:Show()
+    y = y + 24
+  else H.tick:Hide() end
+  H.height = y
+  return y
+end
+
+function H.Draw()
+  if not H.pane then return end
+  local m = K.Current()
+  H.model = m
+  local t = H.Texts(m)
+  H.head:SetText(H.firstRun and L.HOME_FIRST or H.LINE)
+  H.who:SetText(t.who)
+  H.spec:SetText(t.spec)
+  for key, line in pairs(H.pageLines) do line:SetText(key == 'kit' and t.start or L.PAGES[key].line) end
+  for key, o in pairs(H.pageButtons) do o.Set(key == H.StartPage() and t.lit == true) end
+  H.lit = t.lit == true
+  H.SetTick(S.WelcomeSeen())
+  H.Layout()
+end
+
+W.RegisterPage('home', H)
+
+---------------------------------------------------------------------------
+-- the welcome: Home's first-run version
+---------------------------------------------------------------------------
+
+local WL = {}
+CI.Welcome = WL
+WL.DELAY = 3
+
+--- Opens the window on Home with the welcome line and the tick box. False in combat (it opens when combat ends).
+function WL.Open()
+  H.firstRun = true
+  local ok = W.Open('home')
+  return ok == true
+end
+
+function WL.IsShown() return W.IsShown() and W.Tab() == 'home' and H.firstRun == true end
+function WL.Close() H.firstRun = false; W.Close() end
+
+--- At login: shown by itself unless "Don't show this again" was ticked; not after a /reload.
+function WL.OnEnterWorld(isInitialLogin, isReload)
+  if WL.checked then return false end
+  WL.checked = true
+  if S.WelcomeSeen() then return false end
+  if isReload == true or isInitialLogin == false then return false end
+  local function go() WL.Open() end
+  if not P.After(WL.DELAY, go) then go() end
+  return true
+end
+
+function WL.Reset() WL.checked = nil; H.firstRun = false; H.pane = nil; H.ticked = nil end
