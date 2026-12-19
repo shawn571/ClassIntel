@@ -99,6 +99,7 @@ function R.RunAll(reason)
   local e04 = safe('E04', C.E04, level)
   local e05 = safe('E05', C.E05, e04)
   safe('E06', C.E06, e04, e05)
+  safe('E16', C.E16, e04)
   safe('E07', C.E07, book, level)
   local first
   for _, e in ipairs(book.entries or {}) do if type(e.id) == 'number' and not e.pas then first = e.id; break end end

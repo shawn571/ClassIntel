@@ -99,3 +99,20 @@ The user's words: "w0.1.3-m1 tested on the Rogue, read by my reviewer (run 11): 
 - Finding 1: "My kit" shows no learn level; the trainer gives levels only for spells not known yet, which is all "Coming soon" needs.
 - FR-KIT-6 changed (within scope, to keep to "evidence first"): "Coming soon" comes from the trainer only (source game). Our class table has no proven Forever levels, so instead of a guessed list the page says "visit your class trainer once". A class-table fallback (guide) needs a named source and waits for the user's word.
 - The welcome lights My kit at every level in M2, because How to play is filled in M3; from M3, level 10+ starts on How to play (UI_Mockups section 1).
+
+## D-008 (the user, 2026-12-19): 0.2.0-m2 bugs on a level 13 Warrior; one fix package, no M3
+
+The user's words: "0.2.0-m2 bugs, seen on a level 13 Warrior (2 screenshots):
+
+1. Spec reading is wrong. The welcome listed Arms 0, Fury 0, Protection 2 plus "group 4"…"group 27", with "group 24 2", and said my points are "split evenly", so no main spec. The talent frame shows Protection 4 (two talents at 2/2 each). From your code: G.TalentGroups treats every group from GetGroupDisplayInfoByTreeID as a spec tree (about 28 on Forever), and counts each node under groupIDs[1], which can be a non-spec group. E-04/E-05 proved that points can be read, not which group is which spec. Add a probe check that saves every group (ID, name, order) and every node's full groupIDs, so I can run it on this Warrior and a Paladin. Fix the mapping from that evidence and never show "group N" to a player.
+2. The welcome must be a proper window like the What's new windows in my other Intel add-ons: the Intel Theme and Window look, background, title bar, close button, drag, Escape to close. If GoldIntel or EmpireIntel already has a What's new window, reuse its design (same author, MIT). Right now it's bare text over the game world.
+3. Layout: the spec line overflows into the lines below and over the My kit button, and "Open any time: /classintel" is cut off. Text must wrap inside the window, and the window must grow to fit.
+Fix with regression tests, audit everything else that uses TalentGroups (My kit footer, role filter, NEW marks), and send one fix package. Don't start M3."
+
+Then, during the work: "check vendorintel, that has a what's new I believe"
+
+### Claude, within D-008
+- Bug 1: only groups whose name starts with one of the class's three spec names (Data/Specs.lua) are spec trees; a node counts for a spec when any of its groupIDs is that spec's group, once per node. Other groups are ignored and never shown. With no group named like a spec, the spec is "cannot read your talents", never a guess by order. The new probe check E-16 saves every group and every node's full groupIDs, plus points per group counted both ways, so the rule can be checked on the Warrior and a Paladin.
+- Bug 2 cause: the welcome never ran the fill check (UI.ProbeFill) that the main window runs, so when it opened first nothing was filled. The welcome now uses the main window's chrome (W.Chrome).
+- GoldIntel and EmpireIntel have no What's new window. VendorIntel has one but is GPL-3.0 and uses a Blizzard scroll template (banned here), so only its layout idea is followed: header, footer with Close, height fitted to the text (up to 640 px). No code taken.
+- Audit: TalentGroups is read only by K.Spec; the footer, the My kit order, the welcome and the change check use K.Spec and are covered by tests. The role filter and NEW marks do not use talents. Found also: the two "Coming soon" lines did not wrap; they do now.

@@ -50,3 +50,4 @@ Output per check: `pass` / `fail` / `fallback used`, the call that worked, and a
 | M2-4 | Profession trainers | `IsTradeskillTrainer()` | A profession trainer's window does not change "Coming soon" |
 | M2-5 | Level after a level up | `UnitLevel` 1 s after `PLAYER_LEVEL_UP` | The footer shows the new level |
 | M2-6 | Trainer filters (D-007 finding 3) | the trainer's own filter menu | Note whether Available / Unavailable / Already known stay ticked between visits |
+| E-16 | Which talent group is which spec (D-008) | `GetGroupDisplayInfoByTreeID` (every group: id, name, order, raw), every node's full `groupIDs`, points per group counted by any group and by the first group, `GetGroupCurrencyInfo(config, ids)` raw | The three spec groups can be named from the file, and "by any group" matches the talent frame |

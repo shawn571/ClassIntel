@@ -1,6 +1,7 @@
 --[[
 ClassIntel / Tests / helpers / fakeui.lua
-COPIED (changes: this header; M2: GameTooltip:SetSpellByID) from EmpireIntel Tests/helpers/fakeui.lua at commit cfaa3eb
+COPIED (changes: this header; M2: GameTooltip:SetSpellByID; M2 fix 1: FontString:GetStringHeight, a
+wrap estimate) from EmpireIntel Tests/helpers/fakeui.lua at commit cfaa3eb
 (shawn571/EmpireIntel, MIT, same author; THIRD_PARTY.md).
 
 A fake UI layer for the P2-4b window, on top of fakeclient.lua. Only the methods the window uses exist, as the game
@@ -93,6 +94,15 @@ function FU.install(W, opts)
     function f:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
     function f:SetJustifyH(j) self.justify = j end
     function f:SetWordWrap(v) self.wrap = v end
+    -- like the game: a wrapped string with a width is as many lines high as its text needs (an estimate)
+    function f:GetStringHeight()
+      local size = self.font and self.font[2] or 12
+      local n = type(self.text) == 'string' and #self.text or 0
+      if n == 0 then return 0 end
+      if self.wrap and self.w and self.w > 0 then return math.ceil(n * size * 0.55 / self.w) * (size + 2) end
+      return size + 2
+    end
+    function f:GetStringWidth() return (type(self.text) == 'string' and #self.text or 0) * ((self.font and self.font[2] or 12) * 0.55) end
     table.insert(ui.fonts, f)
     return f
   end

@@ -227,6 +227,38 @@ function W.ResetGeometry()
   return ok, why
 end
 
+--- The Intel window chrome on a frame (EmpireIntel's look, MIT): the fill check, a 1 px border, the background,
+--- the 36 px header with the mark, the title and the icon close button, and the header line. Shared by the main
+--- window and the welcome (D-008: the welcome had no background because it never ran the fill check).
+function W.Chrome(f, titleText, onClose, closeHint)
+  local C = T.C
+  UI.ProbeFill(f)
+  local o = {}
+  o.edge = fill(f, 'BACKGROUND', C.border)
+  if o.edge then o.edge:SetAllPoints(f) end
+  o.bg = fill(f, 'BORDER', C.bg)
+  if o.bg then o.bg:SetPoint('TOPLEFT', f, 'TOPLEFT', 1, -1); o.bg:SetPoint('BOTTOMRIGHT', f, 'BOTTOMRIGHT', -1, 1) end
+  local mark = UI.Texture(f, 'ARTWORK')
+  if mark then mark:SetSize(16, 16); mark:SetPoint('TOPLEFT', f, 'TOPLEFT', 12, -10); UI.Icon(mark, T.ICON.route, C.accent) end
+  o.mark = mark
+  o.title = text(f, T.FONTS.title, T.SIZE.title, C.strong)
+  o.title:SetPoint('LEFT', mark or f, mark and 'RIGHT' or 'LEFT', 8, 0)
+  o.title:SetText(titleText)
+  local close = UI.Create('Button', f)
+  close:SetSize(20, 20)
+  close:SetPoint('TOPRIGHT', f, 'TOPRIGHT', -8, -8)
+  local cx = UI.Texture(close, 'ARTWORK')
+  if cx then cx:SetSize(12, 12); cx:SetPoint('CENTER', close, 'CENTER', 0, 0); UI.Icon(cx, T.ICON.close, C.muted) end
+  close:SetScript('OnClick', onClose)
+  close:SetScript('OnEnter', function(self) UI.Tooltip(self, { { text = 'Close' }, { text = closeHint } }) end)
+  close:SetScript('OnLeave', function() UI.HideTooltip() end)
+  o.close = close
+  local hl = fill(f, 'ARTWORK', C.line)
+  if hl then hl:SetHeight(1); hl:SetPoint('TOPLEFT', f, 'TOPLEFT', 1, -T.HEADER_H); hl:SetPoint('TOPRIGHT', f, 'TOPRIGHT', -1, -T.HEADER_H) end
+  o.line = hl
+  return o
+end
+
 build = function()
   local C, D = T.C, T.WINDOW
   local f = UI.Create('Frame')
@@ -254,18 +286,9 @@ build = function()
   W.resizable = okR
   if not okR then UI.Unexpected('resize', 'the client refused SetResizable; the window keeps a fixed size') end
 
-  W.edge = fill(f, 'BACKGROUND', C.border)
-  if W.edge then W.edge:SetAllPoints(f) end
-  W.bg = fill(f, 'BORDER', C.bg)
-  if W.bg then W.bg:SetPoint('TOPLEFT', f, 'TOPLEFT', 1, -1); W.bg:SetPoint('BOTTOMRIGHT', f, 'BOTTOMRIGHT', -1, 1) end
-
-  -- header
-  local mark = UI.Texture(f, 'ARTWORK')
-  if mark then mark:SetSize(16, 16); mark:SetPoint('TOPLEFT', f, 'TOPLEFT', 12, -10); UI.Icon(mark, T.ICON.route, C.accent) end
-  local title = text(f, T.FONTS.title, T.SIZE.title, C.strong)
-  title:SetPoint('LEFT', mark or f, mark and 'RIGHT' or 'LEFT', 8, 0)
-  title:SetText('ClassIntel')
-  W.title = title
+  local ch = W.Chrome(f, 'ClassIntel', function() W.Close() end, 'Open again with /classintel.')
+  W.edge, W.bg, W.title, W.closeButton = ch.edge, ch.bg, ch.title, ch.close
+  local title = ch.title
   W.tabs = {}
   local prev = title
   for _, tdef in ipairs(W.TABS) do
@@ -275,17 +298,6 @@ build = function()
     W.tabs[tdef.key] = b
     prev = b.button
   end
-  local close = UI.Create('Button', f)
-  close:SetSize(20, 20)
-  close:SetPoint('TOPRIGHT', f, 'TOPRIGHT', -8, -8)
-  local cx = UI.Texture(close, 'ARTWORK')
-  if cx then cx:SetSize(12, 12); cx:SetPoint('CENTER', close, 'CENTER', 0, 0); UI.Icon(cx, T.ICON.close, C.muted) end
-  close:SetScript('OnClick', function() W.Close() end)
-  close:SetScript('OnEnter', function(self) UI.Tooltip(self, { { text = 'Close' }, { text = 'Open again with /classintel.' } }) end)
-  close:SetScript('OnLeave', function() UI.HideTooltip() end)
-  W.closeButton = close
-  local hl = fill(f, 'ARTWORK', C.line)
-  if hl then hl:SetHeight(1); hl:SetPoint('TOPLEFT', f, 'TOPLEFT', 1, -T.HEADER_H); hl:SetPoint('TOPRIGHT', f, 'TOPRIGHT', -1, -T.HEADER_H) end
 
   -- one pane per tab, between the header and the footer
   W.panes, W.pageText = {}, {}

@@ -6,7 +6,7 @@ ClassIntel is MIT. Policy: ClassIntel_Docs/CODE_STANDING_ORDERS.md (Part B secti
 
 | Source | Commit | Licence (file read) | What was copied | Where in ClassIntel |
 |---|---|---|---|---|
-| EmpireIntel (shawn571/EmpireIntel), same author | cfaa3eb | MIT (LICENSE) | Platform/UI.lua, UI/Theme.lua, UI/Table.lua (namespace and media path changed); Media/Icons.tga, Mark.tga, White8.tga; Tests/helpers/testlib.lua and fakeui.lua (unchanged) | ClassIntel/Platform/UI.lua, ClassIntel/UI/Theme.lua, ClassIntel/UI/Table.lua, ClassIntel/Media/, Tests/helpers/ |
+| EmpireIntel (shawn571/EmpireIntel), same author | cfaa3eb | MIT (LICENSE) | Platform/UI.lua, UI/Theme.lua, UI/Table.lua (namespace and media path changed); Media/Icons.tga, Mark.tga, White8.tga; Tests/helpers/testlib.lua and fakeui.lua (fakeui: GameTooltip:SetSpellByID and a GetStringHeight estimate added) | ClassIntel/Platform/UI.lua, ClassIntel/UI/Theme.lua, ClassIntel/UI/Table.lua, ClassIntel/Media/, Tests/helpers/ |
 | EmpireIntel, same author | cfaa3eb | MIT (LICENSE) | UI/Window.lua adapted: frame, header, tab bar, close button, footer, grip, saved geometry | ClassIntel/UI/Window.lua |
 | GoldIntel (shawn571/GoldIntel), same author | b2d11ee | MIT (LICENSE) | the combat hide rule of UI/Window.lua (idea, rewritten) | ClassIntel/UI/Window.lua |
 
@@ -25,3 +25,5 @@ ClassIntel is MIT. Policy: ClassIntel_Docs/CODE_STANDING_ORDERS.md (Part B secti
 ## Guides (facts only, our own words, linked)
 
 Mobalytics, Method, Warcraft Tavern, Icy Veins: no text copied.
+
+**Not copied:** VendorIntel (shawn571/VendorIntel, same author) is GPL-3.0. Only its What's new note's layout idea is followed by the welcome (a header, a footer with Close, the height fitted to the text); no code, text or data is taken (D-008).

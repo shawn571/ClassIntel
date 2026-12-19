@@ -236,6 +236,69 @@ function C.E06(e04, e05)
 end
 
 ---------------------------------------------------------------------------
+-- E-16 which talent group is which spec (D-008): every group and every node's full groupIDs
+---------------------------------------------------------------------------
+-- 0.2.0-m2 on a level 13 Warrior [reported, D-008]: GetGroupDisplayInfoByTreeID gave about 28 groups, not 3, and a
+-- node's groupIDs[1] can be a group that is not a spec tree. This saves all of it so the mapping comes from evidence.
+C.MAX_GROUPS, C.MAX_NODES = 80, 400
+
+function C.E16(e04)
+  local configID = tonumber(e04 and e04.configID)
+  local treeID = e04 and type(e04.treeIDs) == 'table' and e04.treeIDs[1] or nil
+  local r = { path = 'GetGroupDisplayInfoByTreeID + GetTreeNodes / GetNodeInfo (all groupIDs) + GetGroupCurrencyInfo' }
+  if not (configID and treeID) then
+    local lvl = tonumber(e04 and e04.level)
+    if lvl and lvl < 10 then r.status, r.why = 'n/a', 'level ' .. lvl .. ': no talents before level 10'
+    else r.status, r.why = 'fail', 'no config or tree' end
+    return r
+  end
+  r.configID, r.treeID = configID, treeID
+  local okD, disp = NS.callIn('C_Traits', 'GetGroupDisplayInfoByTreeID', treeID)
+  r.groups = {}
+  local ids = {}
+  if okD and type(disp) == 'table' then
+    for i, d in ipairs(disp) do
+      if i > C.MAX_GROUPS then r.groupsTruncated = true; break end
+      if type(d) == 'table' then
+        r.groups[#r.groups + 1] = { id = d.groupID, name = d.displayName or d.name, order = d.orderIndex, raw = NS.raw(d, 2) }
+        if d.groupID ~= nil then ids[#ids + 1] = d.groupID end
+      else r.groups[#r.groups + 1] = { raw = NS.raw(d, 1) } end
+    end
+  else r.groupsWhy = tostring(disp) end
+  -- points per group, the way Forever's talent frame reads them [inherited: BiSIntel]: both argument shapes
+  r.currencyList = NS.pack(NS.callIn('C_Traits', 'GetGroupCurrencyInfo', configID, ids))
+  local okN, nodes = NS.callIn('C_Traits', 'GetTreeNodes', treeID)
+  r.nodes, r.pointsByAnyGroup, r.pointsByFirstGroup = {}, {}, {}
+  if not okN or type(nodes) ~= 'table' then r.status, r.why = 'fail', 'GetTreeNodes: ' .. tostring(nodes); return r end
+  r.nodeCount = #nodes
+  for i, nodeID in ipairs(nodes) do
+    if i > C.MAX_NODES then r.nodesTruncated = true; break end
+    local okI, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
+    if okI and type(n) == 'table' then
+      local rp = tonumber(n.ranksPurchased) or 0
+      local g = {}
+      for j, gid in ipairs(type(n.groupIDs) == 'table' and n.groupIDs or {}) do
+        g[j] = gid
+        r.pointsByAnyGroup[tostring(gid)] = (r.pointsByAnyGroup[tostring(gid)] or 0) + rp
+      end
+      if g[1] ~= nil then r.pointsByFirstGroup[tostring(g[1])] = (r.pointsByFirstGroup[tostring(g[1])] or 0) + rp end
+      local item = { id = nodeID, rp = rp, mx = n.maxRanks, groups = g, x = n.posX, y = n.posY }
+      if rp > 0 and type(n.activeEntry) == 'table' and n.activeEntry.entryID then
+        local okE, entry = NS.callIn('C_Traits', 'GetEntryInfo', configID, n.activeEntry.entryID)
+        if okE and type(entry) == 'table' and entry.definitionID then
+          local okF, def = NS.callIn('C_Traits', 'GetDefinitionInfo', entry.definitionID)
+          if okF and type(def) == 'table' then item.spell = def.spellID; item.name = def.spellID and NS.spellName(def.spellID) or def.overrideName end
+        end
+      end
+      r.nodes[#r.nodes + 1] = item
+    end
+  end
+  r.status = (#r.groups > 0 and #r.nodes > 0) and 'pass' or 'fail'
+  if r.status == 'fail' then r.why = #r.groups == 0 and 'no groups' or 'no nodes' end
+  return r
+end
+
+---------------------------------------------------------------------------
 -- E-07 future spells, E-08 tooltip, E-09 name and icon
 ---------------------------------------------------------------------------
 

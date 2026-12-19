@@ -19,3 +19,9 @@
 - Coming soon: what you can learn at your class trainer now, and the next three by level, saved from your last trainer visit.
 - Welcome: your class, level and spec, and where to start; "Don't show this again"; /classintel welcome.
 - ClassIntelCheck: unchanged (version number only).
+
+## 0.2.1-m2 (2026-12-19)
+- Your spec is read from the three spec trees only: other talent groups no longer count or show.
+- The welcome is a proper ClassIntel window (background, title bar, Close, drag, Escape); its text wraps and the window grows to fit.
+- Coming soon lines wrap instead of being cut off.
+- ClassIntelCheck: new check E-16 saves the talent groups.

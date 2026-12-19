@@ -9,7 +9,8 @@ F.new(opts) -> W            opts (all optional):
   class = 'PALADIN', classLoc = 'Paladin', level = 24
   book = { { id, name, type = 1|2, passive, sub, line } }   the spellbook (default: a small Paladin book)
   known = { [id] = true }   extra IDs IsSpellKnown says yes to (default: every type-1 book entry)
-  talents = { { node, group, rank, spell } } | false        false: no trait config (below level 10)
+  talents = { { node, group, rank, spell } } | false        false: no trait config (below level 10); group may be a
+                             list of group IDs (a node in several groups, D-008)
   noModernBook = true       no C_SpellBook skill-line calls (forces the old spell-tab path)
   noApis = true             none of the C_ namespaces, no UnitStat / UnitDamage (every check must survive)
   timer = 'queue' | 'none'  C_Timer.After queues (W:flush runs them) or is missing
@@ -130,7 +131,7 @@ function F.new(opts)
       GetTreeNodes = function(tree) local out = {}; for _, t in ipairs(talents or {}) do out[#out + 1] = t[1] end; return out end,
       GetNodeInfo = function(config, node)
         for _, t in ipairs(talents or {}) do
-          if t[1] == node then return { ID = node, ranksPurchased = t[3], activeRank = t[3], maxRanks = 5, groupIDs = { t[2] },
+          if t[1] == node then return { ID = node, ranksPurchased = t[3], activeRank = t[3], maxRanks = 5, groupIDs = type(t[2]) == 'table' and t[2] or { t[2] },
             activeEntry = { entryID = node * 10, rank = t[3] }, posX = 0, posY = 0 } end
         end
       end,

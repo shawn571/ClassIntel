@@ -83,6 +83,21 @@ function UI.Text(frame, font, size, layer)
   return fs
 end
 
+--- The height a wrapped font string needs at its width: GetStringHeight when the client gives it, else an
+--- estimate from the text length (about half the font size per character). M2 fix 1 (D-008): the welcome's text
+--- ran into the lines below; every wrapped line is now measured before the window is laid out.
+function UI.TextHeight(fs, width, size)
+  if not fs then return 0 end
+  local ok, h = pcall(function() return fs:GetStringHeight() end)
+  if ok and type(h) == 'number' and h > 0 then return h end
+  size = size or 12
+  local okT, txt = pcall(function() return fs:GetText() end)
+  local n = okT and type(txt) == 'string' and #txt or 0
+  if n == 0 then return 0 end
+  local lines = width and width > 0 and math.ceil(n * size * 0.5 / width) or 1
+  return lines * (size + 3)
+end
+
 --- An icon from our sheet (Theme.ICONS cell), tinted.
 function UI.Icon(tex, cell, color)
   if not tex or not cell then return end

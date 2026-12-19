@@ -16,12 +16,7 @@ CI.Data = CI.Data or {}
 
 local D = {
   class = 'PALADIN',
-  -- the talent groups, in the talent frame's order, and what each spec does (Q-05: we only name the spec)
-  specs = {
-    { key = 'holy', name = 'Holy', role = 'healing' },
-    { key = 'protection', name = 'Protection', role = 'tanking' },
-    { key = 'retribution', name = 'Retribution', role = 'damage' },
-  },
+  -- the specs are in Data/Specs.lua (every class)
   abilities = {
     -- damage
     ['Seal of Righteousness'] = { 'damage', 'Your weapon hits deal extra Holy damage while it lasts.' },

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: ClassIntel
 ## Notes: What your class's abilities are for, and how to play it at your level. Test package M2 (My kit and the welcome, Paladin).
-## Version: 0.2.0-m2
+## Version: 0.2.1-m2
 ## SavedVariablesPerCharacter: ClassIntelCharDB
 
 Platform/Platform.lua
@@ -9,6 +9,7 @@ Platform/UI.lua
 Platform/Game.lua
 UI/Theme.lua
 Core/Store.lua
+Data/Specs.lua
 Data/Paladin.lua
 Core/Glossary.lua
 Core/Kit.lua

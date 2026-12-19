@@ -32,41 +32,63 @@ K.Data = data
 -- spec
 ---------------------------------------------------------------------------
 
-local function matchSpec(d, name, index)
-  if not d then return nil end
+local function specsOf(class) return CI.Data and CI.Data.SPECS and CI.Data.SPECS[class or ''] or nil end
+K.SpecsOf = specsOf
+
+-- the spec a group name is (its name starts with the spec's name, any case), or nil
+local function specOfName(specs, name)
   local low = string.lower(tostring(name or ''))
-  for _, s in ipairs(d.specs) do
-    if low ~= '' and low:find(string.lower(s.name), 1, true) == 1 then return s end
+  if low == '' then return nil end
+  for _, sp in ipairs(specs) do
+    if low:find(string.lower(sp.name), 1, true) == 1 then return sp end
   end
-  return d.specs[index]   -- a name we do not know: the talent frame's order
+  return nil
 end
 
+--- The spec from the talent points (D-008). Only groups named like one of the class's three specs count, and a
+--- node counts for a spec when ANY of its groupIDs is that spec's group (once per node). Every other group is
+--- ignored and never shown. points: always the class's three specs, in order.
 function K.Spec(player)
   player = player or P.Player()
-  local d = data(player.class)
+  local specs = specsOf(player.class)
   local level = tonumber(player.level) or 0
   local t = G.TalentGroups()
   local out = { state = 'unreadable', points = {} }
-  if t.state == 'unreadable' then
-    if level < 10 then out.state = 'below10' end
-    out.why = t.why
+  if t.state == 'unreadable' or not specs then
+    out.state = level < 10 and 'below10' or 'unreadable'
+    out.why = t.why or ('no spec names for class ' .. tostring(player.class))
     return out
   end
-  if t.state == 'none' or level < 10 and (t.total or 0) == 0 then
-    out.state = level < 10 and 'below10' or 'none'
+  if t.state == 'none' then out.state = level < 10 and 'below10' or 'none'; return out end
+  local groupSpec, matched = {}, 0
+  for _, g in ipairs(t.groups) do
+    local sp = specOfName(specs, g.name)
+    if sp then groupSpec[g.id] = sp; matched = matched + 1 end
+  end
+  local pts = {}
+  for _, sp in ipairs(specs) do pts[sp.key] = 0 end
+  for _, n in ipairs(t.nodes) do
+    local done = {}
+    for _, gid in ipairs(n.groups) do
+      local sp = groupSpec[gid]
+      if sp and not done[sp.key] then done[sp.key] = true; pts[sp.key] = pts[sp.key] + n.rp end
+    end
+  end
+  for _, sp in ipairs(specs) do out.points[#out.points + 1] = { name = sp.name, points = pts[sp.key] } end
+  if matched == 0 then
+    if (t.total or 0) == 0 then out.state = level < 10 and 'below10' or 'none'; return out end
+    out.state, out.why, out.points = 'unreadable', 'no talent group is named like a spec', {}
     return out
   end
-  local best, bestPts, tie = nil, -1, false
-  for i, g in ipairs(t.groups) do
-    local s = matchSpec(d, g.name, i)
-    out.points[#out.points + 1] = { name = s and s.name or g.name or ('group ' .. i), points = g.points }
-    if g.points > bestPts then best, bestPts, tie = s, g.points, false
-    elseif g.points == bestPts then tie = true end
+  local best, bestPts, tie = nil, 0, false
+  for _, sp in ipairs(specs) do
+    local v = pts[sp.key]
+    if v > bestPts then best, bestPts, tie = sp, v, false
+    elseif v == bestPts and v > 0 then tie = true end
   end
-  if (t.total or 0) == 0 or bestPts <= 0 then out.state = level < 10 and 'below10' or 'none'; return out end
+  if bestPts == 0 then out.state = level < 10 and 'below10' or 'none'; return out end
   if tie then out.state = 'split'; return out end
-  if not best then out.state = 'unreadable'; out.why = 'talent groups not matched to a spec'; return out end
-  out.state, out.key, out.name, out.role = 'found', best.key, best.name, best.role
+  out.state, out.key, out.name, out.role, out.roleText = 'found', best.key, best.name, best.role, best.roleText
   return out
 end
 

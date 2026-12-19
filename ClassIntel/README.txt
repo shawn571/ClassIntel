@@ -1,4 +1,4 @@
-ClassIntel 0.2.0-m2 (test package M2)
+ClassIntel 0.2.1-m2 (test package M2)
 
 Install: copy the ClassIntel folder into _forever_\Interface\AddOns\. Then type /reload (a first install too).
 Open: /classintel (or /ci). My kit: what each of your abilities is for. /classintel welcome shows the welcome again.

@@ -171,6 +171,8 @@ function KP.Build(pane, head)
   KP.soon2 = text(pane, T.SIZE.small, C.text)
   KP.soon2:SetPoint('TOPLEFT', KP.soon1, 'BOTTOMLEFT', 0, -6)
   KP.soon2:SetPoint('RIGHT', pane, 'RIGHT', -T.PAD, 0)
+  -- D-008 audit: long lists wrap inside the page instead of being cut off
+  for _, fs in ipairs({ KP.soon1, KP.soon2 }) do if fs.SetWordWrap then fs:SetWordWrap(true) end end
   local soonHit = UI.Create('Frame', pane)
   soonHit:SetPoint('TOPLEFT', KP.soon1, 'TOPLEFT', 0, 2)
   soonHit:SetPoint('RIGHT', pane, 'RIGHT', -T.PAD, 0)

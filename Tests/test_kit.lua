@@ -116,12 +116,53 @@ T.describe('ClassIntel M2: spec from talent points (E-04 / E-05)', function()
     local s = CI.Kit.Spec()
     T.eq(s.state, 'split'); T.isnil(s.key)
   end)
-  T.it('group names it does not know: the talent frame\'s order decides', function()
-    local groups = { { groupID = 7, displayName = 'Lumiere', orderIndex = 0 }, { groupID = 8, displayName = 'Rempart', orderIndex = 1 },
-      { groupID = 9, displayName = 'Vindicte', orderIndex = 2 } }
-    local W, CI = session({ groups = groups, talents = { { 101, 8, 11, 1 }, { 102, 9, 3, 2 } } })
+  T.it('group names it does not know: no spec, and no "group N" anywhere (D-008)', function()
+    local groups = { { groupID = 7, displayName = 'Lumiere', orderIndex = 0 }, { groupID = 8, displayName = 'Rempart', orderIndex = 1 } }
+    local W, CI = session({ groups = groups, talents = { { 101, 8, 11, 1 }, { 102, 7, 3, 2 } } })
     local s = CI.Kit.Spec()
-    T.eq(s.state, 'found'); T.eq(s.key, 'protection')
+    T.eq(s.state, 'unreadable'); T.eq(#s.points, 0)
+    W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
+    T.falsy(CI.Welcome.spec.text:find('group', 1, true))
+    T.truthy(CI.Welcome.spec.text:find('cannot read your talents', 1, true))
+  end)
+  -- the user's level 13 Warrior on 0.2.0-m2 (D-008): about 28 groups; Protection 4 in the talent frame, two talents
+  -- at 2/2; one of them had a non-spec group first in its groupIDs, so 0.2.0-m2 said "Protection 2, group 24 2, split"
+  local function warriorGroups()
+    local g = { { groupID = 1, displayName = 'Arms', orderIndex = 0 }, { groupID = 2, displayName = 'Fury', orderIndex = 1 },
+      { groupID = 3, displayName = 'Protection', orderIndex = 2 } }
+    for i = 4, 28 do g[#g + 1] = { groupID = i, displayName = '', orderIndex = i - 1 } end
+    return g
+  end
+  local WARRIOR_BOOK = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' } }
+  T.it('the Warrior of D-008: Protection 4, found, only the three spec trees listed', function()
+    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = WARRIOR_BOOK, groups = warriorGroups(),
+      talents = { { 101, { 3 }, 2, 1 }, { 102, { 24, 3 }, 2, 2 }, { 103, { 5 }, 0, 3 } } })
+    local s = CI.Kit.Spec()
+    T.eq(s.state, 'found'); T.eq(s.name, 'Protection'); T.eq(s.role, 'tanking')
+    T.eq(CI.Kit.PointsText(s), 'Arms 0, Fury 0, Protection 4')
+    W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
+    T.eq(CI.Welcome.spec.text, 'Your talents say: Protection (tanking). ClassIntel explains Paladin abilities so far.')
+    W:slash('/classintel')
+    T.eq(CI.Window.footLeft.text, 'Warrior - Protection - level 13')
+  end)
+  T.it('points in a non-spec group only do not count, and a node in a spec group counts once', function()
+    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', book = WARRIOR_BOOK, groups = warriorGroups(),
+      talents = { { 101, { 24 }, 5, 1 }, { 102, { 1, 1, 24 }, 3, 2 } } })
+    local s = CI.Kit.Spec()
+    T.eq(CI.Kit.PointsText(s), 'Arms 3, Fury 0, Protection 0'); T.eq(s.key, 'arms')
+  end)
+  T.it('a real split is only between spec trees', function()
+    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', book = WARRIOR_BOOK, groups = warriorGroups(),
+      talents = { { 101, { 1 }, 3, 1 }, { 102, { 24, 3 }, 3, 2 } } })
+    local s = CI.Kit.Spec()
+    T.eq(s.state, 'split'); T.eq(CI.Kit.PointsText(s), 'Arms 3, Fury 0, Protection 3')
+  end)
+  T.it('a Druid in Feral says "damage or tanking"', function()
+    local groups = { { groupID = 1, displayName = 'Balance' }, { groupID = 2, displayName = 'Feral Combat' }, { groupID = 3, displayName = 'Restoration' } }
+    local W, CI = session({ class = 'DRUID', classLoc = 'Druid', book = { { 5176, 'Wrath', 1, false, '', 'Druid' } }, groups = groups,
+      talents = { { 101, 2, 5, 1 } } })
+    W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
+    T.truthy(CI.Welcome.spec.text:find('Feral (damage or tanking)', 1, true))
   end)
   T.it('the older field name (name, no orderIndex) is read too', function()
     local groups = { { groupID = 1, name = 'Holy' }, { groupID = 2, name = 'Protection' }, { groupID = 3, name = 'Retribution' } }
@@ -196,6 +237,7 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     W:slash('/classintel')
     T.truthy(CI.KitPage.soon1.text:find('Ready to learn at your trainer now: Flash of Light', 1, true))
     T.truthy(CI.KitPage.soon2.text:find('Coming soon: Exorcism at 26, Turn Undead at 28, Seal of Light at 30', 1, true))
+    T.truthy(CI.KitPage.soon1.wrap); T.truthy(CI.KitPage.soon2.wrap)
     T.isnil(W.calls.setFilter); T.isnil(W.calls.bought)
   end)
   T.it('every read of a visit is combined: a filter change never loses rows (D-007 finding 2)', function()
@@ -371,6 +413,61 @@ T.describe('ClassIntel M2: the welcome (FR-WELCOME)', function()
     W:fire('PLAYER_REGEN_DISABLED')
     W:slash('/classintel', 'welcome')
     T.truthy(W.chat[#W.chat]:find('when combat ends', 1, true))
+  end)
+end)
+
+T.describe('ClassIntel M2 fix 1: the welcome is an Intel window (D-008)', function()
+  local function open(opts, saved)
+    local W, CI, ui = session(opts, saved)
+    W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
+    return W, CI, ui
+  end
+  T.it('opened before the main window, it still has its background, border and header (the fill check runs)', function()
+    local W, CI = open()
+    local WL = CI.Welcome
+    T.truthy(WL.IsShown()); T.isnil(CI.Window.frame)
+    T.truthy(WL.chrome.bg and WL.chrome.bg.color, 'background filled')
+    T.truthy(WL.chrome.edge and WL.chrome.edge.color, 'border filled')
+    T.truthy(WL.chrome.line and WL.chrome.line.color, 'header line filled')
+    T.eq(WL.chrome.title.text, 'Welcome to ClassIntel')
+  end)
+  T.it('title bar close, a footer Close button, drag and Escape', function()
+    local W, CI, ui = open()
+    local WL = CI.Welcome
+    T.truthy(WL.frame.movable); T.truthy(WL.frame.drag)
+    WL.frame.scripts.OnDragStart(WL.frame); T.truthy(WL.frame.moving)
+    T.eq(ui.special[1], 'ClassIntelWelcome')
+    WL.footClose.button.scripts.OnClick(); T.falsy(WL.IsShown())
+    W:slash('/classintel', 'welcome'); T.truthy(WL.IsShown())
+    WL.closeButton.scripts.OnClick(); T.falsy(WL.IsShown())
+  end)
+  local function top(fs) return -fs.points[1][5] end
+  T.it('every line wraps at the window\'s width and sits below the one before; the window grows to fit', function()
+    local W, CI = open()
+    local short = CI.Welcome.height
+    local W2, CI2 = open({ class = 'WARRIOR', classLoc = 'Warrior', book = { { 78, 'Heroic Strike', 1, false, '', 'Warrior' } },
+      talents = { { 101, 1, 5, 1 }, { 102, 3, 5, 2 } }, groups = { { groupID = 1, displayName = 'Arms' }, { groupID = 2, displayName = 'Fury' },
+      { groupID = 3, displayName = 'Protection' } } })
+    local WL = CI2.Welcome
+    T.truthy(WL.spec.text:find('split evenly', 1, true))
+    T.truthy(WL.height > short, 'a longer text makes a taller window')
+    T.eq(WL.frame.h, WL.height); T.eq(CI.Welcome.frame.h, short)
+    local inner = WL.W - 2 * WL.PAD
+    local prev
+    for _, fs in ipairs({ WL.who, WL.spec, WL.startText }) do
+      T.eq(fs.w, inner); T.truthy(fs.wrap)
+      if prev then T.truthy(top(fs) >= top(prev) + prev.h, 'no overlap') end
+      prev = fs
+    end
+    local btnTop = -WL.startButton.button.points[1][5]
+    T.truthy(btnTop >= top(WL.startText) + WL.startText.h, 'the spec text stays above the My kit button')
+    T.eq(WL.hint.w, inner); T.truthy(WL.hint.wrap)
+    T.truthy(top(WL.hint) + WL.hint.h <= WL.height - WL.FOOT_H, 'the hint ends above the footer')
+  end)
+  T.it('a very long text stops at the largest height', function()
+    local W, CI = open()
+    CI.Welcome.spec:SetText(string.rep('word ', 2000))
+    T.eq(CI.Welcome.Layout(), CI.Welcome.MAX_H)
   end)
 end)
 

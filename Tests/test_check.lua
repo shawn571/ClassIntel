@@ -396,3 +396,33 @@ T.describe('ClassIntelCheck: E-15 audit', function()
     T.eq(db.runs[2].results.E15.status, 'pass'); T.eq(db.runs[2].results.E15.stored, 4)
   end)
 end)
+
+T.describe('ClassIntelCheck: E-16 talent groups (D-008)', function()
+  local function probe(opts)
+    local W = F.new(opts)
+    F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W.env.ClassIntelCheckDB.runs[1].results.E16
+  end
+  T.it('saves every group (id, name, order) and every node with all its groupIDs', function()
+    local groups = { { groupID = 1, displayName = 'Arms', orderIndex = 0 }, { groupID = 2, displayName = 'Fury', orderIndex = 1 },
+      { groupID = 3, displayName = 'Protection', orderIndex = 2 } }
+    for i = 4, 28 do groups[#groups + 1] = { groupID = i, displayName = 'g' .. i, orderIndex = i - 1 } end
+    local e = probe({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = groups,
+      talents = { { 101, { 3 }, 2, 1 }, { 102, { 24, 3 }, 2, 2 }, { 103, { 5 }, 0, 3 } } })
+    T.eq(e.status, 'pass'); T.eq(#e.groups, 28)
+    T.eq(e.groups[3].id, 3); T.eq(e.groups[3].name, 'Protection'); T.eq(e.groups[3].order, 2)
+    T.eq(#e.nodes, 3); T.eq(e.nodes[2].groups[1], 24); T.eq(e.nodes[2].groups[2], 3); T.eq(e.nodes[3].rp, 0)
+    T.eq(e.pointsByAnyGroup['3'], 4); T.eq(e.pointsByFirstGroup['3'], 2); T.eq(e.pointsByFirstGroup['24'], 2)
+    T.truthy(e.currencyList)
+  end)
+  T.it('below level 10 with no talents: n/a', function()
+    T.eq(probe({ level = 5, talents = false }).status, 'n/a')
+  end)
+  T.it('a client without the group call: the groups are empty and it says fail, no error', function()
+    local W = F.new()
+    W.env.C_Traits.GetGroupDisplayInfoByTreeID = nil
+    F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    local e = W.env.ClassIntelCheckDB.runs[1].results.E16
+    T.eq(e.status, 'fail'); T.eq(e.why, 'no groups')
+  end)
+end)
