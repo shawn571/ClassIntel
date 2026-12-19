@@ -1,0 +1,468 @@
+local ADDON, NS = ...
+-- ClassIntelCheck / Checks.lua                                                             (M1)
+--
+-- PURPOSE
+--   The checks E-01..E-14 of ClassIntel_Docs/Evidence_Plan.md. Each returns
+--     { status = 'pass' | 'fallback' | 'fail' | 'n/a', path = <the call that worked>, ... a short sample }
+--   'pass' means the first call tried gave data; 'fallback' a later one; 'fail' none. Whether the data is RIGHT
+--   (for example the talent points match the talent frame) is for the user to compare and for the M1 report.
+--   Nothing here casts, targets, buys or clicks. C_SpecializationInfo.GetTalentInfo is never called (it errors
+--   on 1.60.1 and taints, BiSIntel's finding [inherited]).
+
+local C = {}
+NS.Checks = C
+
+-- Classic-era rank-1 Paladin spell IDs to test on Forever [assumed: classic IDs; Forever may use others]. The
+-- check reports, for each, whether the client knows the ID at all (a name) and whether the player has it.
+C.PALADIN_IDS = {
+  { 635, 'Holy Light' }, { 19750, 'Flash of Light' }, { 21084, 'Seal of Righteousness' }, { 21082, 'Seal of the Crusader' },
+  { 20375, 'Seal of Command' }, { 20165, 'Seal of Light' }, { 20166, 'Seal of Wisdom' }, { 20164, 'Seal of Justice' },
+  { 20271, 'Judgement' }, { 19740, 'Blessing of Might' }, { 19742, 'Blessing of Wisdom' }, { 20217, 'Blessing of Kings' },
+  { 1038, 'Blessing of Salvation' }, { 1022, 'Blessing of Protection' }, { 465, 'Devotion Aura' },
+  { 7294, 'Retribution Aura' }, { 19746, 'Concentration Aura' }, { 498, 'Divine Protection' }, { 642, 'Divine Shield' },
+  { 853, 'Hammer of Justice' }, { 633, 'Lay on Hands' }, { 1152, 'Purify' }, { 4987, 'Cleanse' },
+  { 26573, 'Consecration' }, { 20473, 'Holy Shock' }, { 20925, 'Holy Shield' }, { 25780, 'Righteous Fury' },
+  { 7328, 'Redemption' }, { 879, 'Exorcism' }, { 24275, 'Hammer of Wrath' }, { 20216, 'Divine Favor' },
+  { 20066, 'Repentance' },
+}
+
+C.NAMESPACES = { 'C_SpellBook', 'C_Spell', 'C_Traits', 'C_ClassTalents', 'C_SpecializationInfo', 'C_Item', 'C_AddOns', 'C_TooltipInfo' }
+C.GLOBALS = { 'GetMaxPlayerLevel', 'GetNumTrainerServices', 'GetTrainerServiceInfo', 'GetTrainerServiceLevelReq',
+  'GetTrainerServiceTypeFilter', 'GetSpellInfo', 'GetSpellBookItemInfo', 'GetSpellBookItemName', 'GetNumSpellTabs', 'GetSpellTabInfo',
+  'IsSpellKnown', 'IsPlayerSpell', 'GetSpellLevelLearned', 'GetNumTalentTabs', 'GetTalentInfo', 'GetSpecialization',
+  'GetNumSpecializations', 'GetItemStats', 'UnitDamage', 'UnitAttackSpeed', 'UnitStat', 'GetInventoryItemLink',
+  'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded' }
+
+local MAX_BOOK = 200
+
+---------------------------------------------------------------------------
+-- E-01 the spellbook
+---------------------------------------------------------------------------
+
+local function bookModern()
+  local ok, n = NS.callIn('C_SpellBook', 'GetNumSpellBookSkillLines')
+  if not ok or type(n) ~= 'number' then return nil, 'GetNumSpellBookSkillLines: ' .. tostring(n) end
+  local enum = NS.env.Enum
+  local bank = type(enum) == 'table' and type(enum.SpellBookSpellBank) == 'table' and enum.SpellBookSpellBank.Player or 0
+  local lines, entries = {}, {}
+  for i = 1, n do
+    local okL, li = NS.callIn('C_SpellBook', 'GetSpellBookSkillLineInfo', i)
+    if okL and type(li) == 'table' then
+      lines[#lines + 1] = { name = li.name, offset = li.itemIndexOffset, count = li.numSpellBookItems, offSpec = li.offSpecID }
+      local first = (tonumber(li.itemIndexOffset) or 0) + 1
+      local last = (tonumber(li.itemIndexOffset) or 0) + (tonumber(li.numSpellBookItems) or 0)
+      for j = first, last do
+        if #entries >= MAX_BOOK then break end
+        local okI, it = NS.callIn('C_SpellBook', 'GetSpellBookItemInfo', j, bank)
+        if okI and type(it) == 'table' then
+          entries[#entries + 1] = { line = li.name, idx = j, id = it.spellID or it.actionID, t = it.itemType,
+            n = it.name, sub = it.subName, pas = it.isPassive, off = it.isOffSpec }
+        end
+      end
+    end
+  end
+  return { lines = lines, entries = entries, bank = bank, truncated = #entries >= MAX_BOOK or nil }
+end
+
+local function bookOld()
+  local ok, n = NS.call('GetNumSpellTabs')
+  if not ok or type(n) ~= 'number' then return nil, 'GetNumSpellTabs: ' .. tostring(n) end
+  local lines, entries = {}, {}
+  for tab = 1, n do
+    local okT, name, _, offset, count = NS.call('GetSpellTabInfo', tab)
+    if okT then
+      lines[#lines + 1] = { name = name, offset = offset, count = count }
+      for j = (offset or 0) + 1, (offset or 0) + (count or 0) do
+        if #entries >= MAX_BOOK then break end
+        local okI, kind, id = NS.call('GetSpellBookItemInfo', j, 'spell')
+        local okN, sname, sub = NS.call('GetSpellBookItemName', j, 'spell')
+        if okI then entries[#entries + 1] = { line = name, idx = j, id = id, t = kind, n = okN and sname or nil, sub = okN and sub or nil } end
+      end
+    end
+  end
+  return { lines = lines, entries = entries }
+end
+
+function C.E01()
+  local r, why = bookModern()
+  if r and #r.entries > 0 then r.status, r.path = 'pass', 'C_SpellBook skill lines'; return r end
+  local r2, why2 = bookOld()
+  if r2 and #r2.entries > 0 then r2.status, r2.path, r2.modernWhy = 'fallback', 'GetNumSpellTabs/GetSpellBookItemInfo', why; return r2 end
+  return { status = 'fail', modernWhy = why, oldWhy = why2 }
+end
+
+---------------------------------------------------------------------------
+-- E-02 ranks, E-03 known vs player spell (needs E-01)
+---------------------------------------------------------------------------
+
+function C.E02(book)
+  local byName, dup = {}, {}
+  for _, e in ipairs(book.entries or {}) do
+    if e.n then
+      byName[e.n] = byName[e.n] or {}
+      table.insert(byName[e.n], e.id)
+    end
+  end
+  for name, ids in pairs(byName) do if #ids > 1 then dup[name] = ids end end
+  local subs = {}
+  for i, e in ipairs(book.entries or {}) do
+    if i > 30 then break end
+    if type(e.id) == 'number' then
+      local ok, s = NS.callIn('C_Spell', 'GetSpellSubtext', e.id)
+      subs[#subs + 1] = { id = e.id, n = e.n, bookSub = e.sub, sub = ok and s or ('n/a ' .. tostring(s)) }
+    end
+  end
+  local anyRank = false
+  for _, s in ipairs(subs) do if type(s.sub) == 'string' and s.sub:find('%d') then anyRank = true end end
+  return { status = #subs > 0 and 'pass' or 'fail', path = 'C_Spell.GetSpellSubtext',
+    namesWithSeveralIds = dup, anyRankText = anyRank, subtexts = subs }
+end
+
+function C.E03(class)
+  if class ~= 'PALADIN' then return { status = 'n/a', why = 'the Paladin ID list runs on a Paladin only' } end
+  local out, exists, known = {}, 0, 0
+  for _, p in ipairs(C.PALADIN_IDS) do
+    local name = NS.spellName(p[1])
+    local k = NS.known(p[1])
+    if name then exists = exists + 1 end
+    if k.ik == true or k.ip == true then known = known + 1 end
+    out[#out + 1] = { id = p[1], classic = p[2], name = name, ik = k.ik, ip = k.ip }
+  end
+  local canAsk = NS.has('C_SpellBook', 'IsSpellKnown') or NS.has('IsSpellKnown') or NS.has('IsPlayerSpell')
+  return { status = canAsk and 'pass' or 'fail', path = 'C_SpellBook.IsSpellKnown + IsPlayerSpell',
+    idsTheClientKnows = exists, idsThePlayerHas = known, ids = out }
+end
+
+---------------------------------------------------------------------------
+-- E-04 .. E-06 talents (trait tree)
+---------------------------------------------------------------------------
+
+function C.E04(level)
+  local ok, configID = NS.callIn('C_ClassTalents', 'GetActiveConfigID')
+  local r = { level = level, configID = ok and configID or ('n/a ' .. tostring(configID)) }
+  if ok and configID then
+    local okI, info = NS.callIn('C_Traits', 'GetConfigInfo', configID)
+    if okI and type(info) == 'table' then r.treeIDs = NS.raw(info.treeIDs, 1); r.configType = info.type end
+    local okU, un = NS.callIn('C_ClassTalents', 'HasUnspentTalentPoints')
+    r.unspent = NS.orNA(okU, un)
+  end
+  if ok and configID and r.treeIDs then r.status = 'pass'
+  elseif ok and tonumber(level) and level < 10 then r.status = 'pass-no-config'    -- no talents before level 10: right
+  else r.status = 'fail'; r.why = ok and 'no trait config at level ' .. tostring(level) or 'GetActiveConfigID missing' end
+  r.path = 'C_ClassTalents.GetActiveConfigID + C_Traits.GetConfigInfo'
+  return r
+end
+
+-- reads every node of the first tree: { nodes, perGroup, bought }
+local function readTree(configID, treeID)
+  local okN, nodes = NS.callIn('C_Traits', 'GetTreeNodes', treeID)
+  if not okN or type(nodes) ~= 'table' then return nil, 'GetTreeNodes: ' .. tostring(nodes) end
+  local list, perGroup, bought = {}, {}, {}
+  for i, nodeID in ipairs(nodes) do
+    if i > 200 then break end
+    local okI, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
+    if okI and type(n) == 'table' then
+      local g = type(n.groupIDs) == 'table' and n.groupIDs[1] or 'none'
+      local rp = tonumber(n.ranksPurchased) or 0
+      list[#list + 1] = { id = nodeID, rp = rp, ar = n.activeRank, mx = n.maxRanks, g = g, x = n.posX, y = n.posY,
+        e = type(n.activeEntry) == 'table' and n.activeEntry.entryID or nil }
+      perGroup[g] = (perGroup[g] or 0) + rp
+      if rp > 0 then bought[#bought + 1] = list[#list] end
+    end
+  end
+  return { count = #nodes, nodes = list, perGroup = perGroup, bought = bought }
+end
+
+function C.E05(e04)
+  local configID = tonumber(e04 and e04.configID)
+  local treeID = e04 and type(e04.treeIDs) == 'table' and e04.treeIDs[1] or nil
+  local r = { path = 'C_Traits.GetTreeNodes + GetNodeInfo (ranksPurchased per groupIDs[1])' }
+  -- the group calls Forever's own talent frame uses [inherited]; arguments tried in more than one shape
+  if treeID then
+    r.groupDisplay = NS.pack(NS.callIn('C_Traits', 'GetGroupDisplayInfoByTreeID', treeID))
+    r.treeCurrency = NS.pack(NS.callIn('C_Traits', 'GetTreeCurrencyInfo', configID, treeID, false))
+  end
+  r.groupCurrency = {}
+  -- the old specialization reads, raw (first values only); never C_SpecializationInfo.GetTalentInfo
+  r.specInfo = {}
+  for i = 1, 3 do r.specInfo[i] = NS.pack(NS.callIn('C_SpecializationInfo', 'GetSpecializationInfo', i)) end
+  r.getSpecialization = NS.pack(NS.call('GetSpecialization'))
+  if not (configID and treeID) then
+    local lvl = tonumber(e04 and e04.level)
+    if lvl and lvl < 10 then r.status, r.why = 'n/a', 'level ' .. lvl .. ': no talents before level 10'
+    else r.status, r.why = 'fail', 'no config or tree' end
+    return r
+  end
+  local t, why = readTree(configID, treeID)
+  if not t then r.status, r.why = 'fail', why; return r end
+  r.nodeCount, r.perGroup = t.count, t.perGroup
+  for g in pairs(t.perGroup) do
+    if g ~= 'none' then
+      r.groupCurrency[tostring(g)] = { a = NS.pack(NS.callIn('C_Traits', 'GetGroupCurrencyInfo', configID, g)),
+        b = NS.pack(NS.callIn('C_Traits', 'GetGroupCurrencyInfo', g)) }
+    end
+  end
+  r.nodes = t.nodes
+  r.bought = t.bought
+  local groups = 0
+  for g in pairs(t.perGroup) do if g ~= 'none' then groups = groups + 1 end end
+  r.status = groups > 0 and 'pass' or 'fallback'
+  if groups == 0 then r.why = 'nodes carry no groupIDs; points per group must come from the group calls' end
+  return r
+end
+
+function C.E06(e04, e05)
+  local configID = tonumber(e04 and e04.configID)
+  local out = {}
+  for i, n in ipairs(e05 and e05.bought or {}) do
+    if i > 60 then break end
+    local item = { node = n.id, rank = n.rp, group = n.g }
+    if n.e and configID then
+      local okE, entry = NS.callIn('C_Traits', 'GetEntryInfo', configID, n.e)
+      if okE and type(entry) == 'table' and entry.definitionID then
+        local okD, def = NS.callIn('C_Traits', 'GetDefinitionInfo', entry.definitionID)
+        if okD and type(def) == 'table' then
+          item.spell = def.spellID
+          item.name = def.spellID and NS.spellName(def.spellID) or def.overrideName
+        end
+      end
+    end
+    out[#out + 1] = item
+  end
+  local withSpell = 0
+  for _, x in ipairs(out) do if x.spell then withSpell = withSpell + 1 end end
+  local status = (#out == 0) and 'n/a' or (withSpell == #out and 'pass' or (withSpell > 0 and 'fallback' or 'fail'))
+  return { status = status, path = 'GetEntryInfo + GetDefinitionInfo', bought = out, withSpell = withSpell }
+end
+
+---------------------------------------------------------------------------
+-- E-07 future spells, E-08 tooltip, E-09 name and icon
+---------------------------------------------------------------------------
+
+-- the level cap: WoW Forever's cap is 60 [user]. The client's own GetMaxPlayerLevel is saved as evidence but not
+-- trusted for the cap (a modern client can report a retail cap; M1 fix 2: E-07 still said fail at 60).
+C.FOREVER_CAP = 60
+function C.MaxLevel() return C.FOREVER_CAP end
+function C.ClientMaxLevel()
+  local ok, v = NS.call('GetMaxPlayerLevel')
+  if ok then return v end
+  return 'n/a'
+end
+
+function C.E07(book, level)
+  local future, levels = 0, {}
+  local enum = NS.env.Enum
+  local FUTURE = type(enum) == 'table' and type(enum.SpellBookItemType) == 'table' and enum.SpellBookItemType.FutureSpell or 2
+  for _, e in ipairs(book.entries or {}) do
+    if e.t == FUTURE or e.t == 'FUTURESPELL' then
+      future = future + 1
+      if #levels < 20 then
+        local lvl
+        local ok, v = NS.callIn('C_SpellBook', 'GetSpellBookItemLevelLearned', e.idx, book.bank or 0)
+        if ok then lvl = v else local ok2, v2 = NS.call('GetSpellLevelLearned', e.id); if ok2 then lvl = v2 end end
+        levels[#levels + 1] = { id = e.id, n = e.n, level = lvl }
+      end
+    end
+  end
+  local withLevel = 0
+  for _, l in ipairs(levels) do if tonumber(l.level) then withLevel = withLevel + 1 end end
+  local maxLevel = C.MaxLevel()
+  local status, why, path = nil, nil, 'spellbook FutureSpell + GetSpellBookItemLevelLearned / GetSpellLevelLearned'
+  if future > 0 then status = withLevel > 0 and 'pass' or 'fallback'
+  elseif (book.entries == nil or #book.entries == 0) then status, why = 'fail', 'no spellbook read (E-01)'
+  elseif tonumber(level) and level >= maxLevel then status, why = 'n/a', 'level ' .. level .. ' is the cap (' .. maxLevel .. '): nothing left to learn'
+  else
+    -- Forever lists no future spells [reported, M1 test: levels 1-2, futureCount 0]: "Coming soon" uses our class
+    -- table (source label guide, M2) and the trainer's levels when the trainer window was read (E-15)
+    status, why, path = 'fallback', 'the spellbook lists no future spells', 'class table (guide), trainer levels (E-15)'
+  end
+  return { status = status, why = why, maxLevel = maxLevel, clientMaxLevel = C.ClientMaxLevel(), source = status == 'fallback' and future == 0 and 'guide' or nil,
+    path = path, futureCount = future, sample = levels }
+end
+
+function C.E08(spellID)
+  local gt, up = NS.env.GameTooltip, NS.env.UIParent
+  if type(gt) ~= 'table' or not spellID then return { status = 'fail', why = 'no GameTooltip or no spell' } end
+  local ok = pcall(function() gt:SetOwner(up, 'ANCHOR_NONE'); gt:SetSpellByID(spellID) end)
+  local lines, first = nil, nil
+  if ok then
+    local okN, n = pcall(function() return gt:NumLines() end)
+    lines = okN and n or nil
+    local fs = NS.env.GameTooltipTextLeft1
+    if type(fs) == 'table' then local okT, s = pcall(fs.GetText, fs); first = okT and s or nil end
+  end
+  pcall(function() gt:Hide() end)
+  return { status = (ok and (lines or 0) > 0) and 'pass' or 'fail', path = 'GameTooltip:SetSpellByID', spell = spellID,
+    lines = lines, firstLine = first }
+end
+
+function C.E09(spellID)
+  if not spellID then return { status = 'fail', why = 'no spell' } end
+  local ok, info = NS.callIn('C_Spell', 'GetSpellInfo', spellID)
+  local okT, tex = NS.callIn('C_Spell', 'GetSpellTexture', spellID)
+  local okO, name, _, icon = NS.call('GetSpellInfo', spellID)
+  local status = (ok and type(info) == 'table' and info.name) and 'pass' or (okO and name and 'fallback' or 'fail')
+  return { status = status, path = 'C_Spell.GetSpellInfo', spell = spellID, info = ok and NS.raw(info, 1) or nil,
+    texture = okT and tex or nil, old = okO and { name = name, icon = icon } or nil }
+end
+
+---------------------------------------------------------------------------
+-- E-10 weapon, E-11 stats
+---------------------------------------------------------------------------
+
+-- an item's stats, or nil when the client has not loaded the item yet (an empty table counts as not loaded)
+local function itemStats(link)
+  local ok, st = NS.callIn('C_Item', 'GetItemStats', link)
+  if ok and type(st) == 'table' and next(st) ~= nil then return st, 'C_Item.GetItemStats' end
+  ok, st = NS.call('GetItemStats', link)
+  if ok and type(st) == 'table' and next(st) ~= nil then return st, 'GetItemStats' end
+  return nil
+end
+
+function C.E10()
+  local slots, waiting = {}, {}
+  for _, slot in ipairs({ 16, 17, 18 }) do
+    local okI, id = NS.call('GetInventoryItemID', 'player', slot)
+    local okL, link = NS.call('GetInventoryItemLink', 'player', slot)
+    local s = { slot = slot, item = okI and id or nil }
+    if okL and link then
+      local st, how = itemStats(link)
+      if st then
+        s.stats, s.statsPath = NS.raw(st, 1), how
+        s.dps = st.ITEM_MOD_DAMAGE_PER_SECOND_SHORT
+      elseif s.item then
+        s.notLoaded = true
+        waiting[#waiting + 1] = s.item
+        NS.callIn('C_Item', 'RequestLoadItemDataByID', s.item)   -- asks the client to load the item's data (read only)
+      end
+    end
+    slots[#slots + 1] = s
+  end
+  local okD, minD, maxD = NS.call('UnitDamage', 'player')
+  local okA, speed = NS.call('UnitAttackSpeed', 'player')
+  local est
+  if okD and okA and tonumber(minD) and tonumber(maxD) and tonumber(speed) and speed > 0 then est = ((minD + maxD) / 2) / speed end
+  local main = slots[1]
+  local status, path
+  if main.dps then status, path = 'pass', main.statsPath .. ' ITEM_MOD_DAMAGE_PER_SECOND_SHORT'
+  elseif est then status, path = 'fallback', 'UnitDamage / UnitAttackSpeed (estimate)'
+  elseif main.item then status = 'fail'
+  else status = 'n/a' end
+  return { status = status, path = path, slots = slots, waitingFor = #waiting > 0 and waiting or nil,
+    unitDamage = okD and { minD, maxD } or nil, speed = okA and speed or nil, unitDps = est }
+end
+
+function C.E11()
+  local stats, any = {}, false
+  for i = 1, 5 do
+    local ok, base, stat, pos, neg = NS.call('UnitStat', 'player', i)
+    stats[i] = ok and { base = base, stat = stat, pos = pos, neg = neg } or 'n/a'
+    if ok and stat then any = true end
+  end
+  return { status = any and 'pass' or 'fail', path = 'UnitStat 1..5 (Strength, Agility, Stamina, Intellect, Spirit)', stats = stats }
+end
+
+---------------------------------------------------------------------------
+-- E-15 the trainer window: services, name, service type, icon ID, level required, spell ID, rank text, raw values
+-- Approach informed by GoldIntel Platform/Evidence.lua Ev.ReadTrainer (MIT, same author): the filter is read, never
+-- changed (with "unavailable" off, spells for later levels are hidden). Nothing is bought.
+---------------------------------------------------------------------------
+
+-- Every row is stored (0.1.2-m1 stopped at 80 and dropped headers: the Rogue's trainer listed 95 and 89, D-006).
+-- C.MAX_SERVICES only guards against a broken count; reaching it is said (`truncated`), never silent.
+C.MAX_SERVICES = 1000
+C.FILTERS = { 'available', 'unavailable', 'used' }
+
+-- a filter as read: on = true / false, raw = what the call returned ('nil' when it returned nothing, 'n/a' when it
+-- failed). Read at every E-15 read, so a tick changed during the visit is seen at the next read (D-006 bug 2).
+local function readFilters()
+  local out = {}
+  for _, f in ipairs(C.FILTERS) do
+    local ok, v = NS.call('GetTrainerServiceTypeFilter', f)
+    if not ok then out[f] = { on = 'n/a', raw = 'n/a' }
+    else out[f] = { on = (v == true or v == 1), raw = v == nil and 'nil' or v } end
+  end
+  return out
+end
+C.ReadTrainerFilters = readFilters
+
+--- E-15. trigger: what caused this read ('trainer', 'TRAINER_UPDATE', 'command', ...).
+--- GetTrainerServiceInfo returns, as observed on 1.60.1 (D-005): 1st name, 2nd service type (available /
+--- unavailable / used / header), 3rd icon file ID; every return is kept in `raw` too. Rank text: C_Spell.GetSpellSubtext
+--- of the row's spell ID (the trainer gives none, D-005).
+function C.E15(trigger)
+  if not NS.has('GetNumTrainerServices') then return { status = 'fail', why = 'GetNumTrainerServices missing' } end
+  local ok, n = NS.call('GetNumTrainerServices')
+  if not ok then return { status = 'fail', why = 'GetNumTrainerServices: ' .. tostring(n) } end
+  n = tonumber(n) or 0
+  local okT, t = NS.call('GetTime')
+  local r = { path = 'GetNumTrainerServices + GetTrainerServiceInfo + GetTrainerServiceLevelReq', count = n,
+    filter = readFilters(), read = { trigger = trigger or 'run', at = okT and t or nil },
+    hasLevelReq = NS.has('GetTrainerServiceLevelReq'), hasTooltipInfo = NS.has('C_TooltipInfo', 'GetTrainerService') }
+  if n == 0 then r.status, r.why = 'n/a', 'no trainer window open (or it lists nothing)'; return r end
+  local services, withLevel, types, headers, errors = {}, 0, {}, 0, 0
+  local last = math.min(n, C.MAX_SERVICES)
+  for i = 1, last do
+    local packed = NS.pack(NS.call('GetTrainerServiceInfo', i))
+    local svc = { i = i }
+    if not packed.ok then
+      svc.error = tostring(packed[1]); errors = errors + 1
+    else
+      svc.raw = {}
+      for k = 1, 6 do svc.raw[k] = packed[k] == nil and 'nil' or packed[k] end
+      svc.name = packed[1] ~= 'nil' and packed[1] or nil
+      svc.type = packed[2] ~= 'nil' and packed[2] or nil
+      svc.icon = packed[3] ~= 'nil' and packed[3] or nil
+      svc.header = (svc.type == 'header' or svc.icon == 'header') or nil
+      if svc.header then
+        headers = headers + 1
+      else
+        local okL, lvl = NS.call('GetTrainerServiceLevelReq', i)
+        svc.level = okL and tonumber(lvl) or nil
+        if r.hasTooltipInfo then
+          local okTip, data = NS.callIn('C_TooltipInfo', 'GetTrainerService', i)
+          if okTip and type(data) == 'table' then svc.id = data.id; svc.tipType = data.type end
+        end
+        if type(svc.id) == 'number' then
+          local okR, rank = NS.callIn('C_Spell', 'GetSpellSubtext', svc.id)
+          if okR and type(rank) == 'string' and rank ~= '' then svc.rank = rank else svc.rank = 'no rank' end
+        end
+        if svc.level then withLevel = withLevel + 1 end
+      end
+      types[tostring(svc.type)] = (types[tostring(svc.type)] or 0) + 1
+    end
+    services[#services + 1] = svc
+  end
+  r.services, r.stored, r.withLevel, r.types, r.headers, r.errors = services, #services, withLevel, types, headers, errors
+  r.complete = (#services == n)
+  if n > C.MAX_SERVICES then r.truncated = n - C.MAX_SERVICES end
+  if withLevel > 0 then r.status = 'pass'
+  elseif #services > headers then r.status, r.why = 'fallback', 'services listed but no level required'
+  else r.status, r.why = 'fail', 'no service could be read' end
+  return r
+end
+
+---------------------------------------------------------------------------
+-- E-13 BiSIntel (names only, nothing called), discovery
+---------------------------------------------------------------------------
+
+function C.E13()
+  local ok, loaded = NS.callIn('C_AddOns', 'IsAddOnLoaded', 'BiSIntel')
+  if not ok then ok, loaded = NS.call('IsAddOnLoaded', 'BiSIntel') end
+  local g = NS.env.BiSIntel
+  local names
+  if type(g) == 'table' then
+    names = {}
+    for k, v in pairs(g) do if type(k) == 'string' and type(v) == 'function' then names[#names + 1] = k end end
+    table.sort(names)
+  end
+  return { status = 'pass', path = 'C_AddOns.IsAddOnLoaded + type(BiSIntel)', loaded = NS.orNA(ok, loaded),
+    globalType = type(g), hasAPI = type(g) == 'table' and type(g.API) == 'table', functionNames = names }
+end
+
+function C.Discover()
+  local out = { namespaces = {}, globals = {} }
+  for _, ns in ipairs(C.NAMESPACES) do out.namespaces[ns] = NS.functionNames(ns) or 'missing' end
+  for _, g in ipairs(C.GLOBALS) do out.globals[g] = type(NS.env[g]) end
+  return out
+end

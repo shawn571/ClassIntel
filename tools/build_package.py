@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Builds and VERIFIES the ClassIntel test package: one zip holding the add-on folders named below.
+
+Pattern from EmpireIntel tools/build_package.py (MIT, same author). Checks that every file a TOC names exists, every
+shipped text file is ASCII with LF endings, Media/ holds only .tga files of at most 64 KB, both TOCs carry the same
+version, and the zip holds exactly the listed files, byte for byte.
+
+Reproducible (the user's M1 report: a rebuild on another machine gave another sha256): the same files give the same
+zip on any OS and Python. Entries are sorted, STORED (no compression: deflate bytes depend on the zlib version),
+with a fixed date, create_system 3, create_version / extract_version 20 and mode 0644 (Python records the host OS
+and its own defaults otherwise). The build fails if a file has CR line endings (a Windows checkout without
+.gitattributes). It also prints a manifest (sha256 per file) to compare content when zips differ.
+Usage (from the repository root):
+  python3 tools/build_package.py           -> dist/ClassIntel_M1_v<version>.zip
+  python3 tools/build_package.py --check   builds twice and fails unless both sha256 match
+"""
+import hashlib, os, sys, zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ADDONS = ['ClassIntel', 'ClassIntelCheck']
+
+def fail(msg):
+    print('PACKAGE ERROR:', msg)
+    sys.exit(1)
+
+def files_of(addon):
+    folder = os.path.join(ROOT, addon)
+    toc = os.path.join(folder, addon + '.toc')
+    listed, version = [], None
+    for line in open(toc, encoding='ascii').read().splitlines():
+        s = line.strip()
+        if s.startswith('## Version:'):
+            version = s.split(':', 1)[1].strip()
+        if s and not s.startswith('#'):
+            if '\\' in s:
+                fail('backslash in TOC path: ' + s)
+            listed.append(s)
+    shipped = [addon + '.toc', 'README.txt'] + listed
+    for rel in shipped:
+        path = os.path.join(folder, rel)
+        if not os.path.isfile(path):
+            fail('missing file named by the TOC: ' + addon + '/' + rel)
+        data = open(path, 'rb').read()
+        if any(b > 127 for b in data):
+            fail('non-ASCII byte in ' + addon + '/' + rel)
+        if b'\r' in data:
+            fail('CR line ending in ' + addon + '/' + rel)
+    mdir = os.path.join(folder, 'Media')
+    if os.path.isdir(mdir):
+        for n in sorted(os.listdir(mdir)):
+            if not n.lower().endswith('.tga'):
+                fail('only .tga files may be in Media/: ' + n)
+            if os.path.getsize(os.path.join(mdir, n)) > 65536:
+                fail('texture larger than 64 KB: ' + n)
+            shipped.append('Media/' + n)
+    return [(addon, rel) for rel in shipped], version
+
+def main():
+    allfiles, versions = [], set()
+    for a in ADDONS:
+        f, v = files_of(a)
+        allfiles += f
+        versions.add(v)
+    if len(versions) != 1:
+        fail('the TOC versions differ: ' + ', '.join(sorted(str(v) for v in versions)))
+    version = versions.pop()
+    os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)
+    out = os.path.join(ROOT, 'dist', 'ClassIntel_M1_v' + version + '.zip')
+    entries = sorted((a + '/' + r, os.path.join(ROOT, a, r)) for a, r in allfiles)
+    digest = build(out, entries)
+    if '--check' in sys.argv:
+        again = build(out + '.check', entries)
+        os.remove(out + '.check')
+        if again != digest:
+            fail('two builds differ: ' + digest + ' vs ' + again)
+        print('check: two builds give the same sha256')
+    print('built', os.path.relpath(out, ROOT), 'version', version, len(entries), 'files, sha256', digest)
+    for name, path in entries:
+        print('  ', hashlib.sha256(open(path, 'rb').read()).hexdigest()[:16], name)
+
+def build(out, entries):
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as z:
+        for name, path in entries:
+            info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.create_system = 3
+            info.create_version = 20
+            info.extract_version = 20
+            info.external_attr = 0o644 << 16
+            z.writestr(info, open(path, 'rb').read())
+    with zipfile.ZipFile(out) as z:
+        names = z.namelist()
+        if names != [n for n, _ in entries]:
+            fail('zip content differs from the file list')
+        for (n, path) in entries:
+            if z.read(n) != open(path, 'rb').read():
+                fail('zip copy differs for ' + n)
+    return hashlib.sha256(open(out, 'rb').read()).hexdigest()
+
+if __name__ == '__main__':
+    main()

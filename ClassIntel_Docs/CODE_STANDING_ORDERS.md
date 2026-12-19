@@ -1,6 +1,6 @@
 # ClassIntel - Code Standing Orders
 
-DOC VERSION: 1.0.0  |  DATE: 2026-12-18  |  STATUS: **In force (the user, 2026-12-18, D-001: "Copy the standing orders into ClassIntel_Docs/CODE_STANDING_ORDERS.md and follow them.").**
+DOC VERSION: 1.2.0  |  DATE: 2026-12-18  |  STATUS: **In force (the user, 2026-12-18, D-001: "Copy the standing orders into ClassIntel_Docs/CODE_STANDING_ORDERS.md and follow them.").**
 
 Part B is EmpireIntel's `EmpireIntel_Docs/CODE_STANDING_ORDERS.md` (v1.5.0, shawn571/EmpireIntel commit `cfaa3eb`), copied word for word. Part A says how each part applies to ClassIntel. Where Part A and Part B disagree, Part A wins; where the user's words in chat disagree with either, the user wins and the change is recorded in Decisions.md.
 
@@ -8,10 +8,11 @@ Part B is EmpireIntel's `EmpireIntel_Docs/CODE_STANDING_ORDERS.md` (v1.5.0, shaw
 
 1. **Names.** Read "EmpireIntel" in Part B as "ClassIntel", `EmpireIntel_Docs/` as `ClassIntel_Docs/`, and the PR merge command as `gh api -X PUT repos/shawn571/ClassIntel/pulls/<n>/merge -f merge_method=merge`. Decision numbers in Part B (D-0nn) are EmpireIntel's; ClassIntel's own start at D-001 in `ClassIntel_Docs/Decisions.md`.
 2. **Gates (Part B section 2) apply in full.** No add-on code before the user approves the phase. Phase 0 is docs only. Never push to `main`, never force-push. Every merge waits for the user's word in chat.
-3. **Docs-only standing approval is NOT inherited.** It was granted for EmpireIntel (and GoldIntel) only. Until the user grants it for ClassIntel, every PR, docs-only included, waits for approval.
+3. **Docs-only standing approval (D-002 Q-10, "yes, same file list as EmpireIntel"):** Claude may merge a PR whose every changed file is Session_Handoff.md, NEXT_SESSION_PROMPT.md, CODE_STANDING_ORDERS.md, Decisions.md (or a report's section recording a decision), TODO.md or Changelog.md, and tells the user each time. Any other file means the user's approval.
 4. **Not inherited:** Part B section 7's EmpireIntel scope items (GoldIntel separation, release pipeline Stage 1, Q-T4) and the EmpireIntel-specific checks of 9b (route, My plan, rested, perks, Legacy, `Tests/replay.lua`). ClassIntel's equivalents are set when the test suite exists (Plan.md M1): `lua5.1 Tests/run.lua` and `lua5.3 Tests/run.lua`, plus a replay of a synthetic or user-sent saved file.
 5. **Inherited in full:** packages and the package block (section 3), evidence first with tags (section 4), decisions recorded with exact words (section 5), every report (section 6, Session_Handoff first), public-repo privacy (section 7 last bullet: no character names, GUIDs, account names, SavedVariables), third-party policy (section 8), milestones and blockers (section 9), issue labels (9a), regression test per fix (9b items 1-3, 5), new sessions (section 10).
-6. **ClassIntel-only rules (the user, 2026-12-18, D-001):**
+6. **`/reload` is enough (the user, 2026-12-19, D-003):** "on Forever, /reload is enough even for a first install of a new add-on folder; packages never say full restart." This replaces Part B section 3's first bullet: every package says `/reload`, never a full client restart, a first install of a new add-on folder included.
+7. **ClassIntel-only rules (the user, 2026-12-18, D-001):**
    - Display only: the add-on never casts, targets, buys or clicks anything for the player. No secure action buttons, no keybinds, no macros written.
    - Audience: a first-time player of the class. Plain words; any game term carries a tooltip; every screen makes sense in under 10 seconds. "That outranks feature count."
    - Every tip carries its source label: **game** (read from the client), **sim** (WoWSims Forever, level 60 only) or **guide** (leveling guides). Where no sim covers it, say "guide-based". Guide text is never copied: we write our own short tip and link the guide.

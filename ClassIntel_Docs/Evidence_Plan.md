@@ -2,7 +2,7 @@
 
 DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. Which client calls must be proven on WoW Forever 1.60.1 before ClassIntel uses them. Nothing here is run until M1 is approved.
 
-**How:** a separate probe add-on, `ClassIntelCheck/` (the EmpireIntelCheck pattern). It runs every check in `pcall`, writes results to `ClassIntelCheckDB` (class, level and spell IDs only: no names, GUIDs or realm), and prints one summary line. The user plays normally, `/reload`s, and sends `WTF\Account\<account>\SavedVariables\ClassIntelCheck.lua`. First install of a new add-on folder: **full client restart** until `/reload` is seen to work for it (standing orders section 3).
+**How:** a separate probe add-on, `ClassIntelCheck/` (the EmpireIntelCheck pattern). It runs every check in `pcall`, writes results to `ClassIntelCheckDB` (class, level and spell IDs only: no names, GUIDs or realm), and prints one summary line. The user plays normally, `/reload`s, and sends `WTF\Account\<account>\SavedVariables\ClassIntelCheck.lua`. Install or update: `/reload` is enough, a first install of a new add-on folder too (D-003).
 
 **Test characters:** a Paladin at level 1-9 (no talents), one at 10+ with points spent, and one at 60 if the user has one. A non-Paladin is a bonus (shows the class-agnostic parts work).
 
@@ -31,8 +31,11 @@ DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. Which client calls must be proven
 | E-09 | Spell icon and name | `C_Spell.GetSpellInfo(id)` (table) / `GetSpellInfo` (old) / `C_Spell.GetSpellTexture` | Name and icon for every kit spell | Name only |
 | E-10 | Equipped weapon damage per second | `GetInventoryItemLink("player", 16/17/18)` + `C_Item.GetItemStats` / `GetItemStats` (`ITEM_MOD_DAMAGE_PER_SECOND_SHORT`); `UnitDamage` + `UnitAttackSpeed` as a cross-check | Matches the item tooltip's "damage per second" | Show `UnitDamage`-based figure, labelled estimate |
 | E-11 | Main stats | `UnitStat("player", 1..5)` | Matches the character pane | Hide the stat line |
-| E-12 | Events fire as expected | `SPELLS_CHANGED`, `LEARNED_SPELL_IN_SKILL_LINE`, `PLAYER_LEVEL_UP`, `TRAIT_CONFIG_UPDATED`, `PLAYER_TALENT_UPDATE`, `CHARACTER_POINTS_CHANGED` (counted while the user levels / respecs) | Each fires once or more on its action | Re-read on window open |
+| E-12 | Events fire as expected (per event: pass = seen; fail = its cause happened but not seen; n/a = no cause yet; D-004) | `SPELLS_CHANGED`, `LEARNED_SPELL_IN_SKILL_LINE`, `PLAYER_LEVEL_UP`, `TRAIT_CONFIG_UPDATED`, `PLAYER_TALENT_UPDATE`, `CHARACTER_POINTS_CHANGED` (counted while the user levels / respecs) | Each fires once or more on its action | Re-read on window open |
 | E-13 | BiSIntel present and readable at run time | `C_AddOns.IsAddOnLoaded("BiSIntel")`, `type(_G.BiSIntel)`; record which functions exist (no call) | Recorded; nothing called until Q-02 is decided | Text-only handoff |
+| E-15 | **Observed (D-006, Rogue 18-19):** "unavailable" = level too low (74 then 80, all above the player's level; 6 available at or below). Bugs: only 80 of 95 / 89 rows stored (probe guard), filters read only at show. Fixed in 0.1.3-m1. |  |  |  |
+| E-15 | **Observed pass (D-005):** 6 services at 60, each with spell ID, name and level. Fields as seen: 1st name, 2nd service type, 3rd icon file ID; no rank text. "Unavailable" at 60 may mean "can't learn here", not "later" [reported, the user's reading]. | | | |
+| E-15 | Spell levels from the trainer (Forever lists no future spells in the spellbook, D-004) | `GetNumTrainerServices`, `GetTrainerServiceInfo`, `GetTrainerServiceLevelReq`, `GetTrainerServiceTypeFilter` (read, never set), `C_TooltipInfo.GetTrainerService` (spell ID) when present; read 1.5 s after `TRAINER_SHOW`, once per visit | Each service has its level required | "Coming soon" from our class table (guide) |
 | E-14 | Combat and taint | Open/close the probe's frame in and out of combat; `InCombatLockdown()` | No `ADDON_ACTION_BLOCKED` / `FORBIDDEN` | Keep the window closed in combat (Intel default) |
 
 Output per check: `pass` / `fail` / `fallback used`, the call that worked, and a short value sample (spell IDs, counts). The M1 report lists each with tags [reported] (from the user's file).

@@ -1,6 +1,6 @@
 # ClassIntel - Requirements v1
 
-DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18  |  STATUS: **Draft for the user's approval (Phase 0).**
+DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18  |  STATUS: **Approved (D-002, 2026-12-18).**
 Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the user's words, [file] seen in a repo file, [inherited] taken from a sister add-on's docs, [inferred], [assumed].
 
 ## 1. Product
@@ -27,7 +27,7 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - FR-KIT-3: Group the list by role tag; the player can filter by tag.
 - FR-KIT-4: Hover shows the game's own spell tooltip, and our plain line with its source label.
 - FR-KIT-5: "New since last time": abilities learned since the last open are marked (needs a list of known spell IDs per character in saved data; see section 6).
-- FR-KIT-6: "Coming soon": the next 1-3 abilities the class learns by level, with the level (from our class table, source **guide**, or **game** if the client gives it; Evidence_Plan E-07).
+- FR-KIT-6: "Coming soon": the next 1-3 abilities the class learns by level, with the level. Forever's spellbook lists no future spells [reported, D-004], so the levels come from the trainer window when the player has opened one (source **game**, E-15), else from our class table (source **guide**). A trainer service of type "unavailable" means the player's level is too low [reported, D-006]; its level comes from `GetTrainerServiceLevelReq` (source **game**).
 
 ### FR-NOW - "How to play right now"
 - FR-NOW-1: A short priority list (3-7 lines) for the character's spec **at its current level**.
@@ -35,7 +35,8 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - FR-NOW-3: Then leveling adjustments (mana and downtime, several mobs, no raid buffs), written by us from the leveling guides [user]. Each line carries its label: **sim** (from the WoWSims list, still learned), **guide** (a leveling change), or "guide-based" when no sim exists for this case.
 - FR-NOW-4: A "Several enemies" toggle switches to the multi-mob list (guide-based).
 - FR-NOW-5: Below level 10 (no talents, no spec yet) the page shows a class-level starter list and says so [inferred: Forever talents start at 10; Evidence E-04].
-- FR-NOW-6: Header line: "Based on: WoWSims level 60 list for <spec>, trimmed to what you know at level N, adjusted for leveling (guide)". At 60, a link to BiSIntel's rotation when BiSIntel is installed (Q-03).
+- FR-NOW-6: Header line: "Based on: WoWSims level 60 list for <spec>, trimmed to what you know at level N, adjusted for leveling (guide)".
+- FR-NOW-7 (D-002 Q-03): at level 60 with BiSIntel installed, the page shows only an "Open BiSIntel" button; our own short list only when BiSIntel is missing.
 
 ### FR-ROLE - Role cards
 - FR-ROLE-1: "Tanking as <class/spec>" and "Healing as <class/spec>", also for off-specs [user] (a Ret paladin tanking, a Feral druid healing).
@@ -70,6 +71,7 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - NFR-07 Robust: every client call in `pcall`; a missing API shows "can't read this on your client" instead of an error, plus an `UNEXPECTED` line (standing orders section 7).
 - NFR-08 Privacy: no names, GUIDs, account names in the repo [user]; saved data holds only class, level, spec and spell IDs per character key.
 - NFR-09 English only in v1 [assumed, as BiSIntel].
+- NFR-11 Events are hints, never proof (D-005): PLAYER_TALENT_UPDATE fired 3 times with no talent change [reported]. On a talent or spell event ClassIntel re-reads the spellbook and talents and compares with what it has; only a difference changes the pages.
 - NFR-10 Tests: headless tests on Lua 5.1 and 5.3 with a mock client (Plan M1).
 
 ## 5. Out of scope for v1
@@ -80,14 +82,17 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - PvP.
 - Any action on the player's behalf (NFR-01).
 
-## 6. Saved data (needs the user's approval, standing orders section 2)
+## 6. Saved data (approved, D-002 Q-08)
+
+`## SavedVariablesPerCharacter: ClassIntelCharDB` (no account-wide file, no character keys):
 
 ```
-ClassIntelDB = {
+ClassIntelCharDB = {
   version = 1,
-  window  = { x, y, w, h, page },          -- shared by all characters
-  chars   = { ["<Name-Realm>"] = {   -- stays on the player's PC only; never in the repo (Q-08)
-    welcomeSeen = true, lastLevel = 23, knownSpells = { [id] = true }, multiMob = false } },
+  window  = { x, y, w, h },   -- top-left corner against the screen's top-left
+  page    = 'kit',            -- the last page shown
+  welcomeSeen = true,         -- M2
+  lastLevel = 23, knownSpells = { [id] = true }, multiMob = false,   -- M2/M3
 }
 ```
 

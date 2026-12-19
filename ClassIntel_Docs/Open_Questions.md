@@ -1,6 +1,6 @@
 # ClassIntel - Open questions for the user
 
-DATE: 2026-12-18. Each has Claude's recommended answer.
+DATE: 2026-12-18. **All answered by the user in D-002 (Decisions.md).** Kept for the record.
 
 | ID | Question | Why it matters | Recommended |
 |---|---|---|---|
