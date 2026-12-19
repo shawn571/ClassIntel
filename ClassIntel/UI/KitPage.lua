@@ -2,9 +2,10 @@ local ADDON, CI = ...
 -- ClassIntel / UI / KitPage.lua                                                            (M2, M2 fix 3)
 --
 -- PURPOSE
---   The "My kit" page (UI_Mockups.md section 2): your abilities grouped by what they are for, a role filter, as
---   many rows as the window's height holds with the mouse wheel for the rest (D-011), and "Coming soon" from your
---   class trainer (FR-KIT-6). Hover a row: the game's tooltip, then our line and its source (FR-KIT-4). Hover a
+--   The "My kit" page (UI_Mockups.md section 2): first the Trainer section (D-012: a gold heading, then "Ready now"
+--   and "Coming soon" rows of icon, name and level from your class trainer, FR-KIT-6), then your abilities grouped
+--   by what they are for, a role filter, as many rows as the window's height holds with the mouse wheel for the rest
+--   (D-011). Hover a row: the game's tooltip, then our line and its source (FR-KIT-4). Hover a
 --   role or a source: the glossary's plain words (NFR-04). NEW: learned since your last session (FR-KIT-5).
 --     KP.Build(pane, head)   KP.Draw()   KP.Lines(model) -> the list of rows drawn (tests)
 --   Frames only through Platform/UI; nothing here acts for the player (NFR-01).
@@ -38,9 +39,34 @@ end
 -- the rows to draw
 ---------------------------------------------------------------------------
 
---- Header rows and ability rows for the current filter: { kind = 'role', role } | { kind = 'spell', a }.
+local function spellText(row)
+  local s = tostring(row.name)
+  if row.rank then s = s .. ' (' .. row.rank .. ')' end
+  return s
+end
+KP.SpellText = spellText
+
+--- The Trainer section (D-012): { kind = 'trainerHead' }, { kind = 'trainerSub', text }, { kind = 'train', r, ready }
+--- and { kind = 'trainerNote', text } lines.
+function KP.TrainerLines(player)
+  local l = Tr.Lists(player)
+  local out = { { kind = 'trainerHead' } }
+  if not l.has then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_VISIT }; return out, l end
+  out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_READY }
+  if l.changed then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_CHANGED }
+  elseif #l.ready == 0 then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_NOTHING_READY } end
+  for _, r in ipairs(l.ready) do out[#out + 1] = { kind = 'train', r = r, ready = true } end
+  out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_SOON }
+  if #l.soon == 0 then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_NOTHING_SOON } end
+  for _, r in ipairs(l.soon) do out[#out + 1] = { kind = 'train', r = r } end
+  return out, l
+end
+
+--- The Trainer section (with "All"), then header rows and ability rows for the current filter:
+--- { kind = 'role', role } | { kind = 'spell', a }.
 function KP.Lines(m)
   local out, last = {}, nil
+  if KP.filter == 'all' then for _, x in ipairs((KP.TrainerLines(m.player))) do out[#out + 1] = x end end
   for _, a in ipairs(m.abilities) do
     if KP.filter == 'all' or KP.filter == a.role then
       if a.role ~= last then out[#out + 1] = { kind = 'role', role = a.role }; last = a.role end
@@ -55,25 +81,6 @@ local function rolesOf(m)
   local seen, out = {}, {}
   for _, a in ipairs(m.abilities) do if not seen[a.role] then seen[a.role] = true; out[#out + 1] = a.role end end
   return out
-end
-
-local function spellText(row)
-  local s = tostring(row.name)
-  if row.rank then s = s .. ' (' .. row.rank .. ')' end
-  return s
-end
-
---- The two "Coming soon" lines (FR-KIT-6).
-function KP.SoonLines(player)
-  local l = Tr.Lists(player)
-  if not l.has then return { L.SOON_VISIT, '' } end
-  local ready, soon = {}, {}
-  for i, r in ipairs(l.ready) do if i <= 3 then ready[#ready + 1] = spellText(r) end end
-  for _, r in ipairs(l.soon) do soon[#soon + 1] = string.format(L.SOON_AT, spellText(r), r.level) end
-  local a = #ready > 0 and (string.format(L.SOON_READY, table.concat(ready, ', '))
-    .. (#l.ready > 3 and string.format(L.SOON_READY_MORE, #l.ready - 3) or '')) or L.SOON_NOTHING_READY
-  local b = #soon > 0 and string.format(L.SOON_LIST, table.concat(soon, ', ')) or L.SOON_NOTHING
-  return { a, b }
 end
 
 ---------------------------------------------------------------------------
@@ -98,6 +105,19 @@ local function rowTip(owner, a)
   if not G.SpellTooltip(owner, a.id, lines) then UI.Tooltip(owner, lines, 'cursor') end
 end
 
+local function trainTip(owner, item)
+  local r = item.r
+  local lines = { { text = spellText(r) },
+    { text = item.ready and L.TRAINER_TIP_READY or string.format(L.TRAINER_TIP_SOON, r.level), r = 0.65, g = 0.66, b = 1 },
+    { text = string.format(L.KIT_TIP_SOURCE, Gl.SOURCES.game), r = 0.6, g = 0.61, b = 0.65 } }
+  if not G.SpellTooltip(owner, r.spell, lines) then UI.Tooltip(owner, lines, 'cursor') end
+end
+
+local function trainerHeadTip(owner)
+  UI.Tooltip(owner, { { text = L.SOON_TIP_TITLE }, { text = Gl.SOURCES.game }, { text = L.SOON_TIP },
+    { text = Gl.Line('trainer') } }, 'below')
+end
+
 -- columns of a row (D-011 bug 3: the line wraps and the row grows to fit it, never cut with "...")
 KP.COL = { icon = 14, name = 38, nameW = 166, new = 208, line = 262, sourceW = 48 }
 
@@ -120,9 +140,15 @@ local function makeRow(list)
   r.source:SetPoint('TOPRIGHT', b, 'TOPRIGHT', -8, -5)
   r.head = text(b, T.SIZE.small, C.accent)
   r.head:SetPoint('LEFT', b, 'LEFT', 6, 0)
+  r.note = text(b, T.SIZE.small, C.muted, nil, true)
+  r.note:SetPoint('TOPLEFT', b, 'TOPLEFT', KP.COL.name, -4)
   b:SetScript('OnEnter', function(self)
     if r.hover then r.hover:Show() end
-    if r.item and r.item.kind == 'spell' then rowTip(self, r.item.a) elseif r.item then roleTip(self, r.item.role) end
+    local k = r.item and r.item.kind
+    if k == 'spell' then rowTip(self, r.item.a)
+    elseif k == 'train' then trainTip(self, r.item)
+    elseif k == 'trainerHead' then trainerHeadTip(self)
+    elseif k == 'role' then roleTip(self, r.item.role) end
   end)
   b:SetScript('OnLeave', function() if r.hover then r.hover:Hide() end; UI.HideTooltip() end)
   b:SetScript('OnMouseWheel', function(_, delta) KP.Scroll(delta > 0 and -1 or 1) end)
@@ -162,16 +188,6 @@ function KP.Build(pane, head)
   KP.rows = {}
   KP.more = text(pane, T.SIZE.tiny, C.dim, 'RIGHT')
   KP.note = text(pane, T.SIZE.text, C.muted, nil, true)
-  KP.soon1 = text(pane, T.SIZE.small, C.text, nil, true)
-  KP.soon2 = text(pane, T.SIZE.small, C.text, nil, true)
-  local soonHit = UI.Create('Frame', pane)
-  soonHit:EnableMouse(true)
-  soonHit:SetScript('OnEnter', function(self)
-    UI.Tooltip(self, { { text = L.SOON_TIP_TITLE }, { text = Gl.SOURCES.game }, { text = L.SOON_TIP },
-      { text = Gl.Line('trainer') } }, 'below')
-  end)
-  soonHit:SetScript('OnLeave', function() UI.HideTooltip() end)
-  KP.soonHit = soonHit
 end
 
 --- The pane's size (the window's minus header and footer when the client cannot tell).
@@ -194,10 +210,21 @@ local function place(fs, x, y, width, size)
   return h
 end
 
---- The height a line needs as a row (spell rows grow with their wrapped line or name).
+--- The height a line needs as a row (spell rows grow with their wrapped line or name; notes with their text).
+KP.MORE_H = 16
 function KP.RowHeight(item)
-  if not item or item.kind ~= 'spell' then return T.ROW_H end
+  if not item then return T.ROW_H end
   local r = KP.measure
+  if item.kind == 'trainerNote' then
+    local w = KP.noteW or 200
+    r.note:SetWidth(w); r.note:SetText(item.text)
+    return math.max(T.ROW_H, math.ceil(UI.TextHeight(r.note, w, T.SIZE.small)) + 8)
+  end
+  if item.kind == 'train' then
+    r.name:SetWidth(KP.COL.nameW); r.name:SetText(spellText(item.r))
+    return math.max(T.ROW_H, math.ceil(UI.TextHeight(r.name, KP.COL.nameW, T.SIZE.text)) + 8)
+  end
+  if item.kind ~= 'spell' then return T.ROW_H end
   r.line:SetWidth(KP.lineW); r.line:SetText(item.a.line)
   r.name:SetWidth(KP.COL.nameW); r.name:SetText(item.a.name)
   local h = math.max(UI.TextHeight(r.line, KP.lineW, T.SIZE.small), UI.TextHeight(r.name, KP.COL.nameW, T.SIZE.text))
@@ -205,7 +232,7 @@ function KP.RowHeight(item)
 end
 
 --- Lays the page out for the window's current size (D-011 bugs 2 and 4): every text wraps at the page's width;
---- the list fills the height left between the role buttons and the "Coming soon" lines.
+--- the list fills the height left under the role buttons.
 function KP.Layout()
   local pw, ph = paneSize()
   local pad = T.PAD
@@ -228,18 +255,9 @@ function KP.Layout()
   local listW = pw - 2 * pad + 6
   KP.listW = listW
   KP.lineW = math.max(80, listW - KP.COL.line - KP.COL.sourceW - 8)
-  -- "Coming soon" at the bottom, measured first
-  local s2h = UI.TextHeight(KP.soon2, inner, T.SIZE.small)
-  KP.soon1:SetWidth(inner); KP.soon2:SetWidth(inner)
-  local s1h = UI.TextHeight(KP.soon1, inner, T.SIZE.small)
-  local soonH = s1h + (s2h > 0 and (6 + s2h) or 0)
-  local soonTop = ph - 10 - soonH
-  place(KP.soon1, pad, soonTop, inner, T.SIZE.small)
-  place(KP.soon2, pad, soonTop + s1h + 6, inner, T.SIZE.small)
-  KP.soonHit:ClearAllPoints()
-  KP.soonHit:SetPoint('TOPLEFT', KP.pane, 'TOPLEFT', pad, -(soonTop - 2))
-  KP.soonHit:SetSize(inner, soonH + 4)
-  local listH = math.max(T.ROW_H, soonTop - 18 - y)
+  KP.noteW = math.max(80, listW - KP.COL.name - 8)
+  -- the list fills the page down to the "more below" line (D-012 bug 4: nothing else under it now)
+  local listH = math.max(T.ROW_H, ph - 6 - KP.MORE_H - y)
   KP.listH = listH
   KP.list:ClearAllPoints()
   KP.list:SetPoint('TOPLEFT', KP.pane, 'TOPLEFT', pad - 6, -y)
@@ -249,8 +267,16 @@ function KP.Layout()
   if KP.note:IsShown() then place(KP.note, pad, y + 4, inner, T.SIZE.text) end
 end
 
---- How many lines fit from line `from` on (at least one).
+local function heights(lines, from)
+  local total = 0
+  for i = from, #lines do total = total + KP.RowHeight(lines[i]) end
+  return total
+end
+
+--- How many lines fit from line `from` on (at least one). D-012 bug 4: from the top, when every line fits in the
+--- list plus the room kept for the "more below" line, all are shown (that line is then not needed).
 local function fitFrom(lines, from)
+  if from == 1 and heights(lines, 1) <= KP.listH + KP.MORE_H then return #lines end
   local used, n = 0, 0
   for i = from, #lines do
     local h = KP.RowHeight(lines[i])
@@ -259,9 +285,11 @@ local function fitFrom(lines, from)
   end
   return n
 end
+KP.FitFrom = fitFrom
 
---- The largest offset: the last lines fill the list from the bottom.
+--- The largest offset: the last lines fill the list from the bottom (0 when everything fits from the top).
 local function maxOffset(lines)
+  if #lines == 0 or fitFrom(lines, 1) >= #lines then return 0 end
   local used, first = 0, #lines + 1
   for i = #lines, 1, -1 do
     local h = KP.RowHeight(lines[i])
@@ -294,10 +322,12 @@ function KP.DrawRows()
       r.button:SetSize(KP.listW, h)
       y = y + h
       r.button:Show()
-      local spell = item.kind == 'spell'
-      for _, k in ipairs({ 'name', 'new', 'line', 'source' }) do if spell then r[k]:Show() else r[k]:Hide() end end
-      if r.icon then if spell then r.icon:Show() else r.icon:Hide() end end
-      if spell then r.head:Hide() else r.head:Show() end
+      local k = item.kind
+      local spell, train = k == 'spell', k == 'train'
+      local function vis(fs, on) if fs then if on then fs:Show() else fs:Hide() end end end
+      vis(r.name, spell or train); vis(r.new, spell); vis(r.line, spell or train); vis(r.source, spell or train)
+      vis(r.icon, spell or train); vis(r.head, k == 'role' or k == 'trainerHead' or k == 'trainerSub')
+      vis(r.note, k == 'trainerNote')
       if spell then
         local a = item.a
         r.name:SetWidth(KP.COL.nameW); r.name:SetText(a.name)
@@ -306,8 +336,25 @@ function KP.DrawRows()
         r.line:SetHeight(h - 6)
         r.source:SetText(a.source)
         if r.icon and not UI.GameIcon(r.icon, a.icon) then r.icon:Hide() end
+      elseif train then
+        local t = item.r
+        r.name:SetWidth(KP.COL.nameW); r.name:SetText(spellText(t))
+        r.line:SetWidth(KP.lineW); r.line:SetText(string.format(L.TRAINER_LEVEL, t.level))
+        r.line:SetHeight(h - 6)
+        r.source:SetText('game')
+        if r.icon and not UI.GameIcon(r.icon, t.icon) then r.icon:Hide() end
+      elseif k == 'trainerNote' then
+        r.note:SetWidth(KP.noteW); r.note:SetText(item.text); r.note:SetHeight(h - 6)
       else
-        r.head:SetText(string.upper(Gl.ROLE[item.role].label))
+        local C = T.C
+        local color, label = C.accent, nil
+        if k == 'trainerHead' then color, label = C.gold, L.TRAINER_HEAD
+        elseif k == 'trainerSub' then color, label = C.soft, item.text
+        else label = string.upper(Gl.ROLE[item.role].label) end
+        r.head:ClearAllPoints()
+        r.head:SetPoint('LEFT', r.button, 'LEFT', k == 'trainerSub' and KP.COL.icon or 6, 0)
+        r.head:SetTextColor(color[1], color[2], color[3], color[4] or 1)
+        r.head:SetText(label)
       end
     end
   end
@@ -346,8 +393,6 @@ function KP.Draw()
     KP.lines = KP.Lines(m)
   end
   KP.head:SetText(m.supported and KP.LINE or string.format(L.KIT_UNSUPPORTED, CI.Data.Supported()))
-  local s = KP.SoonLines(m.player)
-  KP.soon1:SetText(s[1]); KP.soon2:SetText(s[2])
   KP.Layout()
   KP.offset = math.max(0, math.min(KP.offset, maxOffset(KP.lines)))
   KP.DrawRows()

@@ -275,10 +275,27 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
   local LIST = { { 'Holy', 'header' }, { 'Flash of Light', 'available', 20, 19750 }, { 'Exorcism', 'unavailable', 26, 879 },
     { 'Holy Light', 'used', 0, 635 }, { 'Seal of Light', 'unavailable', 30, 20165 }, { 'Turn Undead', 'unavailable', 28, 2878 },
     { 'Divine Shield', 'unavailable', 34, 642 } }
-  T.it('before any visit: tells you to visit your trainer', function()
+  -- the shown rows of the Trainer section, as text: 'H' heading, 'S:<sub>', 'N:<note>', 'R:<name> | <level>'
+  local function section(CI)
+    local out = {}
+    for _, r in ipairs(CI.KitPage.rows) do
+      if r.button.shown and r.item then
+        local k = r.item.kind
+        if k == 'trainerHead' then out[#out + 1] = 'H:' .. r.head.text
+        elseif k == 'trainerSub' then out[#out + 1] = 'S:' .. r.head.text
+        elseif k == 'trainerNote' then out[#out + 1] = 'N:' .. r.note.text
+        elseif k == 'train' then out[#out + 1] = 'R:' .. r.name.text .. ' | ' .. r.line.text end
+      end
+    end
+    return table.concat(out, '\n')
+  end
+  T.it('before any visit: tells you to visit your trainer, under the gold TRAINER heading at the top', function()
     local W, CI = session()
     W:slash('/classintel', 'kit')
-    T.truthy(CI.KitPage.soon1.text:find('visit your class trainer', 1, true))
+    local KP = CI.KitPage
+    T.eq(KP.lines[1].kind, 'trainerHead'); T.eq(KP.rows[1].head.text, 'TRAINER')
+    T.eq(KP.rows[1].head.textColor[1], CI.Theme.C.gold[1]); T.eq(KP.rows[1].head.textColor[3], CI.Theme.C.gold[3])
+    T.truthy(section(CI):find('N:Visit your class trainer once', 1, true))
   end)
   T.it('a visit is saved on close: ready now and the next 3 by level; used and header rows not kept', function()
     local W, CI = session(); trainer(W, LIST)
@@ -288,11 +305,10 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     for _, r in ipairs(rows) do T.truthy(r.t == 'available' or r.t == 'unavailable'); T.truthy(r.l > 0) end
     local l = CI.Trainer.Lists()
     T.eq(#l.ready, 1); T.eq(l.ready[1].name, 'Flash of Light')
-    T.eq(#l.soon, 3); T.eq(l.soon[1].name, 'Exorcism'); T.eq(l.soon[2].name, 'Turn Undead'); T.eq(l.soon[3].level, 30)
+    T.eq(#l.soon, 4); T.eq(l.soon[1].name, 'Exorcism'); T.eq(l.soon[2].name, 'Turn Undead'); T.eq(l.soon[3].level, 30)
     W:slash('/classintel', 'kit')
-    T.truthy(CI.KitPage.soon1.text:find('Ready to learn at your trainer now: Flash of Light', 1, true))
-    T.truthy(CI.KitPage.soon2.text:find('Coming soon: Exorcism at 26, Turn Undead at 28, Seal of Light at 30', 1, true))
-    T.truthy(CI.KitPage.soon1.wrap); T.truthy(CI.KitPage.soon2.wrap)
+    T.eq(section(CI), 'H:TRAINER\nS:Ready now\nR:Flash of Light | level 20\nS:Coming soon\nR:Exorcism | level 26\n'
+      .. 'R:Turn Undead | level 28\nR:Seal of Light | level 30\nR:Divine Shield | level 34')
     T.isnil(W.calls.setFilter); T.isnil(W.calls.bought)
   end)
   T.it('every read of a visit is combined: a filter change never loses rows (D-007 finding 2)', function()
@@ -313,7 +329,7 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     W.env.C_SpellBook.IsSpellKnown = function(id) return id == 19750 end
     T.eq(#CI.Trainer.Lists().ready, 0)
     W:slash('/classintel', 'kit')
-    T.truthy(CI.KitPage.soon1.text:find('Nothing new to learn', 1, true))
+    T.truthy(section(CI):find('S:Ready now\nN:Nothing new to learn at your trainer right now.', 1, true))
   end)
   T.it('a level up moves a "coming soon" spell to "ready now"', function()
     local W, CI = session(); trainer(W, { { 'Exorcism', 'unavailable', 26, 879 } })
@@ -329,7 +345,7 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     W.env.C_Spell.GetSpellSubtext = function(id) if id == 1026 then return 'Rank 4' end; return sub(id) end
     openTrainer(W); closeTrainer(W)
     W:slash('/classintel', 'kit')
-    T.truthy(CI.KitPage.soon2.text:find('Holy Light (Rank 4) at 30', 1, true))
+    T.truthy(section(CI):find('R:Holy Light (Rank 4) | level 30', 1, true))
   end)
   T.it('a profession trainer is ignored; an empty visit keeps the saved list', function()
     local W, CI = session(); trainer(W, { { 'Exorcism', 'unavailable', 26, 879 } })
@@ -347,6 +363,137 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     local W, CI = session(); trainer(W, { { 'Exorcism', 'unavailable', 26, 879 } })
     W.trainerOpen = true; W:fire('TRAINER_SHOW'); closeTrainer(W)
     T.eq(#W.env.ClassIntelCharDB.trainer.rows, 0 + 1)
+  end)
+end)
+
+T.describe('ClassIntel M2 fix 4: Ready now and Coming soon (D-012 bug 3, UX change)', function()
+  -- Paladin 60 Ret at the trainer: talent spells of other trees are 'unavailable' at or below 60, and ranks repeat
+  local P60 = { { 'Holy Shield', 'unavailable', 50, 20927 }, { 'Holy Shield', 'unavailable', 60, 20928 },
+    { 'Holy Shock', 'unavailable', 56, 20930 }, { 'Seal of Fury', 'available', 50, 40001 },
+    { 'Seal of Fury', 'available', 58, 40002 }, { 'Greater Blessing of Might', 'available', 60, 25916 } }
+  local function sub(W, ranks)
+    local base = W.env.C_Spell.GetSpellSubtext
+    W.env.C_Spell.GetSpellSubtext = function(id) if ranks[id] then return ranks[id] end; return base(id) end
+  end
+  local function lines(CI)
+    local out = {}
+    for _, x in ipairs((CI.KitPage.TrainerLines())) do
+      out[#out + 1] = x.kind == 'train' and (x.r.name .. (x.r.rank and (' ' .. x.r.rank) or '') .. '@' .. x.r.level)
+        or (x.text or x.kind)
+    end
+    return table.concat(out, ' / ')
+  end
+  T.it('only spells marked available are ready, one per spell at its highest rank', function()
+    local W, CI = session({ level = 60 })
+    sub(W, { [40001] = 'Rank 4', [40002] = 'Rank 5', [20927] = 'Rank 2', [20928] = 'Rank 3' })
+    trainer(W, P60); openTrainer(W); closeTrainer(W)
+    local l = CI.Trainer.Lists()
+    T.eq(#l.ready, 2); T.eq(l.ready[1].name, 'Seal of Fury'); T.eq(l.ready[1].rank, 'Rank 5'); T.eq(l.ready[1].level, 58)
+    T.eq(l.ready[2].name, 'Greater Blessing of Might'); T.eq(#l.soon, 0)
+    for _, r in ipairs(l.ready) do T.truthy(r.name ~= 'Holy Shield' and r.name ~= 'Holy Shock', r.name) end
+    T.eq(lines(CI), 'trainerHead / Ready now / Seal of Fury Rank 5@58 / Greater Blessing of Might@60 / Coming soon / '
+      .. "Nothing more on your trainer's list.")
+  end)
+  T.it('the trainer icon is kept for each row', function()
+    local W, CI = session({ level = 60 })
+    trainer(W, P60); openTrainer(W); closeTrainer(W)
+    T.eq(CI.Trainer.Lists().ready[2].icon, 135006)
+    W:slash('/classintel', 'kit')
+    local found
+    for _, r in ipairs(CI.KitPage.rows) do if r.button.shown and r.item and r.item.kind == 'train' then found = r end end
+    T.truthy(found and found.icon.shown, 'a trainer row shows its icon')
+  end)
+  T.it('Coming soon: one row per spell, its next rank, by level', function()
+    local W, CI = session({ level = 20 })
+    trainer(W, { { 'Exorcism', 'unavailable', 30, 5614 }, { 'Exorcism', 'unavailable', 26, 879 },
+      { 'Exorcism', 'unavailable', 38, 5615 } })
+    openTrainer(W); closeTrainer(W)
+    local l = CI.Trainer.Lists()
+    T.eq(#l.soon, 1); T.eq(l.soon[1].level, 26)
+  end)
+  T.it('a spec switch since the visit: Ready now asks for a new visit, and the page and Home update by themselves', function()
+    local tal = { { 101, 3, 12, 1 }, { 102, 2, 0, 2 } }
+    local W, CI = session({ level = 60, talents = tal })
+    trainer(W, P60); openTrainer(W); closeTrainer(W)
+    T.eq(W.env.ClassIntelCharDB.trainer.spec, 'retribution')
+    W:slash('/classintel', 'kit')
+    T.truthy(lines(CI):find('Seal of Fury', 1, true))
+    tal[1][3], tal[2][3] = 0, 14                                    -- the dual-spec switch to Protection
+    W:fire('TRAIT_CONFIG_UPDATED'); W:flush()
+    local l = CI.Trainer.Lists()
+    T.truthy(l.changed); T.eq(#l.ready, 0)
+    local shown = {}
+    for _, r in ipairs(CI.KitPage.rows) do if r.button.shown and r.item and r.item.kind == 'trainerNote' then shown[#shown + 1] = r.note.text end end
+    T.eq(shown[1], CI.L.TRAINER_CHANGED, 'the open page redrew')
+    T.eq(CI.Home.TrainerText(), CI.L.HOME_TRAINER_CHANGED)
+    tal[1][3], tal[2][3] = 12, 0                                    -- and back
+    W:fire('TRAIT_CONFIG_UPDATED'); W:flush()
+    T.falsy(CI.Trainer.Lists().changed); T.eq(#CI.Trainer.Lists().ready, 2)
+  end)
+  T.it('a level reached since the visit makes an "unavailable" spell ready; one below the visit\'s level stays out', function()
+    local W, CI = session({ level = 24 })
+    trainer(W, { { 'Exorcism', 'unavailable', 26, 879 }, { 'Holy Shock', 'unavailable', 20, 20473 } })
+    openTrainer(W); closeTrainer(W)
+    W:setLevel(26)
+    local l = CI.Trainer.Lists()
+    T.eq(#l.ready, 1); T.eq(l.ready[1].name, 'Exorcism')
+  end)
+  T.it('Home says how many spells wait at the trainer; a click opens My kit at the Trainer section', function()
+    local W, CI, ui = session({ level = 60 })
+    trainer(W, P60); openTrainer(W); closeTrainer(W)
+    W:slash('/classintel', 'kit')
+    CI.KitPage.filters.healing.button.scripts.OnClick()
+    CI.Window.Show('home')
+    local H = CI.Home
+    T.eq(CI.Window.Tab(), 'home'); T.eq(H.trainerText.text, '2 new spells waiting at your trainer')
+    T.eq(H.trainerText.textColor[1], CI.Theme.C.gold[1])
+    H.trainer.scripts.OnEnter(H.trainer)
+    T.truthy(table.concat(ui.tooltip, '\n'):find(CI.L.HOME_TRAINER_TIP, 1, true)); T.eq(ui.tooltipAnchor, 'ANCHOR_BOTTOM')
+    H.trainer.scripts.OnClick(H.trainer)
+    T.eq(CI.Window.Tab(), 'kit'); T.eq(CI.KitPage.filter, 'all'); T.eq(CI.KitPage.offset, 0)
+    T.eq(CI.KitPage.rows[1].head.text, 'TRAINER')
+  end)
+  T.it('Home: one spell, the next one, nothing, or a visit first', function()
+    local W, CI = session({ level = 20 })
+    T.eq(CI.Home.TrainerText(), CI.L.HOME_TRAINER_VISIT)
+    trainer(W, { { 'Flash of Light', 'available', 20, 19750 } }); openTrainer(W); closeTrainer(W)
+    T.eq(CI.Home.TrainerText(), '1 new spell waiting at your trainer')
+    trainer(W, { { 'Exorcism', 'unavailable', 26, 879 } }); openTrainer(W); closeTrainer(W)
+    T.eq(CI.Home.TrainerText(), 'Next at your trainer: Exorcism at level 26')
+    W.env.C_SpellBook.IsSpellKnown = function() return true end
+    T.eq(CI.Home.TrainerText(), CI.L.HOME_TRAINER_NOTHING)
+  end)
+end)
+
+T.describe('ClassIntel M2 fix 4: the row count (D-012 bug 4)', function()
+  local function book(n)
+    local b = {}
+    for i = 1, n do b[#b + 1] = { 7000 + i, 'Ability ' .. i, 1, false, '', 'Warrior' } end
+    return b
+  end
+  T.it('at every window height: never "more below" when the rest fits, and no hidden row that would fit', function()
+    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = book(14) })
+    W:slash('/classintel', 'kit')
+    local KP = CI.KitPage
+    local checked, allShown = 0, 0
+    for h = 300, 760, 3 do
+      CI.Window.frame:SetSize(640, h); CI.Window.Redraw()
+      local used = 0
+      for _, r in ipairs(KP.rows) do if r.button.shown then used = used + r.button.h end end
+      local hidden = #KP.lines - KP.offset - KP.shown
+      if hidden > 0 then
+        local nextH = KP.RowHeight(KP.lines[KP.offset + KP.shown + 1])
+        T.truthy(KP.listH - used < nextH, 'height ' .. h .. ': a row that fits is hidden')
+        T.truthy(used + nextH * hidden > KP.listH + KP.MORE_H, 'height ' .. h .. ': the rest fits, but "more below: ' .. hidden .. '"')
+        T.truthy(KP.more.text:find('more below: ' .. hidden, 1, true))
+      else
+        allShown = allShown + 1
+        T.eq(KP.more.text, '', 'height ' .. h)
+        T.truthy(used <= KP.listH + KP.MORE_H, 'height ' .. h .. ': rows run past the list')
+      end
+      checked = checked + 1
+    end
+    T.truthy(allShown > 0 and allShown < checked, 'both cases seen')
   end)
 end)
 
@@ -419,9 +566,12 @@ T.describe('ClassIntel M2: the My kit page', function()
     local W, CI = session()
     W:slash('/classintel', 'kit')
     local KP = CI.KitPage
-    T.eq(KP.lines[1].kind, 'role'); T.eq(KP.rows[1].head.text, 'DAMAGE')
-    local src = KP.rows[2].source.text
-    T.eq(src, KP.rows[2].item.a.source); T.truthy(src == 'guide' or src == 'sim')
+    local first = 1
+    while KP.lines[first].kind ~= 'role' do first = first + 1 end
+    T.eq(first, 3, 'the Trainer section (heading and visit line) comes first')
+    T.eq(KP.rows[first].head.text, 'DAMAGE')
+    local src = KP.rows[first + 1].source.text
+    T.eq(src, KP.rows[first + 1].item.a.source); T.truthy(src == 'guide' or src == 'sim')
     T.falsy(KP.filters.tanking.button.shown)                          -- no tanking ability in this book
     KP.filters.healing.button.scripts.OnClick()
     T.eq(#KP.lines, 2); T.eq(KP.rows[2].name.text, 'Holy Light'); T.falsy(KP.rows[3].button.shown)
@@ -430,13 +580,13 @@ T.describe('ClassIntel M2: the My kit page', function()
     local W, CI, ui = session()
     W:slash('/classintel', 'kit')
     local KP = CI.KitPage
-    local r = KP.rows[2]
+    local r = KP.rows[4]
     r.button.scripts.OnEnter(r.button)
     T.eq(ui.tooltipSpell, r.item.a.id)
     local all = table.concat(ui.tooltip, '\n')
     T.truthy(all:find('ClassIntel: ', 1, true)); T.truthy(all:find('Source: ', 1, true))
     T.truthy(all:find('Seal: ', 1, true))
-    KP.rows[1].button.scripts.OnEnter(KP.rows[1].button)
+    KP.rows[3].button.scripts.OnEnter(KP.rows[3].button)
     T.truthy(table.concat(ui.tooltip, '\n'):find('Hurting enemies', 1, true))
   end)
   T.it('NEW is shown on the row', function()

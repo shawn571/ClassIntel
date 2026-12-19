@@ -6,6 +6,8 @@ local ADDON, CI = ...
 --   level and what your talents point to, a short "what's here", and a button to each page that is ready, each with
 --   its one plain line. Every line wraps at the page's width and sits below the one before.
 --     H.Build(pane, head)   H.Draw()   H.Texts(model) -> { who, spec, start, lit }   H.Sources()
+--     H.TrainerText(player) -> the trainer line (D-012): "3 new spells waiting at your trainer", or what to do; a
+--     click opens My kit at its top, where the Trainer section is
 --   The welcome is Home's first-run version (it replaces the 0.2.x pop-up): at the first login of a session (not
 --   after a /reload) the window opens on Home with a welcome line and "Don't show this again", until that is ticked.
 --   /classintel welcome opens it any time. In combat the window waits for combat to end (UI/Window.lua).
@@ -57,6 +59,26 @@ function H.Texts(m)
   return { who = who, spec = spec, start = L.WELCOME_START, lit = true }
 end
 
+--- The trainer line on Home (D-012 UX change), from the same lists as My kit's Trainer section.
+function H.TrainerText(player)
+  local l = CI.Trainer.Lists(player)
+  if not l.has then return L.HOME_TRAINER_VISIT end
+  if l.changed then return L.HOME_TRAINER_CHANGED end
+  if #l.ready == 1 then return L.HOME_TRAINER_ONE end
+  if #l.ready > 1 then return string.format(L.HOME_TRAINER_MANY, #l.ready) end
+  local n = l.soon[1]
+  if n then return string.format(L.HOME_TRAINER_NEXT, CI.KitPage.SpellText(n), n.level) end
+  return L.HOME_TRAINER_NOTHING
+end
+
+--- Opens My kit at its top ("All", scrolled up), where the Trainer section is.
+function H.OpenTrainer()
+  local KP = CI.KitPage
+  KP.filter, KP.offset = 'all', 0
+  H.firstRun = false
+  W.Show('kit')
+end
+
 function H.Sources() return { game = true } end
 
 function H.Build(pane, head)
@@ -71,6 +93,13 @@ function H.Build(pane, head)
     UI.Tooltip(self, { { text = L.WELCOME_SPEC_TIP }, { text = Gl.Get('spec') }, { text = Gl.Line('talents') } }, 'below')
   end)
   specHit:SetScript('OnLeave', function() UI.HideTooltip() end)
+  local tb = UI.Create('Button', pane)
+  H.trainerText = text(tb, T.SIZE.text, C.gold)
+  H.trainerText:SetPoint('TOPLEFT', tb, 'TOPLEFT', 0, 0)
+  tb:SetScript('OnClick', function() H.OpenTrainer() end)
+  tb:SetScript('OnEnter', function(self) UI.Tooltip(self, { { text = H.trainerText:GetText() }, { text = L.HOME_TRAINER_TIP } }, 'below') end)
+  tb:SetScript('OnLeave', function() UI.HideTooltip() end)
+  H.trainer = tb
   H.whatsHere = text(pane, T.SIZE.small, C.muted)
   H.whatsHere:SetText(L.HOME_WHATS_HERE)
   H.pageButtons, H.pageLines = {}, {}
@@ -130,7 +159,13 @@ function H.Layout()
   end
   place(H.head, pad, inner, T.SIZE.text, 12)
   place(H.who, pad, inner, T.SIZE.cardName, 6)
-  place(H.spec, pad, inner, T.SIZE.text, 14)
+  place(H.spec, pad, inner, T.SIZE.text, 10)
+  H.trainer:ClearAllPoints(); H.trainer:SetPoint('TOPLEFT', H.pane, 'TOPLEFT', pad, -y)
+  H.trainerText:SetWidth(inner)
+  local th = UI.TextHeight(H.trainerText, inner, T.SIZE.text)
+  H.trainerText:SetHeight(th)
+  H.trainer:SetSize(inner, th)
+  y = y + th + 14
   place(H.whatsHere, pad, inner, T.SIZE.small, 6)
   local bw = 120
   for _, t in ipairs(W.TABS) do
@@ -167,6 +202,7 @@ function H.Draw()
   H.head:SetText(H.firstRun and L.HOME_FIRST or H.LINE)
   H.who:SetText(t.who)
   H.spec:SetText(t.spec)
+  H.trainerText:SetText(H.TrainerText(m.player))
   for key, line in pairs(H.pageLines) do line:SetText(key == 'kit' and t.start or L.PAGES[key].line) end
   for key, o in pairs(H.pageButtons) do o.Set(key == H.StartPage() and t.lit == true) end
   H.lit = t.lit == true

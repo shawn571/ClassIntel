@@ -24,7 +24,7 @@ T.C = {
   rowHover = hex('22232a'), rowDrag = hex('26283a'), switchBg = hex('1f2026'), switchOn = hex('34364a'),
   text = hex('e6e6e9'), strong = hex('ffffff'), muted = hex('9a9ca5'), dim = hex('8a8c95'), soft = hex('b8bac2'),
   accent = hex('a5a8ff'), accentLine = hex('7b7ff0'), green = hex('a5d6a7'), doneFill = hex('5b8f6a'),
-  amber = hex('e0a83a'), gateText = hex('d9b36a'), menuBg = hex('202128'), menuBorder = hex('34363e'),
+  amber = hex('e0a83a'), gold = hex('ffd24a'), gateText = hex('d9b36a'), menuBg = hex('202128'), menuBorder = hex('34363e'),
   menuHover = hex('2c2e3a'), danger = hex('f0a8a8'), editBg = hex('22232b'),
   hordeText = hex('f1b8b8'), hordeBg = hex('3a1f22'), allianceText = hex('b9cdf4'), allianceBg = hex('1f2840'),
   normalText = hex('c9d1c9'), normalBg = hex('23302a'), hardText = hex('ffd0c2'), hardBg = hex('45231a'),

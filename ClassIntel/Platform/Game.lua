@@ -120,6 +120,14 @@ function G.Subtext(id)
 end
 
 --- true / false, or nil when the client can't be asked.
+--- A spell's icon from the game, or nil.
+function G.SpellIcon(id)
+  if type(id) ~= 'number' then return nil end
+  local t = P.CallIn('C_Spell', 'GetSpellTexture', id)
+  if type(t) == 'number' or type(t) == 'string' then return t end
+  return nil
+end
+
 function G.Known(id)
   if type(id) ~= 'number' then return nil end
   local k = P.CallIn('C_SpellBook', 'IsSpellKnown', id)
@@ -201,13 +209,14 @@ function G.Trainer()
   local trade = P.Call('IsTradeskillTrainer')
   local rows = {}
   for i = 1, math.min(n, G.MAX_TRAINER) do
-    local name, kind = P.Call('GetTrainerServiceInfo', i)
+    local name, kind, icon = P.Call('GetTrainerServiceInfo', i)   -- the 3rd value is an icon ID (D-005)
     if name and kind ~= 'header' then
       local level = tonumber(P.Call('GetTrainerServiceLevelReq', i))
       local spell
       local tip = P.CallIn('C_TooltipInfo', 'GetTrainerService', i)
       if type(tip) == 'table' then spell = tip.id end
-      rows[#rows + 1] = { spell = type(spell) == 'number' and spell or nil, name = name, type = kind, level = level }
+      rows[#rows + 1] = { spell = type(spell) == 'number' and spell or nil, name = name, type = kind, level = level,
+        icon = (type(icon) == 'number' or type(icon) == 'string') and icon or nil }
     end
   end
   return { rows = rows, count = n, tradeskill = trade == true or trade == 1 }

@@ -31,7 +31,7 @@ C.GLOBALS = { 'GetMaxPlayerLevel', 'GetNumTrainerServices', 'GetTrainerServiceIn
   'GetTrainerServiceTypeFilter', 'GetSpellInfo', 'GetSpellBookItemInfo', 'GetSpellBookItemName', 'GetNumSpellTabs', 'GetSpellTabInfo',
   'IsSpellKnown', 'IsPlayerSpell', 'GetSpellLevelLearned', 'GetNumTalentTabs', 'GetTalentInfo', 'GetSpecialization',
   'GetNumSpecializations', 'GetItemStats', 'UnitDamage', 'UnitAttackSpeed', 'UnitStat', 'GetInventoryItemLink',
-  'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded' }
+  'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded', 'issecretvalue', 'canaccessvalue' }
 
 local MAX_BOOK = 200
 
@@ -401,7 +401,8 @@ function C.E17()
   local any = false
   for i, k in ipairs(C.STATS) do
     local ok, base, stat, pos, neg = NS.call('UnitStat', 'player', i)
-    if ok and base ~= nil then r.stats[k] = { base = base, stat = stat, pos = pos, neg = neg }; any = true
+    if ok and base ~= nil then
+      r.stats[k] = { base = NS.plain(base), stat = NS.plain(stat), pos = NS.plain(pos), neg = NS.plain(neg) }; any = true
     else r.stats[k] = 'n/a' end
   end
   r.maxHealth = NS.orNA(NS.call('UnitHealthMax', 'player'))
@@ -419,15 +420,27 @@ function C.E17()
 end
 
 --- The target, for mob level / classification / health (E-17); nil for a player or no target. No name, no GUID.
+--- D-012: on Forever the target's max health is a secret value. Every value goes through NS.plain, so a secret is
+--- saved as the string 'secret' (t.secret says which fields, and how each was found) and never joined or compared.
 function C.Target()
   local okE, exists = NS.call('UnitExists', 'target')
-  if not (okE and exists) then return nil end
+  if not okE or NS.plain(exists) ~= true and NS.plain(exists) ~= 'secret' then return nil end
   local okP, isPlayer = NS.call('UnitIsPlayer', 'target')
-  if okP and isPlayer then return nil end
+  if okP and NS.plain(isPlayer) == true then return nil end
+  local t, secret = {}, {}
   -- a call that fails gives nothing (never its error text in a value)
-  local function v(name) local ok, x = NS.call(name, 'target'); if ok then return x end end
-  return { level = v('UnitLevel'), classification = v('UnitClassification'), maxHealth = v('UnitHealthMax'),
-    creatureType = v('UnitCreatureType') }
+  local function v(field, name)
+    local ok, x = NS.call(name, 'target')
+    if not ok then return end
+    local p, how = NS.plain(x)
+    if how then secret[field] = how end
+    t[field] = p
+  end
+  v('level', 'UnitLevel'); v('classification', 'UnitClassification'); v('maxHealth', 'UnitHealthMax')
+  v('creatureType', 'UnitCreatureType')
+  if okP and NS.plain(isPlayer) == 'secret' then secret.isPlayer = 'secret' end
+  if next(secret) then t.secret = secret end
+  return t
 end
 
 ---------------------------------------------------------------------------

@@ -36,7 +36,7 @@ T.describe('ClassIntelCheck', function()
     T.eq(r.results.E09.status, 'pass')
     T.eq(r.results.E10.status, 'pass'); T.eq(r.results.E10.slots[1].dps, 18.4)
     T.eq(r.results.E11.status, 'pass')
-    T.truthy(W.chat[#W.chat]:find('run 1 saved', 1, true))
+    T.truthy(table.concat(W.chat, '\n'):find('run 1 saved', 1, true))
   end)
   T.it('E-03 reports which classic Paladin IDs the client and the player have', function()
     local _, _, db = session()
@@ -585,6 +585,88 @@ T.describe('ClassIntelCheck: M2 fix 3 probe bugs (D-011)', function()
     local NS, db = boot(W)
     local rec = db.stats['PALADIN:Human:24:spec Retribution:cfg77:form1']
     T.truthy(rec); T.eq(rec.formSpell, 465); T.eq(rec.formName, 'Devotion Aura')
+  end)
+
+  -- D-012 bug 1: on Forever the target's max health is a secret value (0.2.3-m2: "invalid value (secret) at index 3
+  -- in table for 'concat'", events 12, saved 0, errors 0). The stub: a value tostring cannot make a string of.
+  local SECRET = setmetatable({}, { __tostring = function(t) return t end })
+  local function secretWorld(withAPI)
+    local W = F.new({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3, talents = { { 101, { 503 }, 2, 1 } } })
+    W.env.UnitIsPlayer = function(u) if u == 'player' then return true end end
+    local hm = W.env.UnitHealthMax
+    W.env.UnitHealthMax = function(u) if u == 'target' then return SECRET end; return hm(u) end
+    if withAPI then
+      W.env.issecretvalue = function(v) return v == SECRET end
+      W.env.canaccessvalue = function(v) return v ~= SECRET end
+    end
+    return W
+  end
+  T.it('D-012 (1) a secret max health is saved as "secret": 3 mobs saved, 0 errors, and the API is recorded', function()
+    local W = secretWorld(true)
+    local NS, db = boot(W)
+    W:setTarget({ 13, 'normal', 300, false, 'Beast' }); W:setTarget({ 14, 'normal', 340, false, 'Humanoid' })
+    W:setTarget({ 12, 'elite', 900, false, 'Undead' })
+    T.eq(#db.mobs, 3); T.eq(db.mobLog.saved, 3); T.eq(db.mobLog.errors, 0); T.isnil(db.mobLog.lastError)
+    T.eq(db.mobs[1].maxHealth, 'secret'); T.eq(db.mobs[1].secret.maxHealth, 'issecretvalue'); T.eq(db.mobs[1].level, 13)
+    T.eq(db.mobLog.secretAPI.issecretvalue, 'function'); T.eq(db.mobLog.secretAPI.canaccessvalue, 'function')
+    T.eq(db.runs[1].discover.globals.issecretvalue, 'function')
+    T.truthy(W.chat[#W.chat]:find('mob 3 saved (level 12, elite, secret: maxHealth)', 1, true))
+    for _, m in ipairs(db.mobs) do for k, v in pairs(m) do T.truthy(v ~= SECRET, 'no secret saved in ' .. k) end end
+  end)
+  T.it('D-012 (1) without issecretvalue / canaccessvalue, a value that cannot become a string is still "secret"', function()
+    local W = secretWorld(false)
+    local NS, db = boot(W)
+    W:setTarget({ 13, 'normal', 300, false, 'Beast' })
+    T.eq(#db.mobs, 1); T.eq(db.mobs[1].maxHealth, 'secret'); T.eq(db.mobs[1].secret.maxHealth, 'no string')
+    T.eq(db.mobLog.secretAPI.issecretvalue, 'nil'); T.eq(db.mobLog.errors, 0)
+  end)
+  T.it('D-012 (1) a failure while recording counts as an error and sets lastError together', function()
+    local W = secretWorld(true)
+    local NS, db = boot(W)
+    NS.Checks.Target = function() error('boom') end
+    W:setTarget({ 13, 'normal', 300, false, 'Beast' })
+    T.eq(db.mobLog.events, 1); T.eq(db.mobLog.errors, 1); T.truthy(db.mobLog.lastError:find('boom', 1, true))
+    T.eq(db.mobLog.saved, 0)
+    -- a failure after the target was read (0.2.3-m2: the key and the chat line were outside the pcall)
+    NS.Checks.Target = function() return { level = 13, classification = 'normal' } end
+    local print = NS.print
+    NS.print = function() error('chat broke') end
+    W:setTarget({ 13, 'normal', 300, false, 'Beast' })
+    NS.print = print
+    T.eq(db.mobLog.events, 2); T.eq(db.mobLog.errors, 2); T.truthy(db.mobLog.lastError:find('chat broke', 1, true))
+  end)
+  T.it('D-012 (1) NS.plain and NS.raw never return a secret', function()
+    local W = secretWorld(true)
+    local NS = boot(W)
+    T.eq(NS.plain(SECRET), 'secret'); T.eq(NS.raw(SECRET), 'secret'); T.eq(NS.plain(5), 5); T.eq(NS.plain('a'), 'a')
+    T.isnil(NS.plain(nil)); T.eq(NS.orNA(true, SECRET), 'secret')
+  end)
+  -- D-012 bug 2: the E-16 line is printed after every run, also when talents are not ready yet; then E-16 is read again
+  T.it('D-012 (2) talents not ready at login: the E-16 line says so, and a retry reads them and prints the count', function()
+    local W = F.new({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3, talents = { { 101, { 503 }, 2, 1 } } })
+    local get = W.env.C_ClassTalents.GetActiveConfigID
+    local ready = false
+    W.env.C_ClassTalents.GetActiveConfigID = function() if ready then return get() end end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    local db = W.env.ClassIntelCheckDB
+    local all = table.concat(W.chat, '\n')
+    T.truthy(all:find('run 1 saved', 1, true)); T.truthy(all:find('E-16: talent groups not read (fail: no config or tree)', 1, true))
+    T.eq(db.runs[1].results.E16.status, 'fail')
+    ready = true
+    W:flush()                                                         -- the retry, 5 s later
+    T.truthy(W.chat[#W.chat]:find('E-16: 1 of 1 talent nodes have groupIDs saved', 1, true))
+    T.eq(db.runs[1].results.E16.groupCheck.withGroups, 1); T.eq(db.runs[1].results.E16.tries, 1)
+    T.eq(db.runs[1].results.E04.status, 'pass')
+    T.eq(#db.runs, 1, 'the retry fills the same run')
+  end)
+  T.it('D-012 (2) the retry stops after 3 tries', function()
+    local W = F.new({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3, talents = { { 101, { 503 }, 2, 1 } } })
+    W.env.C_ClassTalents.GetActiveConfigID = function() return nil end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN')
+    for _ = 1, 8 do W:flush() end
+    local n = 0
+    for _, l in ipairs(W.chat) do if l:find('E-16: talent groups not read', 1, true) then n = n + 1 end end
+    T.eq(n, 4); T.eq(#W.timers, 0)
   end)
 end)
 

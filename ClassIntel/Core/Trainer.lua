@@ -6,9 +6,14 @@ local ADDON, CI = ...
 --   combined into one list for the visit, keyed by service type and spell ID (D-007: the user's reviewer found the
 --   probe kept only the last read, so a filter change lost rows). The visit's list is saved when the window closes.
 --     Tr.Visit()          the rows of the open visit (tests)
---     Tr.Lists(player)    -> { ready = { row }, soon = { row }, has = bool }   rows the player does not know yet:
---                          ready: level <= the player's level; soon: the next ones above it, by level
---   Facts used (D-006, D-007, observed on 1.60.1): service type 'unavailable' means the player's level is too low;
+--     Tr.Lists(player)    -> { ready = { row }, soon = { row }, has = bool, changed = bool }  spells not known yet,
+--                          one row per spell (its highest rank for ready, its next rank for soon), by level:
+--                          ready: marked 'available' at the visit, or 'unavailable' then only for level (a level
+--                          above the visit's, now reached); soon: 'unavailable' with a level above the player's
+--                          changed: the talents point to another spec than at the visit; ready is then empty (the
+--                          trainer's 'available' list depends on talents, D-012 bug 3)
+--   Facts used (D-006, D-007, D-012, observed on 1.60.1): service type 'unavailable' means the player's level is too
+--   low, or (at or below the player's level) a spell of a talent the player has not got, such as Holy Shield in Ret;
 --   known spells ('used') have level 0 at the trainer, so they are never used for a level. A profession trainer
 --   (IsTradeskillTrainer) is ignored. Read only: no filter is set and nothing is bought.
 
@@ -20,7 +25,7 @@ local G = P.Game
 local Tr = {}
 CI.Trainer = Tr
 Tr.DELAY = 0.5
-Tr.SOON = 3
+Tr.SOON = 5
 Tr.MAX_SAVED = 300
 
 local visit, pending = nil, false
@@ -38,7 +43,7 @@ function Tr.Read()
     if r.type == 'available' or r.type == 'unavailable' then   -- 'used' rows say level 0 (D-007): not kept
       local k = key(r)
       if not visit.rows[k] then visit.order[#visit.order + 1] = k end
-      visit.rows[k] = { s = r.spell, n = r.name, l = r.level, t = r.type }
+      visit.rows[k] = { s = r.spell, n = r.name, l = r.level, t = r.type, i = r.icon }
       n = n + 1
     end
   end
@@ -68,7 +73,7 @@ function Tr.Close()
     if #rows >= Tr.MAX_SAVED then break end
     rows[#rows + 1] = v.rows[k]
   end
-  S.SetTrainer({ level = P.Player().level, rows = rows })
+  S.SetTrainer({ level = P.Player().level, rows = rows, spec = Tr.SpecKey() })
   for _, fn in ipairs(Tr.listeners) do pcall(fn) end
   return true
 end
@@ -78,23 +83,49 @@ function Tr.Visit() return visit end
 Tr.listeners = {}
 function Tr.OnChange(fn) Tr.listeners[#Tr.listeners + 1] = fn end
 
---- What the player can learn now and soon, without the spells they already know.
+--- What the talents point to, as saved with a visit: the spec's key, or the state (below10, none, split, ...).
+function Tr.SpecKey()
+  local K = CI.Kit
+  if not (K and K.Spec) then return nil end
+  local ok, sp = pcall(K.Spec)
+  if not ok or type(sp) ~= 'table' then return nil end
+  return sp.key or sp.state
+end
+
+local function rankNo(id)
+  local sub = G.Subtext(id)
+  return sub, type(sub) == 'string' and tonumber(sub:match('(%d+)')) or nil
+end
+
+--- What the player can learn now and soon, without the spells they already know (D-012 bug 3).
 function Tr.Lists(player)
   player = player or P.Player()
   local level = tonumber(player.level) or 0
   local saved = S.Trainer()
   local out = { ready = {}, soon = {}, has = saved ~= nil and type(saved.rows) == 'table' and #saved.rows > 0 }
   if not out.has then return out end
-  local seen = {}
+  local visitLevel = tonumber(saved.level) or 0
+  local cur = Tr.SpecKey()
+  out.changed = saved.spec ~= nil and cur ~= nil and saved.spec ~= cur
+  local ready, soon = {}, {}
   for _, r in ipairs(saved.rows) do
-    local id = r.s or r.n
     local lvl = tonumber(r.l)
-    if id and not seen[id] and lvl and lvl > 0 and G.Known(r.s) ~= true then
-      seen[id] = true
-      local row = { spell = r.s, name = r.n, level = lvl, rank = G.Subtext(r.s) }
-      if lvl <= level then out.ready[#out.ready + 1] = row else out.soon[#out.soon + 1] = row end
+    local name = r.n or r.s
+    if name and lvl and lvl > 0 and G.Known(r.s) ~= true then
+      local rank, no = rankNo(r.s)
+      local row = { spell = r.s, name = r.n, level = lvl, rank = rank, rankNo = no, icon = r.i or G.SpellIcon(r.s) }
+      local isReady = lvl <= level and (r.t == 'available' or (r.t == 'unavailable' and lvl > visitLevel))
+      if isReady and not out.changed then
+        local o = ready[name]                                   -- the highest rank (the highest level) wins
+        if not o or lvl > o.level or (lvl == o.level and (no or 0) > (o.rankNo or 0)) then ready[name] = row end
+      elseif r.t == 'unavailable' and lvl > level then
+        local o = soon[name]                                    -- the next rank (the lowest level) wins
+        if not o or lvl < o.level then soon[name] = row end
+      end
     end
   end
+  for _, r in pairs(ready) do out.ready[#out.ready + 1] = r end
+  for _, r in pairs(soon) do out.soon[#out.soon + 1] = r end
   local function byLevel(a, b) if a.level ~= b.level then return a.level < b.level end; return tostring(a.name) < tostring(b.name) end
   table.sort(out.ready, byLevel)
   table.sort(out.soon, byLevel)

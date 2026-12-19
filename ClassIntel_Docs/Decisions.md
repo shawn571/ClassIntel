@@ -243,3 +243,34 @@ Release: after this package passes my test and the A-8(f) screenshot review, cut
 - **Probe (c):** a stats record's key is class:race:level:spec <name>:cfg<configID>:form<n>; each record saves the spec, config ID, points per spec group, and the form's spell ID and name (a Paladin's aura, a Warrior's stance).
 - **D-007 finding 3:** answered: the game does not switch filters off. Nothing to change (ClassIntel's trainer reader already merges every read).
 - **Release:** 0.2.3-alpha1 is cut only after the user's test of 0.2.3-m2 passes and the A-8(f) screenshot review is done. Not done in this package.
+
+## D-012 (2026-12-19): 0.2.3-m2 results, bugs for 0.2.4-m2, the Trainer section
+
+User's words:
+
+"0.2.3-m2 tested on Paladin 60 Ret and Warrior 13 Prot (a new Warrior that hadn't visited a trainer, then one trainer visit). SavedVariables read after logout.
+Passed: Home opens by default (both classes); welcome on Home, "Don't show this again" + relog, `/classintel welcome`, `/classintel reset` (window only, as documented); one row per ability; full lines that wrap; list fills height and scrolls; all 8 role filters; Warrior intro wraps, no row lines, "Sources: game"; Warrior Coming soon after a trainer visit. E-16 groupCheck 51/51, display groups Holy 11486 / Protection 11541 / Retribution 11559. Stats keyed by spec and loadout (`spec Retribution:cfg812827`, points 16/1/34; Warrior Protection with formName Battle Stance).
+Bugs, fix in 0.2.4-m2 with regression tests and a code audit:
+
+1. Mob probe crash. mobLog: events 12, saved 0, noTarget 4, errors 0, lastError `Run.lua:197: invalid value (secret) at index 3 in table for 'concat'`. On Forever the target's max health is a secret value. Check each unit value with `issecretvalue`/`canaccessvalue` (prove they exist on Forever first) and record secret fields as `"secret"`. The concat sits outside the pcall and errors stays 0 while lastError is set, so make the counters agree. Add a test with a secret-value stub. Record in Decisions/API facts that enemy health is secret, so ClassIntel must never base logic on it.
+2. The E-16 chat line never appeared at `/reload`, though the file shows a pass. Find out why it didn't print (timing at login?) and fix it.
+3. "Ready to learn" lists spells that aren't available (Paladin 60 Ret): "Holy Shield (Rank 2), Holy Shock (Rank 3), Holy Shield (Rank 3) and 6 more". These are talent spells the trainer marks "unavailable" while in Ret, and ranks repeat. Show only spells marked "available", one entry per spell at its highest rank, and refresh after a spec switch.
+4. List height: Warrior My kit shows "more below: 1" with about one row of empty space under the last row. Check the row-count maths.
+
+UX change (approved): the trainer lines are too easy to miss. Make "Trainer" its own section at the top of My kit, with a gold heading and rows of icon, name and level split into "Ready now" and "Coming soon". Add a line on Home (e.g. "3 new spells waiting at your trainer") that opens it. Keep the text in Text.lua and the banned-words test.
+Note: most of Home is empty space. Fine for now; M3–M5 will fill it.
+Not tested: a dual-spec switch on 0.2.3. Include it in the 0.2.4 test steps.
+Don't cut 0.2.3-alpha1. Send 0.2.4-m2 as a test package with the usual package block. Write a compact report to ClassIntel_Docs/Reports/ and reply in one line."
+
+### API facts (D-012)
+- **Enemy health is a secret value on Forever** [user, 0.2.3-m2 file]: `UnitHealthMax('target')` gave a value that `table.concat` refused ("invalid value (secret)"). ClassIntel must never base any logic, text or saved value on a unit's health. ClassIntel reads no unit health today (checked: no `UnitHealth` call in ClassIntel/).
+- Whether the client has `issecretvalue` and `canaccessvalue` is **not proven yet**: 0.2.4-m2 records their type with every run (`discover.globals`) and with every target event (`mobLog.secretAPI`).
+- Forever's Paladin display groups [user]: Holy 11486, Protection 11541, Retribution 11559.
+
+### Claude, within D-012
+- **Bug 1:** every target value goes through `NS.plain`: a value is "secret" when `issecretvalue` says so, or `canaccessvalue` says false, or (without them) `tostring(v) .. ''` fails. It is saved as the string `"secret"`, and `mobs[n].secret` says which field and how it was found. `NS.raw` and `NS.orNA` never return a secret either, and E-17's stats go through `NS.plain`. The whole record runs under one pcall: a failure adds 1 to `errors` and sets `lastError` together. The first 3 mob chat lines name the secret fields.
+- **Bug 2:** the likely cause is that at login the talent config is not ready when the run starts. Then E-16 stopped early with no `groupCheck`, and the line printed only when `groupCheck` existed, so nothing was printed. A later run (talents or /cicheck) then saved the pass. Not proven: the user's chat would show it. Now an E-16 line is printed after every run, after "run N saved", saying either the count or why the groups were not read. When they were not read, E-16 alone is read again into the same run every 5 s, at most 3 times.
+- **Bug 3:** "Ready now" holds the spells the trainer marked **available**, plus an "unavailable" one whose level is above the level at the visit and now reached (level was its only reason, D-006). An "unavailable" spell at or below the visit's level, a talent spell, is never ready. Each spell has one row: the highest rank for Ready now, the next rank for Coming soon (the next 5 by level). Each visit saves what the talents pointed to. After a spec switch, Ready now is replaced by "visit your trainer again", because the trainer's available list depends on talents. The page and Home redraw by themselves on the talent change.
+- **Bug 4:** the list kept 18 px for the "more below" line even when only one row was left to show. Now, when every line fits in the list plus that room (16 px), all are shown and the line is empty. The list also fills down to the footer now that the two bottom lines are gone. A test checks every window height from 300 to 760 px.
+- **UX:** the Trainer section is the top of My kit under "All": a gold TRAINER heading, then "Ready now" and "Coming soon" rows with the trainer's icon, the name (with rank) and "level N", source game, and the game's spell tooltip on hover. With no visit yet it shows one line asking for a visit. Home has a gold line under the spec ("2 new spells waiting at your trainer", the next spell, or what to do) that opens My kit at the top on "All".
+- **Not done:** 0.2.3-alpha1 is not cut (the user's word). The dual-spec switch test is in the 0.2.4-m2 steps.

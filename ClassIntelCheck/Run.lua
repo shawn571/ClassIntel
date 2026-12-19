@@ -134,12 +134,49 @@ function R.RunAll(reason)
     R.waitItems = {}
     for _, id in ipairs(res.E10.waitingFor) do R.waitItems[id] = true end
   end
-  local n = R.Summarize(run)
-  local gc = res.E16 and res.E16.groupCheck
-  if gc then NS.print(string.format('E-16: %d of %d talent nodes have groupIDs saved', gc.withGroups, gc.nodes)) end
+  local okS, n = pcall(R.Summarize, run)
+  if not okS then n = { pass = 0, fallback = 0, fail = 0, other = 0 } end
   NS.print(string.format('run %d saved (%s, level %s): %d pass, %d fallback, %d fail, %d other. Send the file after /reload or logout.',
     #d.runs, tostring(classLoc or class or '?'), tostring(level or '?'), n.pass, n.fallback, n.fail, n.other))
+  R.E16Line(run)
   return run
+end
+
+--- D-012 bug 2: the E-16 line is printed after every run, also when the talent groups could not be read (at login
+--- the talent data can come later than the run). Then E-16 alone is read again, every R.E16_WAIT s, at most
+--- R.E16_RETRIES times, into the same run; each try prints its line. run.results.E16.tries counts them.
+R.E16_WAIT, R.E16_RETRIES = 5, 3
+function R.E16Text(e16)
+  e16 = type(e16) == 'table' and e16 or {}
+  local gc = e16.groupCheck
+  if gc then return string.format('E-16: %d of %d talent nodes have groupIDs saved', gc.withGroups or 0, gc.nodes or 0) end
+  return string.format('E-16: talent groups not read (%s: %s)', tostring(e16.status or 'no result'), tostring(e16.why or '?'))
+end
+
+function R.E16Line(run)
+  local e16 = run and run.results and run.results.E16
+  pcall(NS.print, R.E16Text(e16))
+  if type(e16) == 'table' and e16.groupCheck == nil and e16.status == 'fail' then
+    run.e16Tries = run.e16Tries or 0
+    if run.e16Tries >= R.E16_RETRIES then return false end
+    run.e16Tries = run.e16Tries + 1
+    local function go() R.RetryE16(run) end
+    local ok = NS.callIn('C_Timer', 'After', R.E16_WAIT, go)
+    if not ok then run.e16Tries = R.E16_RETRIES end   -- no timer: no retry (never a loop)
+    return ok
+  end
+  return false
+end
+
+function R.RetryE16(run)
+  local level = NS.plain(NS.val('UnitLevel', 'player'))
+  local okA, e04 = pcall(C.E04, level)
+  local okB, e16 = pcall(C.E16, okA and e04 or nil)
+  if not okB then e16 = { status = 'fail', why = 'check raised: ' .. tostring(e16) } end
+  e16.tries = run.e16Tries
+  run.results.E16 = e16
+  if okA and type(e04) == 'table' and e04.status == 'pass' then run.results.E04 = e04 end
+  return R.E16Line(run)
 end
 
 --- One stats record per class, race, level and shapeshift form (D-009), outside the run history. A record in a
@@ -181,28 +218,53 @@ function R.RecordStats(e17, class, race, raceID, level, reason)
 end
 
 --- PLAYER_TARGET_CHANGED: one record per mob kind (level, classification, max health), at most R.MAX_MOBS.
-function R.RecordTarget()
-  local d = db()
-  if type(d.mobs) ~= 'table' then d.mobs = {} end
-  if type(d.mobLog) ~= 'table' then d.mobLog = { events = 0, saved = 0, again = 0, noTarget = 0, player = 0, full = 0, errors = 0 } end
-  local log = d.mobLog
-  log.events = log.events + 1
-  local okT, t = pcall(C.Target)
-  if not okT then log.errors = log.errors + 1; log.lastError = tostring(t); return nil end
+--- D-012: the whole record runs under one pcall, so a failure always adds 1 to errors and sets lastError together
+--- (0.2.3-m2 set lastError with errors 0). Secret values arrive as the string 'secret' (C.Target), so the key joins
+--- plain strings only.
+local function newLog()
+  return { events = 0, saved = 0, again = 0, noTarget = 0, player = 0, full = 0, errors = 0 }
+end
+
+local function recordTarget(d, log)
+  local t = C.Target()
   if not t then
-    local exists = NS.val('UnitExists', 'target')
-    if exists then log.player = log.player + 1 else log.noTarget = log.noTarget + 1 end
+    local exists = NS.plain(NS.val('UnitExists', 'target'))
+    if exists == true or exists == 'secret' then log.player = log.player + 1 else log.noTarget = log.noTarget + 1 end
     return nil
   end
-  local key = table.concat({ tostring(t.level), tostring(t.classification), tostring(t.maxHealth), tostring(t.creatureType) }, ':')
+  local parts = {}
+  for i, k in ipairs({ 'level', 'classification', 'maxHealth', 'creatureType' }) do parts[i] = tostring(NS.plain(t[k])) end
+  local key = table.concat(parts, ':')
   for _, m in ipairs(d.mobs) do if m.key == key then m.seen = (m.seen or 1) + 1; log.again = log.again + 1; return m end end
   if #d.mobs >= R.MAX_MOBS then log.full = log.full + 1; return nil end
-  local pl = NS.val('UnitLevel', 'player')
+  local pl = NS.plain(NS.val('UnitLevel', 'player'))
   t.key, t.playerLevel, t.seen = key, pl, 1
   table.insert(d.mobs, t)
   log.saved = log.saved + 1
+  if t.secret then log.secretSeen = true end
   if log.saved <= 3 then
-    NS.print(string.format('mob %d saved (level %s, %s)', #d.mobs, tostring(t.level), tostring(t.classification)))
+    local sec = {}
+    for k in pairs(t.secret or {}) do sec[#sec + 1] = k end
+    table.sort(sec)
+    NS.print(string.format('mob %d saved (level %s, %s%s)', #d.mobs, tostring(t.level), tostring(t.classification),
+      #sec > 0 and (', secret: ' .. table.concat(sec, ', ')) or ''))
+  end
+  return t
+end
+
+function R.RecordTarget()
+  local d = db()
+  if type(d.mobs) ~= 'table' then d.mobs = {} end
+  if type(d.mobLog) ~= 'table' then d.mobLog = newLog() end
+  local log = d.mobLog
+  for k, v in pairs(newLog()) do if type(log[k]) ~= 'number' then log[k] = v end end
+  log.events = log.events + 1
+  log.secretAPI = NS.secretAPI()
+  local ok, t = pcall(recordTarget, d, log)
+  if not ok then
+    log.errors = log.errors + 1
+    log.lastError = tostring(NS.plain(t))
+    return nil
   end
   return t
 end
@@ -309,8 +371,7 @@ function R.OnEvent(_, event, a1, a2)
       if event == 'ADDON_ACTION_BLOCKED' then R.combat.blocked = R.combat.blocked + 1 else R.combat.forbidden = R.combat.forbidden + 1 end
     end
   elseif event == 'PLAYER_TARGET_CHANGED' then
-    local ok, err = pcall(R.RecordTarget)
-    if not ok then local d = db(); d.mobLog = d.mobLog or {}; d.mobLog.lastError = tostring(err) end
+    pcall(R.RecordTarget)                     -- counts its own errors (D-012)
   elseif event == 'UPDATE_SHAPESHIFT_FORM' then
     if R.loggedIn then pcall(R.FormChanged) end
   elseif event == 'GET_ITEM_INFO_RECEIVED' then

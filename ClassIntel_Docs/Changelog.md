@@ -38,3 +38,7 @@
 - ClassIntel: a Home page, first tab, where /classintel opens; the welcome is Home's first-run version. My kit: one row per ability at its highest rank (NEW / NEW RANK), every line wraps, rows grow to fit, the list fills the window, role tooltips below the buttons, empty row lines and one hover line at the top for a class with no data, the footer lists only the sources shown.
 - ClassIntelCheck: E-16 groupIDs read by index and saved under that name, with a chat check and the node field list; a log and chat line for mob records; stats records keyed by talent loadout, with the aura or stance on; a failed call never stores its error text as a value.
 
+
+## 0.2.4-m2 (2026-12-19)
+- ClassIntel My kit: a Trainer section at the top (gold heading; "Ready now" and "Coming soon" rows with icon, name and level). Ready now lists only spells the trainer marks available, once each at the highest rank, and asks for a new visit after a spec switch. Home: a line such as "2 new spells waiting at your trainer" that opens it. The list no longer hides one last row that fits.
+- ClassIntelCheck: mob records are safe with secret values (saved as "secret"; issecretvalue / canaccessvalue recorded); errors and lastError always agree; the E-16 line prints after every run, and E-16 is read again when the talents were not ready.
