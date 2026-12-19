@@ -50,10 +50,13 @@ HEALING
 GROUP HELP
  [icon] Blessing of Might    Your (or a friend's) attacks hit harder.            game
 ---------------------------------------------------------------------------------------------
-Coming soon: <next spell> at 26, <next spell> at 28                                   game or guide
+Ready to learn at your trainer now: <spell>
+Coming soon: <next spell> at 26, <next spell> at 28                                   game (trainer)
 ```
 - Hover a row: the game's spell tooltip, then our line and its source.
-- NEW = learned since you last opened ClassIntel.
+- NEW = learned since you last played this character with ClassIntel.
+- Coming soon comes from your last class trainer visit (D-007); before one: "visit your class trainer once".
+- At most 7 rows on view; the mouse wheel scrolls; the role buttons filter (only roles you have are shown).
 - (Spell names above are placeholders for the layout; the real list comes from the spellbook, E-01.)
 
 ## 3. How to play right now

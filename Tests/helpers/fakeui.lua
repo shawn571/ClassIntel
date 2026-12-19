@@ -1,6 +1,6 @@
 --[[
 ClassIntel / Tests / helpers / fakeui.lua
-COPIED unchanged (except this header) from EmpireIntel Tests/helpers/fakeui.lua at commit cfaa3eb
+COPIED (changes: this header; M2: GameTooltip:SetSpellByID) from EmpireIntel Tests/helpers/fakeui.lua at commit cfaa3eb
 (shawn571/EmpireIntel, MIT, same author; THIRD_PARTY.md).
 
 A fake UI layer for the P2-4b window, on top of fakeclient.lua. Only the methods the window uses exist, as the game
@@ -168,8 +168,9 @@ function FU.install(W, opts)
     env.AddonCompartmentFrame = { RegisterAddon = function(_, info) ui.registered = ui.registered + 1; ui.compartment = info end }
   end
   env.GameTooltip = { SetOwner = function(_, owner, anchor) ui.tooltipOwner = owner; ui.tooltipAnchor = anchor; ui.tooltip = {} end,
-    ClearLines = function() ui.tooltip = {} end, AddLine = function(_, s) table.insert(ui.tooltip, s) end,
-    Show = function() ui.tooltipShown = true end, Hide = function() ui.tooltipShown = false end }
+    ClearLines = function() ui.tooltip = {}; ui.tooltipSpell = nil end, AddLine = function(_, s) table.insert(ui.tooltip, s) end,
+    Show = function() ui.tooltipShown = true end, Hide = function() ui.tooltipShown = false end,
+    SetSpellByID = function(_, id) ui.tooltipSpell = id end }
   env.SetPortraitTexture = function(tex, unit) if not opts.noPortrait and tex and unit == 'player' then tex.path = 'RTPortrait1' end end
   env.C_Texture = { GetAtlasInfo = function(name) if ATLASES[name] then return { width = 64, height = 64 } end end }
   env.C_ClassColor = { GetClassColor = function(c) local x = COLORS[c]; if x then return { r = x[1], g = x[2], b = x[3], GetRGB = function() end } end end }

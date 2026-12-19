@@ -1,4 +1,4 @@
-ClassIntelCheck 0.1.3-m1 (ClassIntel test package M1)
+ClassIntelCheck 0.2.0-m2 (ClassIntel test package M2; the probe is unchanged since 0.1.3-m1)
 
 A passive, read-only check. It never casts, targets, buys or clicks anything, and saves no character name,
 GUID, realm or account: only class, level, spell and talent IDs and what each game call returned.

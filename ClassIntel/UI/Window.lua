@@ -1,12 +1,13 @@
 local ADDON, CI = ...
--- ClassIntel / UI / Window.lua                                                             (M1)
+-- ClassIntel / UI / Window.lua                                                             (M1, M2)
 --
 -- PURPOSE
 --   The main window: header (mark, title, the tabs My kit / How to play / Roles / Gear, close), one pane per tab,
 --   footer (who you are; the source key); movable, resizable with our own grip, size and position saved per
 --   character (Core/Store.lua); Escape closes it. It hides when combat starts and comes back when combat ends.
---   Made on first open, never before. M1: each page shows its one plain sentence and says it comes in a later
---   package; the pages are filled in M2..M5 (Plan.md).
+--   Made on first open, never before. Each page shows its one plain sentence; a page module registers itself with
+--   W.RegisterPage(key, { Build(pane, head), Draw() }) and fills the pane (M2: My kit, UI/KitPage.lua). Pages not
+--   built yet say they come in a later package (Plan.md).
 --
 --   W.Open(tab?) -> true | false, why        tab = 'kit' | 'play' | 'roles' | 'gear'
 --   W.Close() / W.Toggle() / W.IsShown() / W.Tab() / W.Show(tab)
@@ -112,11 +113,21 @@ local function tabDef(key)
   for _, t in ipairs(W.TABS) do if t.key == key then return t end end
 end
 
+W.PAGES = W.PAGES or {}
+--- A page module fills its tab: page.Build(pane, head) once, page.Draw() whenever the page is shown or redrawn.
+function W.RegisterPage(key, page) W.PAGES[key] = page end
+
 local function buildPane(pane, tdef)
   local C = T.C
   local head = text(pane, T.FONTS.title, T.SIZE.text, C.strong)
   head:SetPoint('TOPLEFT', pane, 'TOPLEFT', T.PAD, -10)
   head:SetText(tdef.line)
+  local page = W.PAGES[tdef.key]
+  if page then
+    local ok, err = pcall(page.Build, pane, head)
+    if ok then return { head = head, page = page } end
+    UI.Unexpected('page ' .. tdef.key, err)
+  end
   local body = text(pane, T.FONTS.rows, T.SIZE.text, C.muted)
   body:SetPoint('TOPLEFT', head, 'BOTTOMLEFT', 0, -10)
   body:SetText('This page is being built. It comes in a later test package.')
@@ -125,7 +136,9 @@ end
 
 local function footerText()
   local who = P.Player()
-  local left = (who.classLoc or 'Your class') .. (who.level and (' - level ' .. who.level) or '')
+  local spec = CI.Kit and CI.Kit.Current().spec
+  local left = (who.classLoc or 'Your class') .. (spec and spec.state == 'found' and (' - ' .. spec.name) or '')
+    .. (who.level and (' - level ' .. who.level) or '')
   return left, 'Sources: game / sim / guide'
 end
 
@@ -150,6 +163,11 @@ function W.Redraw()
   local l, r = footerText()
   W.footLeft:SetText(l)
   W.footRight:SetText(r)
+  local pt = W.pageText and W.pageText[W.tab]
+  if pt and pt.page and W.frame:IsShown() and W.panes[W.tab]:IsShown() then
+    local ok, err = pcall(pt.page.Draw)
+    if not ok then UI.Unexpected('page ' .. W.tab, err) end
+  end
 end
 
 --- Opens the window on a tab. In combat it waits for combat to end and says so.

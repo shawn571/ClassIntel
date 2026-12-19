@@ -88,3 +88,14 @@ The user's words: "Rogue test on 0.1.2-m1 (level 18→19), read by my reviewer: 
 - Fields: `name`, `type` (2nd return), `icon` (3rd return, icon file ID), `level`, `spell`, `rank` (C_Spell.GetSpellSubtext, else `no rank`), `raw` (first 6 returns).
 - Audit: if the list was still empty 1.5 s after the window opened, the visit now still gets the re-read on TRAINER_UPDATE; a row whose call raises is stored with its error; the E-01 spellbook guard also says when it cut the list.
 - "Coming soon" (FR-KIT-6) uses `GetTrainerServiceLevelReq`, labelled game, for "unavailable" spells.
+
+## D-007 (the user, 2026-12-19): 0.1.3-m1 passed; M1 approved and merged; start M2
+
+The user's words: "w0.1.3-m1 tested on the Rogue, read by my reviewer (run 11): bug 1 fixed (89 of 89 stored, complete; 23 of 23 with only Already known); bug 2 fixed (7 reads, each with the right filters); rank text, icon ID, raw values ok, 0 row errors. Findings for the requirements: (1) known spells have level 0 at the trainer, so "My kit" levels can't come from the trainer; (2) the probe keeps only the last read's rows. ClassIntel's trainer reader must combine rows from every read in a visit (by service type and spell ID) so a filter change never loses the "Coming soon" list; (3) all three filters were never on together; <I unticked Available and Unavailable myself / I didn't, so check whether the game switches them off>. M1 approved: merge PR #2 with the REST command, record this with my words, then start M2 (My kit and the first-run welcome, Paladin) under the gates. ClassIntelCheck stays installed for later checks."
+
+### Claude, within D-007
+- PR #2 merged with the REST command: merge commit `ef01ee4`. M1 is closed.
+- Finding 3 is unanswered: the message kept both choices of the template (`<I unticked ... / I didn't, ...>`). So ClassIntel never assumes all three filters are on: it combines every read (finding 2) and says how to see later spells ("tick Unavailable"). To settle: the user says which, or the M2 test shows it.
+- Finding 1: "My kit" shows no learn level; the trainer gives levels only for spells not known yet, which is all "Coming soon" needs.
+- FR-KIT-6 changed (within scope, to keep to "evidence first"): "Coming soon" comes from the trainer only (source game). Our class table has no proven Forever levels, so instead of a guessed list the page says "visit your class trainer once". A class-table fallback (guide) needs a named source and waits for the user's word.
+- The welcome lights My kit at every level in M2, because How to play is filled in M3; from M3, level 10+ starts on How to play (UI_Mockups section 1).

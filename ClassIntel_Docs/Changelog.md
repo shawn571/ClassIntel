@@ -13,3 +13,9 @@
 
 ## 0.1.3-m1 (2026-12-19)
 - ClassIntelCheck E-15: stores every trainer row (was cut at 80), header rows included; fields named as observed (name, service type, icon ID) plus rank text and the raw returns; filters read at every read, with when and why; read again when the window changes while open.
+
+## 0.2.0-m2 (2026-12-19)
+- ClassIntel My kit: your abilities grouped by what they are for (Damage, Survival, Crowd control, Healing, Tanking, Helps the group, Other), with a plain line, its source and the game's tooltip; filter by role; NEW for abilities learned since last time.
+- Coming soon: what you can learn at your class trainer now, and the next three by level, saved from your last trainer visit.
+- Welcome: your class, level and spec, and where to start; "Don't show this again"; /classintel welcome.
+- ClassIntelCheck: unchanged (version number only).

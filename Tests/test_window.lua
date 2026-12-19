@@ -58,7 +58,7 @@ T.describe('ClassIntel: commands', function()
     W:slash('/classintel', 'how'); T.eq(CI.Window.Tab(), 'play')
     local before = #W.chat
     T.eq(CI.Boot.Command('nonsense'), 'help'); T.truthy(#W.chat > before)
-    T.eq(CI.Boot.Command('version'), 'version'); T.truthy(W.chat[#W.chat]:find('0.1.3-m1', 1, true))
+    T.eq(CI.Boot.Command('version'), 'version'); T.truthy(W.chat[#W.chat]:find('0.2.0-m2', 1, true))
   end)
   T.it('reset puts the window back to the default size and centre', function()
     local W, CI = session(nil, { version = 1, window = { x = 5, y = -5, w = 900, h = 700 } })
@@ -80,7 +80,7 @@ T.describe('ClassIntel: window', function()
       T.eq(Win.pageText[t.key].head.text, t.line)
       for k, p in pairs(Win.panes) do if k ~= t.key then T.falsy(p.shown) end end
     end
-    T.eq(Win.footLeft.text, 'Paladin - level 24')
+    T.eq(Win.footLeft.text, 'Paladin - Retribution - level 24')
     T.eq(Win.footRight.text, 'Sources: game / sim / guide')
     T.eq(ui.templates, 0)
     T.eq(ui.special[1], 'ClassIntelMainWindow')

@@ -11,9 +11,10 @@ with a fixed date, create_system 3, create_version / extract_version 20 and mode
 and its own defaults otherwise). The build fails if a file has CR line endings (a Windows checkout without
 .gitattributes). It also prints a manifest (sha256 per file) to compare content when zips differ.
 Usage (from the repository root):
-  python3 tools/build_package.py           -> dist/ClassIntel_M1_v<version>.zip
+  python3 tools/build_package.py           -> dist/ClassIntel_<milestone>_v<version>.zip (milestone from the version: 0.2.0-m2 -> M2)
   python3 tools/build_package.py --check   builds twice and fails unless both sha256 match
 """
+import re
 import hashlib, os, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -65,7 +66,8 @@ def main():
         fail('the TOC versions differ: ' + ', '.join(sorted(str(v) for v in versions)))
     version = versions.pop()
     os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)
-    out = os.path.join(ROOT, 'dist', 'ClassIntel_M1_v' + version + '.zip')
+    ms = re.search(r'-m(\d+)$', version)
+    out = os.path.join(ROOT, 'dist', 'ClassIntel_' + ('M' + ms.group(1) if ms else 'pkg') + '_v' + version + '.zip')
     entries = sorted((a + '/' + r, os.path.join(ROOT, a, r)) for a, r in allfiles)
     digest = build(out, entries)
     if '--check' in sys.argv:

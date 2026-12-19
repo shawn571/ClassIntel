@@ -16,6 +16,8 @@ F.new(opts) -> W            opts (all optional):
   itemLate = true            item stats are an empty table until W:loadItem() (then GET_ITEM_INFO_RECEIVED fires)
   oldItemStats = true        no C_Item.GetItemStats; the global GetItemStats only
   maxLevel = n               GetMaxPlayerLevel returns n (default: missing)
+  groups = { { groupID, displayName, orderIndex } }   the talent groups (default: Holy 1, Protection 2, Retribution 3,
+                             the shape BiSIntel reads on Forever [inherited])
 W:fire(event, ...)          sends an event to every frame registered for it
 W:flush()                   runs queued C_Timer callbacks
 W:slash(cmd, msg)           runs a slash command the way the chat box would
@@ -137,7 +139,8 @@ function F.new(opts)
         local node = (def - 1) / 10
         for _, t in ipairs(talents or {}) do if t[1] == node then return { spellID = t[4] } end end
       end,
-      GetGroupDisplayInfoByTreeID = function() return { { groupID = 1, name = 'Holy' }, { groupID = 2, name = 'Protection' }, { groupID = 3, name = 'Retribution' } } end,
+      GetGroupDisplayInfoByTreeID = function() return opts.groups or { { groupID = 1, displayName = 'Holy', orderIndex = 0 },
+        { groupID = 2, displayName = 'Protection', orderIndex = 1 }, { groupID = 3, displayName = 'Retribution', orderIndex = 2 } } end,
       GetGroupCurrencyInfo = function(config, g) return { spent = 0 } end,
       GetTreeCurrencyInfo = function() return { { quantity = 0, spent = 14 } } end,
     }

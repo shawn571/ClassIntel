@@ -1,18 +1,19 @@
 local ADDON, CI = ...
--- ClassIntel / Core / Boot.lua                                                             (M1)
+-- ClassIntel / Core / Boot.lua                                                             (M1, M2)
 --
 -- PURPOSE
 --   Start-up and commands. ADDON_LOADED opens the saved data; PLAYER_LOGIN registers the commands; combat start
 --   and end hide and bring back the window.
 --     /classintel            open or close the window (also /ci when no other add-on uses it, D-002 Q-11)
 --     /classintel kit | play | roles | gear      open that page
+--     /classintel welcome    show the welcome again (M2)
 --     /classintel reset      put the window back to its default size and place
 --     /classintel version    the version
 --     /classintel help       this list
 
 CI = CI or {}
-local P, S, W = CI.Platform, CI.Store, CI.Window
-assert(P and S and W, 'load order: Platform, Core/Store, UI/Window, Core/Boot')
+local P, S, W, K, Tr, WL = CI.Platform, CI.Store, CI.Window, CI.Kit, CI.Trainer, CI.Welcome
+assert(P and S and W and K and Tr and WL, 'load order: Platform, Core/Store, Core/Kit, Core/Trainer, UI/Window, UI/Welcome, Core/Boot')
 
 local B = {}
 CI.Boot = B
@@ -23,6 +24,7 @@ local PAGES = { kit = 'kit', play = 'play', roles = 'roles', gear = 'gear', how 
 function B.Help()
   P.Print('/classintel - open or close the window' .. (B.shortSlash and ' (or ' .. B.SHORT .. ')' or ''))
   P.Print('/classintel kit | play | roles | gear - open that page')
+  P.Print('/classintel welcome - show the welcome again')
   P.Print('/classintel reset - put the window back in the middle at its normal size')
   P.Print('/classintel version - which version you have')
 end
@@ -31,6 +33,10 @@ function B.Command(msg)
   local cmd = string.lower(tostring(msg or '')):match('^%s*(%S*)') or ''
   if cmd == '' then W.Toggle(); return 'toggle' end
   if PAGES[cmd] then W.Open(PAGES[cmd]); return 'page' end
+  if cmd == 'welcome' then
+    if not WL.Open() then P.Print('the welcome opens when combat ends.') end
+    return 'welcome'
+  end
   if cmd == 'reset' then
     local ok, why = W.ResetGeometry()
     P.Print(ok and 'window put back to its normal size and place.' or ('window: ' .. tostring(why)))
@@ -74,8 +80,13 @@ function B.Start()
     if not S.IsOpen() then S.Open() end
     B.RegisterSlash()
   end)
-  P.On('PLAYER_REGEN_DISABLED', function() W.OnCombat(true) end)
-  P.On('PLAYER_REGEN_ENABLED', function() W.OnCombat(false) end)
+  P.On('PLAYER_ENTERING_WORLD', function(_, isInitialLogin, isReload)
+    if S.IsOpen() then WL.OnEnterWorld(isInitialLogin, isReload) end
+  end)
+  P.On('PLAYER_REGEN_DISABLED', function() W.OnCombat(true); WL.OnCombatStart() end)
+  P.On('PLAYER_REGEN_ENABLED', function() W.OnCombat(false); WL.OnCombatEnd() end)
+  K.Start()
+  Tr.Start()
 end
 
 B.Start()

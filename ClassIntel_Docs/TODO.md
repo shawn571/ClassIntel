@@ -1,8 +1,10 @@
 # TODO
 
-## After the 0.1.3-m1 retest
-- Check the trainer file: `count` = `stored`, `complete` true, header rows flagged, `filter.used.on` true after ticking Already known, `reads` shows the earlier reads.
-- The user decides on merging PR #2 (M1). M2 not started.
+## After the M2 test (0.2.0-m2)
+- Read the user's results for M2-1 .. M2-6 (Evidence_Plan) and the 10-second check of My kit and the welcome.
+- Sort every Paladin ability that shows under Other (not in Data/Paladin.lua), checked against its game tooltip.
+- D-007 finding 3 (trainer filters) still unanswered.
+- The user decides on merging the M2 PR. M3 not started.
 
-## Still untested
-- A talent point at level 10 (needs a low-level character).
+## Later
+- A class-table fallback for "Coming soon" (guide) needs a named source for Forever's levels (D-007).
