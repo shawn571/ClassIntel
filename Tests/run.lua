@@ -10,7 +10,7 @@ local T = require('testlib')
 local F = require('fakeclient')
 F.root = root
 
-local FILES = { 'test_static', 'test_check', 'test_window' }
+local FILES = { 'test_static', 'test_check', 'test_window', 'test_kit', 'test_release' }
 local filter = arg and arg[1]
 for _, name in ipairs(FILES) do
   if not filter or name:find(filter, 1, true) then

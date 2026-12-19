@@ -1,42 +1,44 @@
 local ADDON, CI = ...
--- ClassIntel / Core / Boot.lua                                                             (M1)
+-- ClassIntel / Core / Boot.lua                                                             (M1, M2)
 --
 -- PURPOSE
 --   Start-up and commands. ADDON_LOADED opens the saved data; PLAYER_LOGIN registers the commands; combat start
 --   and end hide and bring back the window.
---     /classintel            open or close the window (also /ci when no other add-on uses it, D-002 Q-11)
+--     /classintel            open or close the window, on Home (D-011) (also /ci when no other add-on uses it, D-002 Q-11)
 --     /classintel kit | play | roles | gear      open that page
+--     /classintel welcome    open Home with the welcome (D-011)
 --     /classintel reset      put the window back to its default size and place
 --     /classintel version    the version
 --     /classintel help       this list
 
 CI = CI or {}
-local P, S, W = CI.Platform, CI.Store, CI.Window
-assert(P and S and W, 'load order: Platform, Core/Store, UI/Window, Core/Boot')
+local P, S, W, K, Tr, WL = CI.Platform, CI.Store, CI.Window, CI.Kit, CI.Trainer, CI.Welcome
+assert(P and S and W and K and Tr and WL, 'load order: Platform, Core/Store, Core/Kit, Core/Trainer, UI/Window, UI/Home, Core/Boot')
 
 local B = {}
 CI.Boot = B
 B.SHORT = '/ci'
 
-local PAGES = { kit = 'kit', play = 'play', roles = 'roles', gear = 'gear', how = 'play', role = 'roles' }
+local PAGES = { home = 'home', kit = 'kit', play = 'play', roles = 'roles', gear = 'gear', how = 'play', role = 'roles' }
 
 function B.Help()
-  P.Print('/classintel - open or close the window' .. (B.shortSlash and ' (or ' .. B.SHORT .. ')' or ''))
-  P.Print('/classintel kit | play | roles | gear - open that page')
-  P.Print('/classintel reset - put the window back in the middle at its normal size')
-  P.Print('/classintel version - which version you have')
+  local L = CI.L
+  P.Print(string.format(L.HELP[1], B.shortSlash and string.format(L.HELP_SHORT, B.SHORT) or ''))
+  P.Print(string.format(L.HELP[2], table.concat(W.ReadyKeys(), ' | ')))
+  for i = 3, #L.HELP do P.Print(L.HELP[i]) end
 end
 
 function B.Command(msg)
   local cmd = string.lower(tostring(msg or '')):match('^%s*(%S*)') or ''
-  if cmd == '' then W.Toggle(); return 'toggle' end
+  if cmd == '' then if CI.Home then CI.Home.firstRun = false end; W.Toggle(); return 'toggle' end
   if PAGES[cmd] then W.Open(PAGES[cmd]); return 'page' end
+  if cmd == 'welcome' then WL.Open(); return 'welcome' end      -- in combat the window says it waits
   if cmd == 'reset' then
     local ok, why = W.ResetGeometry()
-    P.Print(ok and 'window put back to its normal size and place.' or ('window: ' .. tostring(why)))
+    P.Print(ok and CI.L.WINDOW_BACK or string.format(CI.L.WINDOW_PROBLEM, tostring(why)))
     return 'reset'
   end
-  if cmd == 'version' then P.Print('version ' .. P.VERSION); return 'version' end
+  if cmd == 'version' then P.Print(string.format(CI.L.VERSION, P.VERSION)); return 'version' end
   B.Help()
   return 'help'
 end
@@ -74,8 +76,13 @@ function B.Start()
     if not S.IsOpen() then S.Open() end
     B.RegisterSlash()
   end)
+  P.On('PLAYER_ENTERING_WORLD', function(_, isInitialLogin, isReload)
+    if S.IsOpen() then WL.OnEnterWorld(isInitialLogin, isReload) end
+  end)
   P.On('PLAYER_REGEN_DISABLED', function() W.OnCombat(true) end)
   P.On('PLAYER_REGEN_ENABLED', function() W.OnCombat(false) end)
+  K.Start()
+  Tr.Start()
 end
 
 B.Start()

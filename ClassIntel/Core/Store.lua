@@ -1,10 +1,14 @@
 local ADDON, CI = ...
--- ClassIntel / Core / Store.lua                                                            (M1)
+-- ClassIntel / Core / Store.lua                                                            (M1, M2)
 --
 -- PURPOSE
 --   The saved data: ClassIntelCharDB, one file per character (## SavedVariablesPerCharacter, D-002 Q-08). No
 --   character keys, no names, no GUIDs. Format 1 (Requirements_v1.md section 6):
---     { version = 1, window = { x, y, w, h }, page = 'kit' }        (welcomeSeen, knownSpells... come in M2/M3)
+--     { version = 1, window = { x, y, w, h }, page = 'kit',
+--       welcomeSeen = true,                       -- M2: "Don't show this again" was ticked
+--       knownSpells = { [spellID] = true },       -- M2: for "New since last time"
+--       trainer = { level, rows = { { s = spellID, n = name, l = level, t = type } } } }   -- M2: the last trainer visit
+--   Only class, level and spell IDs and names: no character names, no GUIDs (NFR-08).
 --   A file of a newer format than this version knows is left untouched (read-only) and said once.
 
 CI = CI or {}
@@ -31,7 +35,7 @@ function S.Open()
   if v == nil then t.version = S.FORMAT; v = S.FORMAT end
   writable = v <= S.FORMAT
   if not writable then
-    P.Print('saved data is from a newer ClassIntel (format ' .. tostring(v) .. '); it is kept as it is and not changed.')
+    P.Print(string.format(CI.L.SAVED_NEWER, tostring(v)))
   end
   return writable
 end
@@ -47,13 +51,13 @@ function S.Window()
 end
 
 function S.SetWindow(g)
-  if not S.IsWritable() then return false, 'saved data is read-only' end
+  if not S.IsWritable() then return false, CI.L.SAVED_READONLY end
   db.window = { x = g.x, y = g.y, w = g.w, h = g.h }
   return true
 end
 
 function S.ResetWindow()
-  if not S.IsWritable() then return false, 'saved data is read-only' end
+  if not S.IsWritable() then return false, CI.L.SAVED_READONLY end
   db.window = nil
   return true
 end
@@ -67,6 +71,38 @@ end
 function S.SetPage(p)
   if not S.PAGES[p] or not S.IsWritable() then return false end
   db.page = p
+  return true
+end
+
+function S.WelcomeSeen() return db ~= nil and db.welcomeSeen == true end
+function S.SetWelcomeSeen(v)
+  if not S.IsWritable() then return false end
+  db.welcomeSeen = v and true or nil
+  return true
+end
+
+--- The spell IDs saved last time ({ [id] = true }), or nil when none were ever saved.
+function S.KnownSpells()
+  local k = db and db.knownSpells
+  if type(k) ~= 'table' then return nil end
+  return k
+end
+function S.SetKnownSpells(ids)
+  if not S.IsWritable() then return false end
+  local t = {}
+  for id in pairs(ids) do if type(id) == 'number' then t[id] = true end end
+  db.knownSpells = t
+  return true
+end
+
+function S.Trainer()
+  local t = db and db.trainer
+  if type(t) ~= 'table' then return nil end
+  return t
+end
+function S.SetTrainer(t)
+  if not S.IsWritable() then return false end
+  db.trainer = t
   return true
 end
 

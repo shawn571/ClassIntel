@@ -17,7 +17,22 @@ DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. Look: EmpireIntel Theme / Window 
 - `[?]` opens a short "How to read this" page and the glossary.
 - Footer: who you are, and the source label key. The window hides in combat and comes back after.
 
-## 1. First-run welcome (small, centred, 360 x 220)
+## 0. Home (D-011, 0.2.3-m2): replaces the welcome pop-up below
+
+```
+| ClassIntel   [Home] [My kit]                                     [x] |
+| (first run only) Welcome to ClassIntel. It explains your class ...   |
+| You are a level 24 Paladin.                                          |
+| Your talents point to: Retribution, set up for damage.               |
+| What's here:                                                         |
+| [ My kit ]  Start here: what each of your abilities is for.          |
+| Open ClassIntel any time with /classintel.                           |
+| (first run only) [ ] Don't show this again                           |
+| Paladin - Retribution - level 24                     Sources: game   |
+```
+The first tab; /classintel always opens here; one button per ready page with its plain line.
+
+## 1. First-run welcome (small, centred, 360 x 220) (replaced by Home, D-011)
 
 ```
 +-----------------------------------------------+
@@ -50,10 +65,13 @@ HEALING
 GROUP HELP
  [icon] Blessing of Might    Your (or a friend's) attacks hit harder.            game
 ---------------------------------------------------------------------------------------------
-Coming soon: <next spell> at 26, <next spell> at 28                                   game or guide
+Ready to learn at your trainer now: <spell>
+Coming soon: <next spell> at 26, <next spell> at 28                                   game (trainer)
 ```
 - Hover a row: the game's spell tooltip, then our line and its source.
-- NEW = learned since you last opened ClassIntel.
+- NEW = learned since you last played this character with ClassIntel.
+- Coming soon comes from your last class trainer visit (D-007); before one: "visit your class trainer once".
+- At most 7 rows on view; the mouse wheel scrolls; the role buttons filter (only roles you have are shown).
 - (Spell names above are placeholders for the layout; the real list comes from the spellbook, E-01.)
 
 ## 3. How to play right now

@@ -9,13 +9,21 @@ F.new(opts) -> W            opts (all optional):
   class = 'PALADIN', classLoc = 'Paladin', level = 24
   book = { { id, name, type = 1|2, passive, sub, line } }   the spellbook (default: a small Paladin book)
   known = { [id] = true }   extra IDs IsSpellKnown says yes to (default: every type-1 book entry)
-  talents = { { node, group, rank, spell } } | false        false: no trait config (below level 10)
+  talents = { { node, group, rank, spell } } | false        false: no trait config (below level 10); group may be a
+                             list of group IDs (a node in several groups, D-008)
   noModernBook = true       no C_SpellBook skill-line calls (forces the old spell-tab path)
   noApis = true             none of the C_ namespaces, no UnitStat / UnitDamage (every check must survive)
   timer = 'queue' | 'none'  C_Timer.After queues (W:flush runs them) or is missing
   itemLate = true            item stats are an empty table until W:loadItem() (then GET_ITEM_INFO_RECEIVED fires)
   oldItemStats = true        no C_Item.GetItemStats; the global GetItemStats only
   maxLevel = n               GetMaxPlayerLevel returns n (default: missing)
+  groups = { { groupID, displayName, orderIndex, skillLineID } }   the 3 display groups (default: Holy 1 / 594,
+                             Protection 2 / 267, Retribution 3 / 184; E-16 proved exactly 3 groups with these fields,
+                             D-009; the skill line numbers are the classic ones [assumed])
+  names = { [spellID] = name }   extra spell names (talent definitions)
+  race = { 'Human', 'Human', 1 } UnitRace's three values; stats = { [i] = { base, stat, pos, neg } }
+  form = n                   GetShapeshiftForm (default 0); target = { level, classification, maxHealth, player,
+                             creatureType }   the target (default: none)
 W:fire(event, ...)          sends an event to every frame registered for it
 W:flush()                   runs queued C_Timer callbacks
 W:slash(cmd, msg)           runs a slash command the way the chat box would
@@ -65,6 +73,7 @@ function F.new(opts)
   for _, b in ipairs(book) do names[b.id] = b.name end
   for id, n in pairs({ [635] = 'Holy Light', [19750] = 'Flash of Light', [20117] = 'Benediction', [20060] = 'Precision',
     [20262] = 'Divine Strength', [20925] = 'Holy Shield', [25780] = 'Righteous Fury' }) do names[id] = names[id] or n end
+  for id, n in pairs(opts.names or {}) do names[id] = n end
   local talents = opts.talents
   if talents == nil then talents = DEFAULT_TALENTS end
 
@@ -72,8 +81,24 @@ function F.new(opts)
   env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, s) table.insert(W.chat, s) end }
   env.SlashCmdList = {}
   env.UnitClass = function(u) if u == 'player' then return classLoc, class, 2 end end
-  env.UnitLevel = function(u) if u == 'player' then return level end end
-  env.UnitRace = function(u) if u == 'player' then return 'Human', 'Human' end end
+  local race = opts.race or { 'Human', 'Human', 1 }
+  env.UnitRace = function(u) if u == 'player' then return race[1], race[2], race[3] end end
+  W.form = opts.form or 0
+  env.GetShapeshiftForm = function() return W.form end
+  W.target = opts.target
+  env.UnitExists = function(u) if u == 'target' then return W.target ~= nil end return u == 'player' end
+  env.UnitLevel = function(u)
+    if u == 'player' then return level end
+    if u == 'target' and W.target then return W.target[1] end
+  end
+  env.UnitClassification = function(u) if u == 'target' and W.target then return W.target[2] end end
+  env.UnitIsPlayer = function(u) if u == 'player' then return true end; if u == 'target' and W.target then return W.target[4] == true end end
+  env.UnitCreatureType = function(u) if u == 'target' and W.target then return W.target[5] end end
+  env.UnitHealthMax = function(u)
+    if u == 'player' then return opts.maxHealth or 500 end
+    if u == 'target' and W.target then return W.target[3] end
+  end
+  env.UnitPowerMax = function(u, kind) if u == 'player' then return opts.maxMana or 400 end end
   env.UnitName = function(u) if u == 'player' then return F.NAME, nil end end
   env.GetRealmName = function() return F.REALM end
   env.UnitGUID = function(u) if u == 'player' then return F.GUID end end
@@ -128,7 +153,7 @@ function F.new(opts)
       GetTreeNodes = function(tree) local out = {}; for _, t in ipairs(talents or {}) do out[#out + 1] = t[1] end; return out end,
       GetNodeInfo = function(config, node)
         for _, t in ipairs(talents or {}) do
-          if t[1] == node then return { ID = node, ranksPurchased = t[3], activeRank = t[3], maxRanks = 5, groupIDs = { t[2] },
+          if t[1] == node then return { ID = node, ranksPurchased = t[3], activeRank = t[3], maxRanks = 5, groupIDs = type(t[2]) == 'table' and t[2] or { t[2] },
             activeEntry = { entryID = node * 10, rank = t[3] }, posX = 0, posY = 0 } end
         end
       end,
@@ -137,7 +162,9 @@ function F.new(opts)
         local node = (def - 1) / 10
         for _, t in ipairs(talents or {}) do if t[1] == node then return { spellID = t[4] } end end
       end,
-      GetGroupDisplayInfoByTreeID = function() return { { groupID = 1, name = 'Holy' }, { groupID = 2, name = 'Protection' }, { groupID = 3, name = 'Retribution' } } end,
+      GetGroupDisplayInfoByTreeID = function() return opts.groups or { { groupID = 1, displayName = 'Holy', orderIndex = 0, skillLineID = 594 },
+        { groupID = 2, displayName = 'Protection', orderIndex = 1, skillLineID = 267 },
+        { groupID = 3, displayName = 'Retribution', orderIndex = 2, skillLineID = 184 } } end,
       GetGroupCurrencyInfo = function(config, g) return { spent = 0 } end,
       GetTreeCurrencyInfo = function() return { { quantity = 0, spent = 14 } } end,
     }
@@ -158,7 +185,14 @@ function F.new(opts)
     env.GetInventoryItemLink = function(u, slot) if slot == 16 then return 'item:1' end end
     env.UnitDamage = function() return 30, 50 end
     env.UnitAttackSpeed = function() return 3.5 end
-    env.UnitStat = function(u, i) return 40 + i, 50 + i, 0, 0 end
+    env.UnitStat = function(u, i)
+      local st = opts.stats and opts.stats[i]
+      if st then return st[1], st[2], st[3], st[4] end
+      return 40 + i, 50 + i, 0, 0
+    end
+    env.GetCritChance = function() return 5.5 end
+    env.GetSpellCritChance = function(school) return 3 + (school or 0) / 10 end
+    env.GetDodgeChance = function() return 4.25 end
   end
   if opts.noModernBook and not opts.noApis then
     local tabs = { { 'General', {} }, { 'Paladin', {} } }
@@ -192,6 +226,8 @@ function F.new(opts)
     error('no slash command ' .. cmd)
   end
   function W:setLevel(l) level = l end
+  function W:setTarget(t) W.target = t; W:fire('PLAYER_TARGET_CHANGED') end
+  function W:setForm(n) W.form = n; W:fire('UPDATE_SHAPESHIFT_FORM') end
   function W:loadItem() W.itemLoaded = true; W:fire('GET_ITEM_INFO_RECEIVED', 1, true) end
   return W
 end

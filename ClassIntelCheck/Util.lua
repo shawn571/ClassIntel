@@ -8,7 +8,7 @@ local ADDON, NS = ...
 
 NS = NS or {}
 NS.env = NS.env or _G
-NS.VERSION = '0.1.3-m1'
+NS.VERSION = '0.2.3-m2'
 local unpack = unpack or table.unpack
 local function packN(...) return { n = select('#', ...), ... } end   -- table.maxn is gone in Lua 5.3
 
@@ -19,6 +19,13 @@ function NS.call(name, ...)
   local r = packN(pcall(f, ...))
   if not r[1] then return false, 'error: ' .. tostring(r[2]) end
   return true, unpack(r, 2, r.n)
+end
+
+--- The call's values when it worked, nothing when it failed (never its error text as a value; D-011 audit).
+function NS.val(name, ...)
+  local r = packN(NS.call(name, ...))
+  if not r[1] then return nil end
+  return unpack(r, 2, r.n)
 end
 
 --- Calls env[tableName][fnName] under pcall, the same way.

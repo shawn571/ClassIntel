@@ -27,7 +27,7 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - FR-KIT-3: Group the list by role tag; the player can filter by tag.
 - FR-KIT-4: Hover shows the game's own spell tooltip, and our plain line with its source label.
 - FR-KIT-5: "New since last time": abilities learned since the last open are marked (needs a list of known spell IDs per character in saved data; see section 6).
-- FR-KIT-6: "Coming soon": the next 1-3 abilities the class learns by level, with the level. Forever's spellbook lists no future spells [reported, D-004], so the levels come from the trainer window when the player has opened one (source **game**, E-15), else from our class table (source **guide**). A trainer service of type "unavailable" means the player's level is too low [reported, D-006]; its level comes from `GetTrainerServiceLevelReq` (source **game**).
+- FR-KIT-6: "Coming soon": the next 1-3 abilities the class learns by level, with the level. Forever's spellbook lists no future spells [reported, D-004], so the levels come from the trainer window when the player has opened one (source **game**, E-15), until then the page says "visit your class trainer once" (D-007: no class-table levels until a source for Forever's levels is named). A trainer service of type "unavailable" means the player's level is too low [reported, D-006]; its level comes from `GetTrainerServiceLevelReq` (source **game**). Known spells have level 0 at the trainer [reported, D-007], so My kit shows no learn level. Every read of one visit is combined, keyed by service type and spell ID, and saved when the window closes (D-007).
 
 ### FR-NOW - "How to play right now"
 - FR-NOW-1: A short priority list (3-7 lines) for the character's spec **at its current level**.
@@ -55,7 +55,7 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - FR-GEAR-5: The page says "estimate, guide-based" in its header.
 
 ### FR-WELCOME - First run
-- FR-WELCOME-1: On the first login with ClassIntel (per character), a small welcome shows: class, level, spec found (or "no spec yet, you get talents at level 10"), and one button per page; the right page is pre-selected [user].
+- FR-WELCOME-1: On the first login with ClassIntel (per character), a small welcome shows: class, level, spec found (or "no spec yet, you get talents at level 10"), and one button per page; the right page is pre-selected [user]. M2: My kit is lit at every level (How to play comes in M3, D-007). It shows itself at login (not after a /reload) until "Don't show this again" is ticked.
   - Below 10: My kit. 10 and up with a spec: How to play. 60: How to play, with the BiSIntel link.
 - FR-WELCOME-2: It never opens in combat; if login happens in combat it waits for combat end [inherited: Intel windows hide in combat].
 - FR-WELCOME-3: "Don't show again" (per character) and `/classintel welcome` to see it again.
@@ -73,6 +73,9 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - NFR-09 English only in v1 [assumed, as BiSIntel].
 - NFR-11 Events are hints, never proof (D-005): PLAYER_TALENT_UPDATE fired 3 times with no talent change [reported]. On a talent or spell event ClassIntel re-reads the spellbook and talents and compares with what it has; only a difference changes the pages.
 - NFR-10 Tests: headless tests on Lua 5.1 and 5.3 with a mock client (Plan M1).
+- NFR-12 Release rules (D-009, standing orders A-8): all player text in Core/Text.lua; a test fails on banned words (test package, probe, milestone names, TODO, reload, restart, debug, "group N", a class name in text shown to every class); a ready flag per page, unfinished pages hidden; the welcome tested on a class with no data; the release zip holds ClassIntel only; the user reviews one screenshot per screen on a supported and an unsupported class before any release.
+- NFR-14 Home and layout (D-011): Home is the first tab and where /classintel opens; the welcome is Home's first-run version. Every text wraps at a set width or fits one line; My kit shows one row per ability at its highest rank, rows grow to fit their line, and the list fills the window's height; tooltips open below buttons; the footer names only the sources shown.
+- NFR-13 Spec (D-009): read from points per display group (exactly 3, matched by skill line, then order); every other group ID is ignored; key-talent tags (Data/Specs.lua) say what the spec is set up for.
 
 ## 5. Out of scope for v1
 

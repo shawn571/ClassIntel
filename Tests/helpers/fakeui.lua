@@ -1,6 +1,7 @@
 --[[
 ClassIntel / Tests / helpers / fakeui.lua
-COPIED unchanged (except this header) from EmpireIntel Tests/helpers/fakeui.lua at commit cfaa3eb
+COPIED (changes: this header; M2: GameTooltip:SetSpellByID; M2 fix 1: FontString:GetStringHeight, a
+wrap estimate) from EmpireIntel Tests/helpers/fakeui.lua at commit cfaa3eb
 (shawn571/EmpireIntel, MIT, same author; THIRD_PARTY.md).
 
 A fake UI layer for the P2-4b window, on top of fakeclient.lua. Only the methods the window uses exist, as the game
@@ -31,7 +32,7 @@ function FU.install(W, opts)
   opts = opts or {}
   local env = W.env
   local ui = { made = {}, textures = {}, fonts = {}, shows = 0, templates = 0, moved = 0, sized = 0, registered = 0,
-    cursor = { 400, 300 }, tooltip = {}, special = {} }
+    cursor = { 400, 300 }, tooltip = {}, special = {}, everText = {}, everTip = {} }   -- every text and tooltip line ever set (release test)
   W.ui = ui
 
   local function region(o)
@@ -88,11 +89,20 @@ function FU.install(W, opts)
       if opts.noArialn and path == 'Fonts\\ARIALN.TTF' then return false end
       self.font = { path, size }; return true
     end
-    function f:SetText(s) self.text = s end
+    function f:SetText(s) self.text = s; if type(s) == 'string' then ui.everText[#ui.everText + 1] = s end end
     function f:GetText() return self.text end
     function f:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
     function f:SetJustifyH(j) self.justify = j end
     function f:SetWordWrap(v) self.wrap = v end
+    -- like the game: a wrapped string with a width is as many lines high as its text needs (an estimate)
+    function f:GetStringHeight()
+      local size = self.font and self.font[2] or 12
+      local n = type(self.text) == 'string' and #self.text or 0
+      if n == 0 then return 0 end
+      if self.wrap and self.w and self.w > 0 then return math.ceil(n * size * 0.55 / self.w) * (size + 2) end
+      return size + 2
+    end
+    function f:GetStringWidth() return (type(self.text) == 'string' and #self.text or 0) * ((self.font and self.font[2] or 12) * 0.55) end
     table.insert(ui.fonts, f)
     return f
   end
@@ -131,7 +141,7 @@ function FU.install(W, opts)
       f.text = ''
       function f:SetAutoFocus(v) self.autoFocus = v end
       function f:SetFont(path, size) self.font = { path, size }; return true end
-      function f:SetText(s) self.text = s end
+      function f:SetText(s) self.text = s; if type(s) == 'string' then ui.everText[#ui.everText + 1] = s end end
       function f:GetText() return self.text end
       function f:SetTextColor() end
       function f:SetFocus() self.focus = true end
@@ -168,8 +178,9 @@ function FU.install(W, opts)
     env.AddonCompartmentFrame = { RegisterAddon = function(_, info) ui.registered = ui.registered + 1; ui.compartment = info end }
   end
   env.GameTooltip = { SetOwner = function(_, owner, anchor) ui.tooltipOwner = owner; ui.tooltipAnchor = anchor; ui.tooltip = {} end,
-    ClearLines = function() ui.tooltip = {} end, AddLine = function(_, s) table.insert(ui.tooltip, s) end,
-    Show = function() ui.tooltipShown = true end, Hide = function() ui.tooltipShown = false end }
+    ClearLines = function() ui.tooltip = {}; ui.tooltipSpell = nil end, AddLine = function(_, s) table.insert(ui.tooltip, s); table.insert(ui.everTip, s) end,
+    Show = function() ui.tooltipShown = true end, Hide = function() ui.tooltipShown = false end,
+    SetSpellByID = function(_, id) ui.tooltipSpell = id end }
   env.SetPortraitTexture = function(tex, unit) if not opts.noPortrait and tex and unit == 'player' then tex.path = 'RTPortrait1' end end
   env.C_Texture = { GetAtlasInfo = function(name) if ATLASES[name] then return { width = 64, height = 64 } end end }
   env.C_ClassColor = { GetClassColor = function(c) local x = COLORS[c]; if x then return { r = x[1], g = x[2], b = x[3], GetRGB = function() end } end end }

@@ -1,13 +1,22 @@
 ## Interface: 16001
 ## Title: ClassIntel
-## Notes: What your class's abilities are for, and how to play it at your level. Test package M1 (window only).
-## Version: 0.1.3-m1
+## Notes: What your class's abilities are for, in plain words.
+## Version: 0.2.3-m2
 ## SavedVariablesPerCharacter: ClassIntelCharDB
 
+Core/Text.lua
 Platform/Platform.lua
 Platform/UI.lua
+Platform/Game.lua
 UI/Theme.lua
 Core/Store.lua
+Data/Specs.lua
+Data/Paladin.lua
+Core/Glossary.lua
+Core/Kit.lua
+Core/Trainer.lua
 UI/Table.lua
 UI/Window.lua
+UI/KitPage.lua
+UI/Home.lua
 Core/Boot.lua
