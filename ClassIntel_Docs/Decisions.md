@@ -66,3 +66,14 @@ What it means:
 - E-12 "pass or fail per event", with n/a where the event's cause has not happened yet (from the audit: an event not triggered yet is not a failure). Causes: SPELLS_CHANGED at every login; PLAYER_LEVEL_UP when the level rose; LEARNED_SPELL_IN_SKILL_LINE when the spell count rose; PLAYER_EQUIPMENT_CHANGED when the main-hand item changed; the three talent events when the talent points changed, where one seen is enough for the other two (which one Forever sends is what we want to learn). The overall E-12 is fail if any event fails.
 - Run reasons: priority command > login > level up > trainer > talents; each run lists its `triggers`; talent events within 10 s after a level-up run make no run of their own.
 - E-15: read 1.5 s after TRAINER_SHOW, once per visit (again after TRAINER_CLOSED); the "unavailable" filter is read, never changed (approach informed by GoldIntel Ev.ReadTrainer, MIT). `BuyTrainerService` and `SetTrainerServiceTypeFilter` are on the static forbidden list.
+
+## D-005 (the user, 2026-12-19): 0.1.2-m1 results on the level 60 Paladin (runs 8 and 9)
+
+The user's words (the reply they sent): "0.1.2-m1 on the level 60 Paladin, my reviewer read the file: E-07 n/a at the cap, ok. E-10 direct, ok. E-12 per event, ok. E-15 pass: 6 services, all with spell ID, name and required level. Notes: (1) the "category" field is an icon file ID, not a category; rename it or map it. (2) No rank is recorded; "sub" holds the service type. Record the rank text if the API gives one. (3) At 60, all 6 were "unavailable" (talent or book spells?), so "unavailable" may not mean "later level"; check against the Druid run before designing "coming soon". (4) PLAYER_TALENT_UPDATE fired 3 times with no talent change; ClassIntel must re-read and compare, never trust the event. Fold these in without a new package unless you find a blocker. Druid trainer and level 10 results to follow. Don't start M2."
+
+Also from the user's message: "The trainer check (E-15) works: the game gives each spell's level directly." Examples [reported]: Holy Shock at 48 and 56, Light's Vigil at 50 and 60, Greater Blessing of Might and of Wisdom at 60. Still untested (need the Druid): a low-level trainer visit, the "level up" run label, a talent point at 10.
+
+### Claude, within D-005
+- No blocker found, so no new package: the branch stays the same code as the installed 0.1.2-m1, and the probe fixes below wait for the next package (TODO.md).
+- Side effect for reading the Druid file: 0.1.2-m1 skips header rows by the 3rd return (an icon), so header rows (for example a talent-tree name) are saved as services with `sub = "header"`. Skip those rows when reading; nothing is lost.
+- ClassIntel rule (Requirements NFR-11): talent and spell events only mean "maybe changed"; ClassIntel re-reads and compares.

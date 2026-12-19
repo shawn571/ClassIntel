@@ -71,6 +71,7 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - NFR-07 Robust: every client call in `pcall`; a missing API shows "can't read this on your client" instead of an error, plus an `UNEXPECTED` line (standing orders section 7).
 - NFR-08 Privacy: no names, GUIDs, account names in the repo [user]; saved data holds only class, level, spec and spell IDs per character key.
 - NFR-09 English only in v1 [assumed, as BiSIntel].
+- NFR-11 Events are hints, never proof (D-005): PLAYER_TALENT_UPDATE fired 3 times with no talent change [reported]. On a talent or spell event ClassIntel re-reads the spellbook and talents and compares with what it has; only a difference changes the pages.
 - NFR-10 Tests: headless tests on Lua 5.1 and 5.3 with a mock client (Plan M1).
 
 ## 5. Out of scope for v1
