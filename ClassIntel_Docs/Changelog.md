@@ -10,3 +10,6 @@
 
 ## 0.1.2-m1 (2026-12-19)
 - ClassIntelCheck: E-07 uses Forever's cap (60) and falls back to the class table (guide) below it; new E-15 reads the trainer window's spells and levels; E-12 gives pass / fail / n/a per event; a level-up run keeps its "level up" reason and lists every event that triggered it.
+
+## 0.1.3-m1 (2026-12-19)
+- ClassIntelCheck E-15: stores every trainer row (was cut at 80), header rows included; fields named as observed (name, service type, icon ID) plus rank text and the raw returns; filters read at every read, with when and why; read again when the window changes while open.

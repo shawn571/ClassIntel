@@ -272,38 +272,109 @@ T.describe('ClassIntelCheck: E-12 per event (M1 fix 2, bug 4)', function()
   end)
 end)
 
+-- the trainer as observed on 1.60.1 (D-005): GetTrainerServiceInfo -> name, service type, icon file ID
 local function trainer(W, list, opts)
   opts = opts or {}
+  W.filters = opts.filters or { available = true, unavailable = true, used = false }
   W.env.GetNumTrainerServices = function() return W.trainerOpen and #list or 0 end
-  W.env.GetTrainerServiceInfo = function(i) local s = list[i]; if s then return s[1], s[2], s[3] end end
+  W.env.GetTrainerServiceInfo = function(i) local s = list[i]; if s then return s[1], s[2], s[3], s[2] == 'header' end end
   if not opts.noLevel then W.env.GetTrainerServiceLevelReq = function(i) return list[i] and list[i][4] end end
-  W.env.GetTrainerServiceTypeFilter = function(f) return f ~= 'used' end
+  W.env.GetTrainerServiceTypeFilter = function(f) return W.filters[f] end
   W.env.SetTrainerServiceTypeFilter = function() W.calls.setFilter = true end
   W.env.BuyTrainerService = function() W.calls.bought = true end
+  W.env.C_TooltipInfo = { GetTrainerService = function(i) local s = list[i]; if s and s[5] then return { id = s[5], type = 1 } end end }
+  local sub = W.env.C_Spell.GetSpellSubtext
+  W.env.C_Spell.GetSpellSubtext = function(id) if id == 8936 then return 'Rank 2' end; if id == 774 then return '' end; return sub(id) end
 end
-local SERVICES = { { 'Druid', nil, 'header' }, { 'Moonfire', 'Rank 2', 'available', 10 }, { 'Rejuvenation', 'Rank 1', 'unavailable', 4 },
-  { 'Wrath', 'Rank 2', 'used', 6 } }
+local SERVICES = { { 'Balance', 'header', 'nil' }, { 'Moonfire', 'available', 136096, 10, 8921 }, { 'Rejuvenation', 'unavailable', 136081, 4, 774 },
+  { 'Regrowth', 'used', 136085, 12, 8936 } }
 
-T.describe('ClassIntelCheck: E-15 the trainer window (M1 fix 2)', function()
+local function visit(opts, list)
+  local W = F.new(); trainer(W, list or SERVICES, opts)
+  F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+  W.trainerOpen = true
+  W:fire('TRAINER_SHOW'); W:flush()
+  return W, W.env.ClassIntelCheckDB
+end
+
+T.describe('ClassIntelCheck: E-15 the trainer window', function()
   T.it('no trainer open: n/a in every run', function()
     local W = F.new(); trainer(W, SERVICES)
     F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
     T.eq(W.env.ClassIntelCheckDB.runs[1].results.E15.status, 'n/a')
   end)
-  T.it('the trainer opens: one run 1.5 s later with each service, category and level; filter read, never set; nothing bought', function()
-    local W = F.new(); trainer(W, SERVICES)
-    F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
-    W.trainerOpen = true
-    W:fire('TRAINER_SHOW'); W:fire('TRAINER_SHOW'); W:flush()
-    local db = W.env.ClassIntelCheckDB
+  T.it('one run 1.5 s after the window opens, once per visit; filter read, never set; nothing bought', function()
+    local W, db = visit()
     T.eq(#db.runs, 2); T.eq(db.runs[2].reason, 'trainer')
     local e = db.runs[2].results.E15
-    T.eq(e.status, 'pass'); T.eq(#e.services, 3); T.eq(e.withLevel, 3)
-    T.eq(e.services[2].n, 'Rejuvenation'); T.eq(e.services[2].level, 4); T.eq(e.services[2].cat, 'unavailable')
-    T.eq(e.filter.unavailable, true); T.eq(e.filter.used, false)
+    T.eq(e.status, 'pass'); T.eq(e.read.trigger, 'trainer')
     T.isnil(W.calls.setFilter); T.isnil(W.calls.bought)
-    W:fire('TRAINER_SHOW'); W:flush(); T.eq(#db.runs, 2)            -- once per visit
+    W:fire('TRAINER_SHOW'); W:flush(); T.eq(#db.runs, 2)
     W:fire('TRAINER_CLOSED'); W:fire('TRAINER_SHOW'); W:flush(); T.eq(#db.runs, 3)
+  end)
+  T.it('fields as observed: name, service type, icon ID, raw values, spell ID, level, rank text (0.1.3-m1)', function()
+    local _, db = visit()
+    local sv = db.runs[2].results.E15.services
+    T.eq(sv[2].name, 'Moonfire'); T.eq(sv[2].type, 'available'); T.eq(sv[2].icon, 136096); T.eq(sv[2].level, 10); T.eq(sv[2].id, 8921)
+    T.eq(sv[2].raw[1], 'Moonfire'); T.eq(sv[2].raw[2], 'available'); T.eq(sv[2].raw[3], 136096); T.eq(sv[2].raw[4], false)
+    T.eq(sv[4].rank, 'Rank 2'); T.eq(sv[3].rank, 'no rank')
+    T.isnil(sv[2].cat); T.isnil(sv[2].sub)
+    T.eq(db.runs[2].results.E15.types.unavailable, 1)
+  end)
+  T.it('header rows are stored, flagged, and not counted as spells', function()
+    local _, db = visit()
+    local e = db.runs[2].results.E15
+    T.eq(e.services[1].header, true); T.eq(e.services[1].name, 'Balance'); T.isnil(e.services[1].level)
+    T.eq(e.headers, 1); T.eq(e.withLevel, 3)
+  end)
+  T.it('every row is stored: 95 rows give 95, complete (D-006 bug 1: 0.1.2-m1 stopped at 80)', function()
+    local list = {}
+    for i = 1, 95 do list[i] = (i % 10 == 1) and { 'Tree ' .. i, 'header', 'nil' } or { 'Spell ' .. i, 'unavailable', 100 + i, 20 + i, 1000 + i } end
+    local _, db = visit(nil, list)
+    local e = db.runs[2].results.E15
+    T.eq(e.count, 95); T.eq(e.stored, 95); T.eq(#e.services, 95); T.eq(e.complete, true); T.eq(e.headers, 10)
+    T.isnil(e.truncated)
+  end)
+  T.it('a broken count above the guard is cut and says so', function()
+    local list = {}
+    for i = 1, 1005 do list[i] = { 'S' .. i, 'unavailable', 1, 30 } end
+    local _, db = visit(nil, list)
+    local e = db.runs[2].results.E15
+    T.eq(e.stored, 1000); T.eq(e.truncated, 5); T.eq(e.complete, false)
+  end)
+  T.it('a filter ticked during the visit is read again on TRAINER_UPDATE (D-006 bug 2)', function()
+    local W, db = visit()
+    T.eq(db.runs[2].results.E15.filter.used.on, false)
+    W.filters.used = true
+    W:fire('TRAINER_UPDATE'); W:fire('TRAINER_UPDATE'); W:flush()       -- one re-read per burst
+    local e = db.runs[2].results.E15
+    T.eq(#db.runs, 2)
+    T.eq(e.filter.used.on, true); T.eq(e.read.trigger, 'TRAINER_UPDATE')
+    T.eq(#e.reads, 1); T.eq(e.reads[1].filter.used.on, false); T.eq(e.reads[1].trigger, 'trainer')
+  end)
+  T.it('filter values 1 / nil read as on / off, raw kept', function()
+    local _, db = visit({ filters = { available = 1, unavailable = 1 } })
+    local f = db.runs[2].results.E15.filter
+    T.eq(f.available.on, true); T.eq(f.available.raw, 1); T.eq(f.used.on, false); T.eq(f.used.raw, 'nil')
+  end)
+  T.it('TRAINER_UPDATE with no visit, or after the window closed, changes nothing', function()
+    local W = F.new(); trainer(W, SERVICES)
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    T.falsy(NS.Run.TrainerChanged())
+    local W2, db = visit()
+    W2:fire('TRAINER_UPDATE'); W2.trainerOpen = false; W2:flush()     -- closed before the re-read
+    T.eq(db.runs[2].results.E15.status, 'pass'); T.isnil(db.runs[2].results.E15.reads)
+    W2:fire('TRAINER_CLOSED'); W2:fire('TRAINER_UPDATE'); W2:flush()
+    T.isnil(db.runs[2].results.E15.reads)
+  end)
+  T.it('a row whose call raises is stored with the error', function()
+    local W = F.new(); trainer(W, SERVICES)
+    local info = W.env.GetTrainerServiceInfo
+    W.env.GetTrainerServiceInfo = function(i) if i == 3 then error('boom') end; return info(i) end
+    F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    W.trainerOpen = true; W:fire('TRAINER_SHOW'); W:flush()
+    local e = W.env.ClassIntelCheckDB.runs[2].results.E15
+    T.eq(e.stored, 4); T.eq(e.errors, 1); T.truthy(e.services[3].error:find('boom', 1, true))
   end)
   T.it('no GetTrainerServiceLevelReq: fallback; no GetNumTrainerServices: fail', function()
     local W = F.new(); trainer(W, SERVICES, { noLevel = true }); W.trainerOpen = true
@@ -311,5 +382,17 @@ T.describe('ClassIntelCheck: E-15 the trainer window (M1 fix 2)', function()
     T.eq(W.env.ClassIntelCheckDB.runs[1].results.E15.status, 'fallback')
     local _, _, db = session()
     T.eq(db.runs[1].results.E15.status, 'fail')
+  end)
+end)
+
+T.describe('ClassIntelCheck: E-15 audit', function()
+  T.it('the list was empty at the first read: TRAINER_UPDATE fills the visit run', function()
+    local W = F.new(); trainer(W, SERVICES)
+    F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    W:fire('TRAINER_SHOW'); W:flush()                    -- trainerOpen still false: 0 services
+    local db = W.env.ClassIntelCheckDB
+    T.eq(db.runs[2].results.E15.status, 'n/a')
+    W.trainerOpen = true; W:fire('TRAINER_UPDATE'); W:flush()
+    T.eq(db.runs[2].results.E15.status, 'pass'); T.eq(db.runs[2].results.E15.stored, 4)
   end)
 end)

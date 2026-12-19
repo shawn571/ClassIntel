@@ -77,3 +77,14 @@ Also from the user's message: "The trainer check (E-15) works: the game gives ea
 - No blocker found, so no new package: the branch stays the same code as the installed 0.1.2-m1, and the probe fixes below wait for the next package (TODO.md).
 - Side effect for reading the Druid file: 0.1.2-m1 skips header rows by the 3rd return (an icon), so header rows (for example a talent-tree name) are saved as services with `sub = "header"`. Skip those rows when reading; nothing is lost.
 - ClassIntel rule (Requirements NFR-11): talent and spell events only mean "maybe changed"; ClassIntel re-reads and compares.
+
+## D-006 (the user, 2026-12-19): Rogue results on 0.1.2-m1, two trainer bugs, package 0.1.3-m1
+
+The user's words: "Rogue test on 0.1.2-m1 (level 18→19), read by my reviewer: level-up label pass (triggers PLAYER_TALENT_UPDATE+PLAYER_LEVEL_UP → "level up"); talents pass (unspent true then false, TRAIT_CONFIG_UPDATED); E-14 pass (117 fights, 0 blocked/forbidden). E-15: on the first visit, 74 unavailable were all above the player's level and 6 available were at or below it; later visits had 80 unavailable, all above. So "unavailable" means level too low, and "Coming soon" can use GetTrainerServiceLevelReq labelled game (the Paladin's level ≤60 unavailables were talent spells). Bugs: (1) the trainer reported 95 then 89 services but every run stored exactly 80, and no header rows; find the cap or filter and store every row. (2) filter.used was false although I ticked Already known; read the filters at each run, not only at TRAINER_SHOW, or record when they were read. Fix both with regression tests, together with the queued trainer-field changes (name, service type, icon ID, rank text, raw values), as 0.1.3-m1, and audit the E-15 code. After my retest, I'll decide on merging M1. Don't start M2."
+
+### Claude, within D-006
+- Bug 1 cause: the probe's own guard `MAX_SERVICES = 80`. Now 1000, every row stored (headers too, flagged `header`), and `complete` / `truncated` say whether the list was whole.
+- Bug 2: filters are read at every E-15 read, and each read records `read.trigger` and `read.at`. A `TRAINER_UPDATE` while the window is open (a filter ticked) reads E-15 again 0.5 s later; earlier reads stay in `reads` (up to 20).
+- Fields: `name`, `type` (2nd return), `icon` (3rd return, icon file ID), `level`, `spell`, `rank` (C_Spell.GetSpellSubtext, else `no rank`), `raw` (first 6 returns).
+- Audit: if the list was still empty 1.5 s after the window opened, the visit now still gets the re-read on TRAINER_UPDATE; a row whose call raises is stored with its error; the E-01 spellbook guard also says when it cut the list.
+- "Coming soon" (FR-KIT-6) uses `GetTrainerServiceLevelReq`, labelled game, for "unavailable" spells.

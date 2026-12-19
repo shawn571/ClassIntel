@@ -61,7 +61,7 @@ local function bookModern()
       end
     end
   end
-  return { lines = lines, entries = entries, bank = bank }
+  return { lines = lines, entries = entries, bank = bank, truncated = #entries >= MAX_BOOK or nil }
 end
 
 local function bookOld()
@@ -363,40 +363,81 @@ function C.E11()
 end
 
 ---------------------------------------------------------------------------
--- E-15 the trainer window: services, their category and level required
+-- E-15 the trainer window: services, name, service type, icon ID, level required, spell ID, rank text, raw values
 -- Approach informed by GoldIntel Platform/Evidence.lua Ev.ReadTrainer (MIT, same author): the filter is read, never
 -- changed (with "unavailable" off, spells for later levels are hidden). Nothing is bought.
 ---------------------------------------------------------------------------
 
-C.MAX_SERVICES = 80
+-- Every row is stored (0.1.2-m1 stopped at 80 and dropped headers: the Rogue's trainer listed 95 and 89, D-006).
+-- C.MAX_SERVICES only guards against a broken count; reaching it is said (`truncated`), never silent.
+C.MAX_SERVICES = 1000
+C.FILTERS = { 'available', 'unavailable', 'used' }
 
-function C.E15()
+-- a filter as read: on = true / false, raw = what the call returned ('nil' when it returned nothing, 'n/a' when it
+-- failed). Read at every E-15 read, so a tick changed during the visit is seen at the next read (D-006 bug 2).
+local function readFilters()
+  local out = {}
+  for _, f in ipairs(C.FILTERS) do
+    local ok, v = NS.call('GetTrainerServiceTypeFilter', f)
+    if not ok then out[f] = { on = 'n/a', raw = 'n/a' }
+    else out[f] = { on = (v == true or v == 1), raw = v == nil and 'nil' or v } end
+  end
+  return out
+end
+C.ReadTrainerFilters = readFilters
+
+--- E-15. trigger: what caused this read ('trainer', 'TRAINER_UPDATE', 'command', ...).
+--- GetTrainerServiceInfo returns, as observed on 1.60.1 (D-005): 1st name, 2nd service type (available /
+--- unavailable / used / header), 3rd icon file ID; every return is kept in `raw` too. Rank text: C_Spell.GetSpellSubtext
+--- of the row's spell ID (the trainer gives none, D-005).
+function C.E15(trigger)
   if not NS.has('GetNumTrainerServices') then return { status = 'fail', why = 'GetNumTrainerServices missing' } end
   local ok, n = NS.call('GetNumTrainerServices')
   if not ok then return { status = 'fail', why = 'GetNumTrainerServices: ' .. tostring(n) } end
   n = tonumber(n) or 0
-  local r = { path = 'GetNumTrainerServices + GetTrainerServiceInfo + GetTrainerServiceLevelReq', count = n, filter = {},
+  local okT, t = NS.call('GetTime')
+  local r = { path = 'GetNumTrainerServices + GetTrainerServiceInfo + GetTrainerServiceLevelReq', count = n,
+    filter = readFilters(), read = { trigger = trigger or 'run', at = okT and t or nil },
     hasLevelReq = NS.has('GetTrainerServiceLevelReq'), hasTooltipInfo = NS.has('C_TooltipInfo', 'GetTrainerService') }
-  for _, f in ipairs({ 'available', 'unavailable', 'used' }) do r.filter[f] = NS.orNA(NS.call('GetTrainerServiceTypeFilter', f)) end
   if n == 0 then r.status, r.why = 'n/a', 'no trainer window open (or it lists nothing)'; return r end
-  local services, withLevel, categories = {}, 0, {}
-  for i = 1, math.min(n, C.MAX_SERVICES) do
-    local okI, name, sub, category = NS.call('GetTrainerServiceInfo', i)
-    if okI and category ~= 'header' then
-      local _, lvl = NS.call('GetTrainerServiceLevelReq', i)
-      local svc = { i = i, n = name, sub = sub, cat = category, level = tonumber(lvl) }
-      if r.hasTooltipInfo then
-        local okT, data = NS.callIn('C_TooltipInfo', 'GetTrainerService', i)
-        if okT and type(data) == 'table' then svc.id = data.id; svc.tipType = data.type end
+  local services, withLevel, types, headers, errors = {}, 0, {}, 0, 0
+  local last = math.min(n, C.MAX_SERVICES)
+  for i = 1, last do
+    local packed = NS.pack(NS.call('GetTrainerServiceInfo', i))
+    local svc = { i = i }
+    if not packed.ok then
+      svc.error = tostring(packed[1]); errors = errors + 1
+    else
+      svc.raw = {}
+      for k = 1, 6 do svc.raw[k] = packed[k] == nil and 'nil' or packed[k] end
+      svc.name = packed[1] ~= 'nil' and packed[1] or nil
+      svc.type = packed[2] ~= 'nil' and packed[2] or nil
+      svc.icon = packed[3] ~= 'nil' and packed[3] or nil
+      svc.header = (svc.type == 'header' or svc.icon == 'header') or nil
+      if svc.header then
+        headers = headers + 1
+      else
+        local okL, lvl = NS.call('GetTrainerServiceLevelReq', i)
+        svc.level = okL and tonumber(lvl) or nil
+        if r.hasTooltipInfo then
+          local okTip, data = NS.callIn('C_TooltipInfo', 'GetTrainerService', i)
+          if okTip and type(data) == 'table' then svc.id = data.id; svc.tipType = data.type end
+        end
+        if type(svc.id) == 'number' then
+          local okR, rank = NS.callIn('C_Spell', 'GetSpellSubtext', svc.id)
+          if okR and type(rank) == 'string' and rank ~= '' then svc.rank = rank else svc.rank = 'no rank' end
+        end
+        if svc.level then withLevel = withLevel + 1 end
       end
-      if svc.level then withLevel = withLevel + 1 end
-      categories[tostring(category)] = (categories[tostring(category)] or 0) + 1
-      services[#services + 1] = svc
+      types[tostring(svc.type)] = (types[tostring(svc.type)] or 0) + 1
     end
+    services[#services + 1] = svc
   end
-  r.services, r.withLevel, r.categories = services, withLevel, categories
+  r.services, r.stored, r.withLevel, r.types, r.headers, r.errors = services, #services, withLevel, types, headers, errors
+  r.complete = (#services == n)
+  if n > C.MAX_SERVICES then r.truncated = n - C.MAX_SERVICES end
   if withLevel > 0 then r.status = 'pass'
-  elseif #services > 0 then r.status, r.why = 'fallback', 'services listed but no level required'
+  elseif #services > headers then r.status, r.why = 'fallback', 'services listed but no level required'
   else r.status, r.why = 'fail', 'no service could be read' end
   return r
 end

@@ -104,3 +104,11 @@ T.describe('static: /reload is enough (D-003)', function()
     for _, f in ipairs(SHIPPED) do T.falsy(read(root .. '/' .. f):lower():find('restart', 1, true), f .. ' says restart') end
   end)
 end)
+
+T.describe('static: trainer fields (D-005 / D-006)', function()
+  T.it('the probe never calls a trainer field "category" (it is the icon ID)', function()
+    for _, f in ipairs({ 'ClassIntelCheck/Checks.lua', 'ClassIntelCheck/Run.lua' }) do
+      T.falsy(read(root .. '/' .. f):find('category', 1, true), f .. ' says category')
+    end
+  end)
+end)

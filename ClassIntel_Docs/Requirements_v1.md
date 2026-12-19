@@ -27,7 +27,7 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - FR-KIT-3: Group the list by role tag; the player can filter by tag.
 - FR-KIT-4: Hover shows the game's own spell tooltip, and our plain line with its source label.
 - FR-KIT-5: "New since last time": abilities learned since the last open are marked (needs a list of known spell IDs per character in saved data; see section 6).
-- FR-KIT-6: "Coming soon": the next 1-3 abilities the class learns by level, with the level. Forever's spellbook lists no future spells [reported, D-004], so the levels come from the trainer window when the player has opened one (source **game**, E-15), else from our class table (source **guide**).
+- FR-KIT-6: "Coming soon": the next 1-3 abilities the class learns by level, with the level. Forever's spellbook lists no future spells [reported, D-004], so the levels come from the trainer window when the player has opened one (source **game**, E-15), else from our class table (source **guide**). A trainer service of type "unavailable" means the player's level is too low [reported, D-006]; its level comes from `GetTrainerServiceLevelReq` (source **game**).
 
 ### FR-NOW - "How to play right now"
 - FR-NOW-1: A short priority list (3-7 lines) for the character's spec **at its current level**.

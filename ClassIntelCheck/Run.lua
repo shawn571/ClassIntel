@@ -114,7 +114,9 @@ function R.RunAll(reason)
   for k, v in pairs(R.combat) do cb[k] = v end
   cb.status = (R.combat.blocked + R.combat.forbidden == 0) and (R.combat.starts > 0 and 'pass' or 'not yet (no combat seen)') or 'fail'
   res.E14 = cb
-  safe('E15', C.E15)
+  safe('E15', C.E15, reason)
+  -- the visit's run: also when the list was still empty 1.5 s after TRAINER_SHOW (a TRAINER_UPDATE then fills it)
+  if reason == 'trainer' or (res.E15.status ~= 'n/a' and res.E15.status ~= 'fail') then R.trainerRun = run end
   if reason == 'level up' then R.MarkLevelUpRun() end
   run.discover = C.Discover()
   local d = db()
@@ -168,6 +170,33 @@ function R.MarkLevelUpRun()
   if not ok then R.quietTalents = nil end
 end
 
+--- The trainer window changed while open (a filter ticked, a spell learned): E-15 is read again 0.5 s later and
+--- replaces the visit run's E-15; `reads` keeps a short line for every earlier read (D-006 bug 2).
+R.MAX_TRAINER_READS = 20
+function R.TrainerChanged()
+  if not R.trainerRun or R.trainerPending then return false end
+  R.trainerPending = true
+  local function go()
+    R.trainerPending = nil
+    local run = R.trainerRun
+    if not run then return end
+    local before = run.results.E15
+    local ok, again = pcall(C.E15, 'TRAINER_UPDATE')
+    if not ok then again = { status = 'fail', why = 'check raised: ' .. tostring(again) } end
+    if again.status == 'n/a' then return end            -- the window closed meanwhile: keep the last full read
+    local reads = before.reads or {}
+    reads[#reads + 1] = { trigger = before.read and before.read.trigger, at = before.read and before.read.at, count = before.count,
+      stored = before.stored, filter = before.filter }
+    while #reads > R.MAX_TRAINER_READS do table.remove(reads, 1) end
+    again.reads = reads
+    run.results.E15 = again
+    R.Summarize(run)
+  end
+  local ok = NS.callIn('C_Timer', 'After', 0.5, go)
+  if not ok then go() end
+  return true
+end
+
 local function later(sec, reason, event)
   R.triggers[#R.triggers + 1] = event or reason
   if R.pending then                          -- one run per burst; keep the most important reason
@@ -189,8 +218,10 @@ function R.OnEvent(_, event, a1, a2)
     if R.loggedIn and not R.quietTalents then later(3, 'talents', event) end
   elseif event == 'TRAINER_SHOW' then
     if not R.trainerRead then R.trainerRead = true; later(1.5, 'trainer', event) end
+  elseif event == 'TRAINER_UPDATE' then
+    R.TrainerChanged()
   elseif event == 'TRAINER_CLOSED' then
-    R.trainerRead = nil
+    R.trainerRead, R.trainerRun = nil, nil
   elseif event == 'ADDON_ACTION_BLOCKED' or event == 'ADDON_ACTION_FORBIDDEN' then
     if a1 == 'ClassIntel' or a1 == 'ClassIntelCheck' then
       if event == 'ADDON_ACTION_BLOCKED' then R.combat.blocked = R.combat.blocked + 1 else R.combat.forbidden = R.combat.forbidden + 1 end
@@ -230,7 +261,7 @@ function R.Start()
   if not ok or not f then NS.print('UNEXPECTED: CreateFrame failed; the checks cannot run'); return false end
   R.frame = f
   for _, e in ipairs(R.EVENTS) do R.counts[e] = 0; pcall(f.RegisterEvent, f, e) end
-  for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'TRAINER_SHOW', 'TRAINER_CLOSED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED' }) do
+  for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'TRAINER_SHOW', 'TRAINER_UPDATE', 'TRAINER_CLOSED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED' }) do
     pcall(f.RegisterEvent, f, e)
   end
   pcall(f.SetScript, f, 'OnEvent', R.OnEvent)
