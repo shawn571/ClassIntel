@@ -31,3 +31,5 @@
 - ClassIntelCheck: E-16 saves each group's skill line and each node's groups three ways; each run saves the race; new E-17 (stats, health, mana, crit, dodge, form) with one stats record per class, race, level and form; target mob records.
 - Release rules (standing orders A-8): banned-word tests, ready flags, `tools/build_package.py --release`.
 
+## 0.2.2-alpha1 (2026-12-19)
+- First CurseForge alpha (D-010): the 0.2.2-m2 code, built with `--release` (ClassIntel only). Player changelog: Release/CHANGELOG_0.2.2-alpha1.md.

@@ -189,3 +189,12 @@ Record all of this with my words in Decisions.md. Send one fix package with regr
 - **Release rules (point 4):** built as Part A item 8 says. Reading of (a): one file for UI text; class facts stay in Data and pass the same test. Reading of (c): not-ready pages are hidden in every build, test and release alike, so a test package shows what a release would.
 - **Probe (point 6):** E-17 runs with every run (login, level up, talents, trainer, command); a stats record per class:race:level:form is kept outside the 12 runs (at most 300); a shapeshift saves a record in that form and its difference from no form at the same level; a target that is not a player saves level, classification, max health and creature type, once per kind, at most 50. Nothing else about the target.
 - **Points 7 and 8** are recorded only. The Talent plan Phase 0 is queued in TODO.md after M2 approval; no Talent plan work was done.
+
+## D-010 (the user, 2026-12-19): CurseForge alpha 0.2.2-alpha1 from the M2 branch, A-8(f) skipped for this alpha only
+
+The user's words: "Cut a CurseForge alpha now from the current M2 branch: version 0.2.2-alpha1, built with python3 tools/build_package.py --release (ClassIntel only, no ClassIntelCheck). I'm skipping the A-8(f) screenshot review for this alpha only, because it's for testers in a private channel. Record that with my words in Decisions.md. Run all tests and --check, commit, push, and reply with one line: the zip's path in the repo (or attach it), its sha256, and the changelog file. Don't merge to main and don't start M3."
+
+### Claude, within D-010
+- A-8(f) still applies to every later release; this exception covers 0.2.2-alpha1 only.
+- ClassIntelCheck carries the same version number (0.2.2-alpha1), so the test package still builds; it is not in the alpha zip.
+- The zip is built into `dist/` (not committed: `dist/` is ignored) and attached in chat. Changelog: `ClassIntel_Docs/Release/CHANGELOG_0.2.2-alpha1.md`.

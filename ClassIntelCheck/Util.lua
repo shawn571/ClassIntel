@@ -8,7 +8,7 @@ local ADDON, NS = ...
 
 NS = NS or {}
 NS.env = NS.env or _G
-NS.VERSION = '0.2.2-m2'
+NS.VERSION = '0.2.2-alpha1'
 local unpack = unpack or table.unpack
 local function packN(...) return { n = select('#', ...), ... } end   -- table.maxn is gone in Lua 5.3
 
