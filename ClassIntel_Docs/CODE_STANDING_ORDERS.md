@@ -19,6 +19,21 @@ Part B is EmpireIntel's `EmpireIntel_Docs/CODE_STANDING_ORDERS.md` (v1.5.0, shaw
    - Look: reuse EmpireIntel's `UI/Theme.lua`, `UI/Window.lua`, `UI/Table.lua` (MIT, same author), credited in THIRD_PARTY.md.
    - Lean sessions: compact reports go to `ClassIntel_Docs/Reports/`; the chat reply is one line pointing at the report.
    - BiSIntel is GPL-3.0; ClassIntel is MIT. No BiSIntel code or data is copied into ClassIntel (see Open_Questions.md Q-02). At level 60 ClassIntel hands over to BiSIntel and only reads it at run time, never duplicates it.
+8. **Release rules (the user, 2026-12-19, D-009).** The user's words: "Release rules. Add these to Part A of the standing orders, record them with my words in Decisions.md, and build them now:
+   * (a) All player text in one file.
+   * (b) A test that fails on banned words in player text: test package, probe, milestone names, TODO, reload, restart, debug, "group N", or a class name in text shown to every class.
+   * (c) A ready flag per page. Unfinished pages are hidden in release builds, and the build fails if a visible page isn't ready.
+   * (d) A test for the welcome on a class with no data.
+   * (e) The release zip never contains ClassIntelCheck or probe chat lines.
+   * (f) Before any release, I send one screenshot per screen on a supported class and an unsupported class for review."
+
+   How they are built (0.2.2-m2):
+   - (a) `ClassIntel/Core/Text.lua` (`CI.L`) holds every UI string, chat line, tooltip line, glossary word and label. Class facts (ability lines, class words, spec names) stay in `Data/<Class>.lua` and `Data/Specs.lua` and pass the same banned-word test. `Tests/test_release.lua` fails if a UI or Core file passes a quoted sentence to `SetText`, `P.Print` or a tooltip line.
+   - (b) `Tests/test_release.lua`: every string in Text.lua (banned words and class names), every string in Data (banned words), and every font string, tooltip line and chat line a Paladin and a Warrior session ever show (banned words; the Warrior sees no class name but the supported one).
+   - (c) `W.TABS` has `ready` per page. A page that is not ready has no tab, no welcome button and no command, in every build. The release tests fail if a ready page has no page code.
+   - (d) Tests for the welcome and My kit on a class with no data (Warrior).
+   - (e) `python3 tools/build_package.py --release`: ClassIntel only; fails on a milestone version (`-mN`), on any shipped file naming ClassIntelCheck or `/cicheck`, or on any failing release test. The test package (both folders) is still built without `--release`.
+   - (f) No release is built or sent until the user has reviewed the screenshots.
 
 ---
 

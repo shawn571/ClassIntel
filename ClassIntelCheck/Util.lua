@@ -8,7 +8,7 @@ local ADDON, NS = ...
 
 NS = NS or {}
 NS.env = NS.env or _G
-NS.VERSION = '0.1.3-m1'
+NS.VERSION = '0.2.4-m2'
 local unpack = unpack or table.unpack
 local function packN(...) return { n = select('#', ...), ... } end   -- table.maxn is gone in Lua 5.3
 
@@ -19,6 +19,13 @@ function NS.call(name, ...)
   local r = packN(pcall(f, ...))
   if not r[1] then return false, 'error: ' .. tostring(r[2]) end
   return true, unpack(r, 2, r.n)
+end
+
+--- The call's values when it worked, nothing when it failed (never its error text as a value; D-011 audit).
+function NS.val(name, ...)
+  local r = packN(NS.call(name, ...))
+  if not r[1] then return nil end
+  return unpack(r, 2, r.n)
 end
 
 --- Calls env[tableName][fnName] under pcall, the same way.
@@ -37,9 +44,41 @@ function NS.has(tableName, fnName)
   return type(t) == 'table' and type(t[fnName]) == 'function'
 end
 
+--- Is v a secret value (D-012: on Forever the target's max health is one; a secret cannot be turned into a string
+--- or joined)? Returns true and how it was found: issecretvalue / canaccessvalue when the client has them, else a
+--- value that tostring and .. cannot turn into a string. False for a plain value.
+function NS.isSecret(v)
+  local isf = NS.env.issecretvalue
+  if type(isf) == 'function' then
+    local ok, r = pcall(isf, v)
+    if ok and r then return true, 'issecretvalue' end
+  end
+  local caf = NS.env.canaccessvalue
+  if type(caf) == 'function' then
+    local ok, r = pcall(caf, v)
+    if ok and r == false then return true, 'canaccessvalue' end
+  end
+  local ok, s = pcall(function() return tostring(v) .. '' end)
+  if not ok or type(s) ~= 'string' then return true, 'no string' end
+  return false
+end
+
+--- v, or the string 'secret' (and how it was found) when v is a secret value. Never returns the secret itself.
+function NS.plain(v)
+  local secret, how = NS.isSecret(v)
+  if secret then return 'secret', how end
+  return v
+end
+
+--- Which secret-value calls the client has (D-012: proven per run, not assumed).
+function NS.secretAPI()
+  return { issecretvalue = type(NS.env.issecretvalue), canaccessvalue = type(NS.env.canaccessvalue) }
+end
+
 --- A short, saveable copy of a value: strings cut at 120 characters, tables `depth` levels deep, at most 40 keys.
 function NS.raw(v, depth)
   depth = depth or 2
+  if v ~= nil and NS.isSecret(v) then return 'secret' end   -- D-012: a secret is never saved or joined
   local tv = type(v)
   if tv == 'string' then return #v > 120 and (v:sub(1, 120) .. '...') or v end
   if tv == 'number' or tv == 'boolean' or tv == 'nil' then return v end
@@ -92,7 +131,7 @@ function NS.spellName(id)
 end
 
 --- v when the call worked (false kept), else 'n/a'.
-function NS.orNA(ok, v) if ok then return v end return 'n/a' end
+function NS.orNA(ok, v) if ok then return (NS.plain(v)) end return 'n/a' end
 
 --- Known? both ways: { ik = C_SpellBook.IsSpellKnown or IsSpellKnown, ip = IsPlayerSpell }
 function NS.known(id)

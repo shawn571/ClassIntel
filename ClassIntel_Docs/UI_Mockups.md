@@ -17,7 +17,22 @@ DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. Look: EmpireIntel Theme / Window 
 - `[?]` opens a short "How to read this" page and the glossary.
 - Footer: who you are, and the source label key. The window hides in combat and comes back after.
 
-## 1. First-run welcome (small, centred, 360 x 220)
+## 0. Home (D-011, 0.2.3-m2): replaces the welcome pop-up below
+
+```
+| ClassIntel   [Home] [My kit]                                     [x] |
+| (first run only) Welcome to ClassIntel. It explains your class ...   |
+| You are a level 24 Paladin.                                          |
+| Your talents point to: Retribution, set up for damage.               |
+| What's here:                                                         |
+| [ My kit ]  Start here: what each of your abilities is for.          |
+| Open ClassIntel any time with /classintel.                           |
+| (first run only) [ ] Don't show this again                           |
+| Paladin - Retribution - level 24                     Sources: game   |
+```
+The first tab; /classintel always opens here; one button per ready page with its plain line.
+
+## 1. First-run welcome (small, centred, 360 x 220) (replaced by Home, D-011)
 
 ```
 +-----------------------------------------------+
@@ -40,6 +55,12 @@ DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. Look: EmpireIntel Theme / Window 
 ```
 What each of your abilities is for.          Show: [All] Damage Survival CC Healing Tanking Group
 ---------------------------------------------------------------------------------------------
+TRAINER  (gold; hover: where the list comes from)
+  Ready now
+ [icon] Seal of Fury (Rank 5)          level 58                                  game
+ [icon] Greater Blessing of Might      level 60                                  game
+  Coming soon
+ [icon] Exorcism (Rank 2)              level 26                                  game
 DAMAGE
  [icon] Seal of Command      Makes your weapon hits deal extra Holy damage.      game   NEW
  [icon] Judgement            Spends your Seal for a burst of damage.             game
@@ -47,13 +68,13 @@ SURVIVAL
  [icon] Divine Protection    A few seconds where enemies can't hurt you.         guide
 HEALING
  [icon] Holy Light           A slow, big heal. Use between fights.               game
-GROUP HELP
- [icon] Blessing of Might    Your (or a friend's) attacks hit harder.            game
----------------------------------------------------------------------------------------------
-Coming soon: <next spell> at 26, <next spell> at 28                                   game or guide
+                                                              more below: 4 (scroll)
 ```
 - Hover a row: the game's spell tooltip, then our line and its source.
-- NEW = learned since you last opened ClassIntel.
+- NEW = learned since you last played this character with ClassIntel.
+- TRAINER (D-012) is the top of the list under "All": Ready now = spells the trainer marked available (one row per spell, highest rank); Coming soon = the next 5 by level (next rank). Before a visit: one line, "Visit your class trainer once...". After a spec switch: Ready now says to visit again.
+- Home shows one gold line under the spec, e.g. "2 new spells waiting at your trainer"; a click opens My kit at TRAINER.
+- The list fills the window; the mouse wheel scrolls; the role buttons filter (only roles you have are shown).
 - (Spell names above are placeholders for the layout; the real list comes from the spellbook, E-01.)
 
 ## 3. How to play right now

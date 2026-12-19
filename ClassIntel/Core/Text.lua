@@ -1,0 +1,143 @@
+local ADDON, CI = ...
+-- ClassIntel / Core / Text.lua                                                             (M2 fix 2)
+--
+-- PURPOSE
+--   Every piece of text a player can see, in one file (release rule A-8a, D-009): window and page text, the
+--   welcome, chat lines, tooltips, the glossary, role and source labels. Class facts (ability lines, class
+--   words) live in Data/<Class>.lua and are checked by the same banned-word test (Tests/test_release.lua).
+--   Rules for this file (release rule A-8b): no class name (text here is shown to every class; a class name
+--   comes in through %s from the game or from Data), no test-package, probe, milestone, TODO or client-command
+--   debug wording, and never "group N".
+--   Strings with %s are filled with string.format by the caller.
+
+CI = CI or {}
+local L = {}
+CI.L = L
+
+-- the window
+L.TITLE = 'ClassIntel'
+L.CLOSE = 'Close'
+L.CLOSE_HINT = 'Open again with /classintel.'
+L.OPENS_AFTER_COMBAT = 'the window opens when combat ends.'
+L.WINDOW_BACK = 'window put back to its normal size and place.'
+L.WINDOW_PROBLEM = 'window: %s'
+L.FOOTER_SOURCES = 'Sources: %s'
+L.FOOTER_CLASS = 'Your class'
+L.FOOTER_LEVEL = ' - level %s'
+L.PAGE_NOT_READY = 'that page is not in this version yet.'
+L.SAVED_NEWER = 'saved data is from a newer ClassIntel (format %s); it is kept as it is and not changed.'
+L.SAVED_READONLY = 'saved data is read-only'
+
+-- pages: label and the one plain sentence at the top (Requirements section 2)
+L.PAGES = {
+  home = { label = 'Home', line = 'Your character at a glance, and where to go next.' },
+  kit = { label = 'My kit', line = 'What each of your abilities is for.' },
+  play = { label = 'How to play', line = 'Do the first thing on this list you can. Then start again from the top.' },
+  roles = { label = 'Roles', line = 'Can you tank or heal with this character?' },
+  gear = { label = 'Gear', line = 'What to look for in new gear while leveling.' },
+}
+
+-- chat commands
+L.HELP = {
+  '/classintel - open or close the window on Home%s',
+  '/classintel %s - open that page',
+  '/classintel welcome - open Home with the welcome',
+  '/classintel reset - put the window back in the middle at its normal size',
+  '/classintel version - which version you have',
+}
+L.HELP_SHORT = ' (or %s)'
+L.VERSION = 'version %s'
+
+-- My kit
+L.KIT_ALL = 'All'
+L.KIT_ALL_TIP = 'Every ability, grouped by what it is for.'
+L.KIT_GROUP_SHORT = 'Group'
+L.KIT_UNKNOWN_LINE = 'Hover to read what the game says it does.'
+L.KIT_NO_BOOK = 'ClassIntel cannot read your spellbook on this client.'
+L.KIT_EMPTY = 'No abilities found in your spellbook yet.'
+L.KIT_UNSUPPORTED = 'ClassIntel supports %s for now. Your abilities are listed; hover one to read what the game says it does.'
+L.KIT_MORE = 'more below: %s (scroll)'
+L.KIT_TOP = 'top: scroll up'
+L.KIT_TIP_OURS = 'ClassIntel: %s'
+L.KIT_TIP_SOURCE = 'Source: %s'
+L.KIT_TIP_NEW = 'NEW: you learned this since you last played this character.'
+L.KIT_NEW = 'NEW'
+L.KIT_NEW_RANK = 'NEW RANK'
+L.KIT_TIP_NEW_RANK = 'NEW RANK: you learned a higher rank of this since you last played this character.'
+L.KIT_RANK = '%s (Rank %s)'
+-- the Trainer section at the top of My kit (D-012 UX change), and its line on Home
+L.TRAINER_HEAD = 'TRAINER'
+L.TRAINER_READY = 'Ready now'
+L.TRAINER_SOON = 'Coming soon'
+L.TRAINER_LEVEL = 'level %s'
+L.TRAINER_VISIT = 'Visit your class trainer once, and ClassIntel lists here what you can learn now and next.'
+L.TRAINER_NOTHING_READY = 'Nothing new to learn at your trainer right now.'
+L.TRAINER_NOTHING_SOON = 'Nothing more on your trainer\'s list.'
+L.TRAINER_CHANGED = 'Your talents changed since your last trainer visit. Visit your trainer again to see what you can learn now.'
+L.TRAINER_TIP_READY = 'Your class trainer teaches this now.'
+L.TRAINER_TIP_SOON = 'Your class trainer teaches this at level %s.'
+L.HOME_TRAINER_ONE = '1 new spell waiting at your trainer'
+L.HOME_TRAINER_MANY = '%s new spells waiting at your trainer'
+L.HOME_TRAINER_NEXT = 'Next at your trainer: %s at level %s'
+L.HOME_TRAINER_NOTHING = 'Nothing new at your trainer for now'
+L.HOME_TRAINER_VISIT = 'Visit your class trainer once to see what you can learn'
+L.HOME_TRAINER_CHANGED = 'Your talents changed: visit your trainer to see what you can learn'
+L.HOME_TRAINER_TIP = 'Click to see the list at the top of My kit.'
+L.SOON_TIP_TITLE = 'From your class trainer'
+L.SOON_TIP = 'The list is saved each time you close a class trainer\'s window. Tick "Unavailable" in its filter to see the later spells too.'
+
+-- the welcome
+L.WELCOME_WHO = 'You are a level %s %s.'
+L.WELCOME_SPEC_FOUND = 'Your talents point to: %s (%s).'
+L.WELCOME_SPEC_SETUP = 'Your talents point to: %s, set up for %s.'
+L.WELCOME_BELOW10 = 'You get talents at level 10. Until then, here is what your abilities do.'
+L.WELCOME_NONE = 'You have talent points to spend. Open your talents to choose what you get better at.'
+L.WELCOME_SPLIT = 'Your talent points are split evenly (%s), so you have no main spec yet.'
+L.WELCOME_UNREADABLE = 'ClassIntel cannot read your talents on this client.'
+L.WELCOME_START = 'Start here: what each of your abilities is for.'
+L.WELCOME_UNSUPPORTED = 'ClassIntel supports %s for now. More classes come later.'
+L.WELCOME_UNSUPPORTED_KIT = 'You can still open My kit to see your abilities with the game\'s own text.'
+L.WELCOME_HINT = 'Open ClassIntel any time with /classintel.'
+L.WELCOME_TICK = "Don't show this again"
+L.WELCOME_SPEC_TIP = 'Your spec'
+L.HOME_FIRST = 'Welcome to ClassIntel. It explains your class in plain words, from your own spellbook and talents.'
+L.HOME_WHATS_HERE = "What's here:"
+L.TERM_LINE = '%s: %s'
+L.ROLE_WORD = { damage = 'damage', tanking = 'tanking', healing = 'healing' }
+
+-- role tags (FR-KIT-2) and source labels (NFR-02), shown as tooltips everywhere
+L.ROLES = {
+  { key = 'damage', label = 'Damage', text = 'Hurting enemies. This is how you win most fights.' },
+  { key = 'survival', label = 'Survival', text = 'Keeping yourself alive when a fight goes badly.' },
+  { key = 'cc', label = 'Crowd control', text = 'Stopping an enemy from fighting for a while: a stun, a sleep or a fear. Handy when more than one enemy comes.' },
+  { key = 'healing', label = 'Healing', text = 'Giving health back to you or a friend.' },
+  { key = 'tanking', label = 'Tanking', text = 'Making enemies attack you, so they leave your friends alone. Only in a group.' },
+  { key = 'group', label = 'Helps the group', text = 'Buffs and auras: they make you, or you and your friends, stronger for a while.' },
+  { key = 'other', label = 'Other', text = 'Travel, bringing friends back to life, and other things you do outside a fight.' },
+}
+L.SOURCES = {
+  game = 'game: read from the game itself, on your character.',
+  guide = 'guide: our short summary of what the leveling guides say. The game\'s own text comes first.',
+  sim = 'sim: from WoWSims, a tool that tests rotations at level 60. The game\'s own text comes first.',
+}
+
+-- glossary words for every class (class words are in Data/<Class>.lua, `terms`)
+L.TERMS = {
+  { 'Holy', 'A kind of magic damage. Armor does not lower it.' },
+  { 'mana', 'The blue bar. Spells cost mana. It comes back when you stop casting for a few seconds, or when you drink.' },
+  { 'stun', 'The enemy cannot move or attack for a short time.' },
+  { 'taunt', 'Makes an enemy attack you for a short time.' },
+  { 'absorb', 'A shield that soaks up damage before your health goes down.' },
+  { 'critical', 'A critical hit or heal is about twice as big as usual. It happens by chance.' },
+  { 'cooldown', 'The wait before you can use an ability again.' },
+  { 'Undead', 'A kind of enemy: skeletons, ghosts, zombies. Some spells work only on Undead.' },
+  { 'Demons', 'A kind of enemy: imps, felhounds and the like. Some spells work only on them.' },
+  { 'humanoid', 'A kind of enemy: people such as humans, orcs, trolls, bandits.' },
+  { 'roots', 'A root holds you in place; a slow makes you move slower.' },
+  { 'party', 'Your group of up to five players.' },
+  { 'talents', 'Points you spend from level 10 to make your character better at one thing. Where most of them go is your spec.' },
+  { 'spec', 'Short for specialisation: what your talent points make you best at (damage, tanking or healing).' },
+  { 'trainer', 'Your class trainer, found in the big cities and some towns. You learn new abilities there.' },
+  { 'rank', 'A stronger version of an ability you already have. Learn it at your trainer.' },
+  { 'wipe', 'When the whole group dies.' },
+}

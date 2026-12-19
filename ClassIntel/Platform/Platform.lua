@@ -1,5 +1,5 @@
 local ADDON, CI = ...
--- ClassIntel / Platform / Platform.lua                                                     (M1)
+-- ClassIntel / Platform / Platform.lua                                                     (M1, M2)
 --
 -- PURPOSE
 --   The core of the Platform layer, the only layer that touches the game (with Platform/UI.lua):
@@ -18,7 +18,7 @@ CI = CI or {}
 local P = CI.Platform or {}
 CI.Platform = P
 
-P.VERSION = '0.1.3-m1'
+P.VERSION = '0.2.4-m2'
 P.env = P.env or _G
 P.handlers = P.handlers or {}
 P.unexpected = P.unexpected or {}
@@ -110,6 +110,16 @@ function P.Player()
   local level = P.Call('UnitLevel', 'player')
   local _, race = P.Call('UnitRace', 'player')
   return { classLoc = classLoc, class = class, level = tonumber(level), race = race }
+end
+
+--- Runs fn after sec seconds (C_Timer.After). Returns false when the client has no timer (the caller runs it now).
+function P.After(sec, fn)
+  local t = P.env.C_Timer
+  if type(t) ~= 'table' or type(t.After) ~= 'function' then return false end
+  return (pcall(t.After, sec, function()
+    local ok, err = pcall(fn)
+    if not ok then P.Unexpected('timer', err) end
+  end))
 end
 
 function P.InCombat()

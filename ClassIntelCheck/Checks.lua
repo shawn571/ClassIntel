@@ -31,7 +31,7 @@ C.GLOBALS = { 'GetMaxPlayerLevel', 'GetNumTrainerServices', 'GetTrainerServiceIn
   'GetTrainerServiceTypeFilter', 'GetSpellInfo', 'GetSpellBookItemInfo', 'GetSpellBookItemName', 'GetNumSpellTabs', 'GetSpellTabInfo',
   'IsSpellKnown', 'IsPlayerSpell', 'GetSpellLevelLearned', 'GetNumTalentTabs', 'GetTalentInfo', 'GetSpecialization',
   'GetNumSpecializations', 'GetItemStats', 'UnitDamage', 'UnitAttackSpeed', 'UnitStat', 'GetInventoryItemLink',
-  'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded' }
+  'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded', 'issecretvalue', 'canaccessvalue' }
 
 local MAX_BOOK = 200
 
@@ -233,6 +233,214 @@ function C.E06(e04, e05)
   for _, x in ipairs(out) do if x.spell then withSpell = withSpell + 1 end end
   local status = (#out == 0) and 'n/a' or (withSpell == #out and 'pass' or (withSpell > 0 and 'fallback' or 'fail'))
   return { status = status, path = 'GetEntryInfo + GetDefinitionInfo', bought = out, withSpell = withSpell }
+end
+
+---------------------------------------------------------------------------
+-- E-16 which talent group is which spec (D-008): every group and every node's full groupIDs
+---------------------------------------------------------------------------
+-- E-16 (D-008, D-009): GetGroupDisplayInfoByTreeID gives exactly 3 groups (displayName, orderIndex, skillLineID); a
+-- node's groupIDs can also hold groups that are not spec trees. 0.2.1-m2 files showed every node's groupIDs empty
+-- [reported, D-009], though points by first group were filled: each node now also saves its groups as a string
+-- (gs), their count (gn) and the raw value (graw), so whichever the file keeps can be read.
+C.MAX_GROUPS, C.MAX_NODES = 80, 400
+
+function C.E16(e04)
+  local configID = tonumber(e04 and e04.configID)
+  local treeID = e04 and type(e04.treeIDs) == 'table' and e04.treeIDs[1] or nil
+  local r = { path = 'GetGroupDisplayInfoByTreeID + GetTreeNodes / GetNodeInfo (all groupIDs) + GetGroupCurrencyInfo' }
+  if not (configID and treeID) then
+    local lvl = tonumber(e04 and e04.level)
+    if lvl and lvl < 10 then r.status, r.why = 'n/a', 'level ' .. lvl .. ': no talents before level 10'
+    else r.status, r.why = 'fail', 'no config or tree' end
+    return r
+  end
+  r.configID, r.treeID = configID, treeID
+  local okD, disp = NS.callIn('C_Traits', 'GetGroupDisplayInfoByTreeID', treeID)
+  r.groups = {}
+  local ids = {}
+  if okD and type(disp) == 'table' then
+    for i, d in ipairs(disp) do
+      if i > C.MAX_GROUPS then r.groupsTruncated = true; break end
+      if type(d) == 'table' then
+        r.groups[#r.groups + 1] = { id = d.groupID, name = d.displayName or d.name, order = d.orderIndex,
+          skill = d.skillLineID, raw = NS.raw(d, 2) }
+        if d.groupID ~= nil then ids[#ids + 1] = d.groupID end
+      else r.groups[#r.groups + 1] = { raw = NS.raw(d, 1) } end
+    end
+  else r.groupsWhy = tostring(disp) end
+  -- points per group, the way Forever's talent frame reads them [inherited: BiSIntel]: both argument shapes
+  r.currencyList = NS.pack(NS.callIn('C_Traits', 'GetGroupCurrencyInfo', configID, ids))
+  local okN, nodes = NS.callIn('C_Traits', 'GetTreeNodes', treeID)
+  r.nodes, r.pointsByAnyGroup, r.pointsByFirstGroup = {}, {}, {}
+  r.groupCheck, r.nodeFields = { nodes = 0, withGroups = 0 }, {}
+  if not okN or type(nodes) ~= 'table' then r.status, r.why = 'fail', 'GetTreeNodes: ' .. tostring(nodes); return r end
+  r.nodeCount = #nodes
+  for i, nodeID in ipairs(nodes) do
+    if i > C.MAX_NODES then r.nodesTruncated = true; break end
+    local okI, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
+    if okI and type(n) == 'table' then
+      local rp = tonumber(n.ranksPurchased) or 0
+      -- D-011: 0.2.1 and 0.2.2 files showed the node groups empty on 51 of 51 nodes [reported], while E-05 (which
+      -- reads n.groupIDs[1] by index) and ClassIntel's spec read them. So they are read here by index (1, 2, ...)
+      -- as E-05 does, which also works if the list is a proxy that pairs and # cannot see, and saved under the
+      -- API's own name, groupIDs, as well as a string (gs) and a count (gn).
+      local g, gs = C.GroupList(n.groupIDs)
+      local nG = #g
+      for _, gid in ipairs(g) do r.pointsByAnyGroup[tostring(gid)] = (r.pointsByAnyGroup[tostring(gid)] or 0) + rp end
+      local src = n.groupIDs
+      if g[1] ~= nil then r.pointsByFirstGroup[tostring(g[1])] = (r.pointsByFirstGroup[tostring(g[1])] or 0) + rp end
+      local item = { id = nodeID, rp = rp, mx = n.maxRanks, groupIDs = g, gs = table.concat(gs, ','), gn = nG,
+        gtype = type(src), graw = NS.raw(src, 1), x = n.posX, y = n.posY }
+      r.groupCheck.nodes = r.groupCheck.nodes + 1
+      if nG > 0 then r.groupCheck.withGroups = r.groupCheck.withGroups + 1 end
+      -- every field the node has (name and type), for the first 3 nodes with points: shows the API's field names
+      if rp > 0 and #r.nodeFields < 3 then
+        local f = {}
+        for k, v in pairs(n) do f[#f + 1] = tostring(k) .. ':' .. type(v) end
+        table.sort(f)
+        r.nodeFields[#r.nodeFields + 1] = { id = nodeID, fields = table.concat(f, ' '), raw = NS.raw(n, 2) }
+      end
+      if rp > 0 and type(n.activeEntry) == 'table' and n.activeEntry.entryID then
+        local okE, entry = NS.callIn('C_Traits', 'GetEntryInfo', configID, n.activeEntry.entryID)
+        if okE and type(entry) == 'table' and entry.definitionID then
+          local okF, def = NS.callIn('C_Traits', 'GetDefinitionInfo', entry.definitionID)
+          if okF and type(def) == 'table' then item.spell = def.spellID; item.name = def.spellID and NS.spellName(def.spellID) or def.overrideName end
+        end
+      end
+      r.nodes[#r.nodes + 1] = item
+    end
+  end
+  r.status = (#r.groups > 0 and #r.nodes > 0) and 'pass' or 'fail'
+  if r.status == 'fail' then r.why = #r.groups == 0 and 'no groups' or 'no nodes' end
+  return r
+end
+
+--- A node's group IDs as a list and as strings, read by index first (like E-05's n.groupIDs[1]), then any other
+--- keys with pairs (a list that starts at 0 or has holes): { ids }, { 'id' or 'key=id' }.
+function C.GroupList(src)
+  local g, gs, seen = {}, {}, {}
+  if type(src) ~= 'table' and type(src) ~= 'userdata' then return g, gs end
+  for i = 1, 64 do
+    local ok, v = pcall(function() return src[i] end)
+    if not ok or v == nil then break end
+    g[#g + 1] = v; gs[#gs + 1] = tostring(v); seen[i] = true
+  end
+  if type(src) == 'table' then
+    local keys = {}
+    for k in pairs(src) do if not seen[k] then keys[#keys + 1] = k end end
+    table.sort(keys, function(a, b)
+      if type(a) == type(b) and (type(a) == 'number' or type(a) == 'string') then return a < b end
+      return type(a) < type(b)
+    end)
+    for _, k in ipairs(keys) do g[#g + 1] = src[k]; gs[#gs + 1] = tostring(k) .. '=' .. tostring(src[k]) end
+  end
+  return g, gs
+end
+
+--- The active talent loadout, for keying stats records (D-011 probe bug c): config ID, the spec group with the
+--- most points (its display name and ID) and the points per group. A dual-spec switch changes it.
+function C.Loadout()
+  local out = { configID = 'none', spec = 'none' }
+  local okC, configID = NS.callIn('C_ClassTalents', 'GetActiveConfigID')
+  if not (okC and configID) then return out end
+  out.configID = configID
+  local okI, info = NS.callIn('C_Traits', 'GetConfigInfo', configID)
+  local treeID = okI and type(info) == 'table' and type(info.treeIDs) == 'table' and info.treeIDs[1] or nil
+  if not treeID then return out end
+  local okD, disp = NS.callIn('C_Traits', 'GetGroupDisplayInfoByTreeID', treeID)
+  local names, pts, order = {}, {}, {}
+  if okD and type(disp) == 'table' then
+    for i, d in ipairs(disp) do
+      if i > 10 then break end
+      if type(d) == 'table' and d.groupID ~= nil then names[d.groupID] = d.displayName or d.name; pts[d.groupID] = 0; order[#order + 1] = d.groupID end
+    end
+  end
+  local okN, nodes = NS.callIn('C_Traits', 'GetTreeNodes', treeID)
+  for i, nodeID in ipairs(okN and type(nodes) == 'table' and nodes or {}) do
+    if i > 500 then break end
+    local okG, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
+    local rp = okG and type(n) == 'table' and tonumber(n.ranksPurchased) or 0
+    if rp > 0 then
+      for _, gid in ipairs((C.GroupList(n.groupIDs))) do
+        if pts[gid] then pts[gid] = pts[gid] + rp; break end
+      end
+    end
+  end
+  local best, bestPts, parts = nil, 0, {}
+  for _, gid in ipairs(order) do
+    parts[#parts + 1] = tostring(pts[gid])
+    if pts[gid] > bestPts then best, bestPts = gid, pts[gid] end
+  end
+  out.points = table.concat(parts, '/')
+  if best then out.spec, out.specGroup = tostring(names[best] or best), best end
+  return out
+end
+
+--- The shapeshift form, stance, aura or presence on (index 0 = none) and its spell (D-011: a Paladin's "form" is
+--- an aura).
+function C.Form()
+  local okF, form = NS.call('GetShapeshiftForm')
+  local out = { index = okF and tonumber(form) or 0 }
+  if out.index > 0 then
+    local ok, icon, active, castable, spellID = NS.call('GetShapeshiftFormInfo', out.index)
+    if ok then out.spell = spellID; out.name = spellID and NS.spellName(spellID) or nil; out.icon = icon end
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- E-17 base stats (D-009 point 6): for the Talent plan's stat model (point 7). UnitStat gives base, stat, posBuff,
+-- negBuff; on Forever the race bonus is in posBuff [reported, D-009]. No name, no GUID.
+---------------------------------------------------------------------------
+C.STATS = { 'str', 'agi', 'sta', 'int', 'spi' }
+C.SCHOOLS = { 'physical', 'holy', 'fire', 'nature', 'frost', 'shadow', 'arcane' }   -- GetSpellCritChance(1..7)
+
+function C.E17()
+  local r = { path = 'UnitStat 1-5, UnitHealthMax, UnitPowerMax, GetCritChance, GetSpellCritChance, GetDodgeChance, GetShapeshiftForm' }
+  r.stats = {}
+  local any = false
+  for i, k in ipairs(C.STATS) do
+    local ok, base, stat, pos, neg = NS.call('UnitStat', 'player', i)
+    if ok and base ~= nil then
+      r.stats[k] = { base = NS.plain(base), stat = NS.plain(stat), pos = NS.plain(pos), neg = NS.plain(neg) }; any = true
+    else r.stats[k] = 'n/a' end
+  end
+  r.maxHealth = NS.orNA(NS.call('UnitHealthMax', 'player'))
+  r.maxMana = NS.orNA(NS.call('UnitPowerMax', 'player', 0))
+  r.meleeCrit = NS.orNA(NS.call('GetCritChance'))
+  r.spellCrit = {}
+  for i, k in ipairs(C.SCHOOLS) do r.spellCrit[k] = NS.orNA(NS.call('GetSpellCritChance', i)) end
+  r.dodge = NS.orNA(NS.call('GetDodgeChance'))
+  local fm = C.Form()
+  r.form, r.formSpell, r.formName = fm.index, fm.spell, fm.name
+  r.loadout = C.Loadout()
+  r.status = any and 'pass' or 'fail'
+  if not any then r.why = 'UnitStat gave nothing' end
+  return r
+end
+
+--- The target, for mob level / classification / health (E-17); nil for a player or no target. No name, no GUID.
+--- D-012: on Forever the target's max health is a secret value. Every value goes through NS.plain, so a secret is
+--- saved as the string 'secret' (t.secret says which fields, and how each was found) and never joined or compared.
+function C.Target()
+  local okE, exists = NS.call('UnitExists', 'target')
+  if not okE or NS.plain(exists) ~= true and NS.plain(exists) ~= 'secret' then return nil end
+  local okP, isPlayer = NS.call('UnitIsPlayer', 'target')
+  if okP and NS.plain(isPlayer) == true then return nil end
+  local t, secret = {}, {}
+  -- a call that fails gives nothing (never its error text in a value)
+  local function v(field, name)
+    local ok, x = NS.call(name, 'target')
+    if not ok then return end
+    local p, how = NS.plain(x)
+    if how then secret[field] = how end
+    t[field] = p
+  end
+  v('level', 'UnitLevel'); v('classification', 'UnitClassification'); v('maxHealth', 'UnitHealthMax')
+  v('creatureType', 'UnitCreatureType')
+  if okP and NS.plain(isPlayer) == 'secret' then secret.isPlayer = 'secret' end
+  if next(secret) then t.secret = secret end
+  return t
 end
 
 ---------------------------------------------------------------------------

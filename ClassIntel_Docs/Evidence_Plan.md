@@ -39,3 +39,16 @@ DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. Which client calls must be proven
 | E-14 | Combat and taint | Open/close the probe's frame in and out of combat; `InCombatLockdown()` | No `ADDON_ACTION_BLOCKED` / `FORBIDDEN` | Keep the window closed in combat (Intel default) |
 
 Output per check: `pass` / `fail` / `fallback used`, the call that worked, and a short value sample (spell IDs, counts). The M1 report lists each with tags [reported] (from the user's file).
+
+## M2: checked in the M2 live test (0.2.0-m2)
+
+| ID | Question | Call | Pass when |
+|---|---|---|---|
+| M2-1 | Talent group names | `C_Traits.GetGroupDisplayInfoByTreeID(treeID)` entries `{ groupID, displayName, orderIndex }` [inherited: BiSIntel] | The welcome and the footer name your spec; the points match the talent frame |
+| M2-2 | The class line of the spellbook | skill line named like `UnitClass`'s first value | My kit lists your class abilities and not General (Attack, professions) |
+| M2-3 | The welcome after a /reload | `PLAYER_ENTERING_WORLD` (isInitialLogin, isReloadingUi) | Shown at login, not after `/reload` (if it shows after a reload, the client gives no arguments) |
+| M2-4 | Profession trainers | `IsTradeskillTrainer()` | A profession trainer's window does not change "Coming soon" |
+| M2-5 | Level after a level up | `UnitLevel` 1 s after `PLAYER_LEVEL_UP` | The footer shows the new level |
+| M2-6 | Trainer filters (D-007 finding 3) | the trainer's own filter menu | Note whether Available / Unavailable / Already known stay ticked between visits |
+| E-16 | Which talent group is which spec (D-008) | `GetGroupDisplayInfoByTreeID` (every group: id, name, order, raw), every node's full `groupIDs`, points per group counted by any group and by the first group, `GetGroupCurrencyInfo(config, ids)` raw | The three spec groups can be named from the file, and "by any group" matches the talent frame |
+| E-17 | Base stats by class, race, level and form (D-009) | `UnitStat` 1-5 (base, stat, posBuff, negBuff), `UnitHealthMax`, `UnitPowerMax(0)`, `GetCritChance`, `GetSpellCritChance` 1-7, `GetDodgeChance`, `GetShapeshiftForm`; `UnitRace` file name and ID per run; a target that is not a player: `UnitLevel`, `UnitClassification`, `UnitHealthMax`, `UnitCreatureType` | One stats record per class:race:level:form, matching the D-009 point 7 model; a form record shows whether forms change UnitStat. D-012: the target's max health is a secret value on Forever, saved as "secret"; `issecretvalue` / `canaccessvalue` presence saved per run and per target event (to prove) |

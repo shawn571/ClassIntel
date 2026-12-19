@@ -22,6 +22,7 @@ assert(C, 'load order: Util.lua, Checks.lua, Run.lua')
 local R = {}
 NS.Run = R
 R.MAX_RUNS = 12
+R.MAX_STATS, R.MAX_MOBS = 300, 50   -- D-009: stats records and mobs are kept outside the 12-run history
 R.EVENTS = { 'SPELLS_CHANGED', 'LEARNED_SPELL_IN_SKILL_LINE', 'PLAYER_LEVEL_UP', 'TRAIT_CONFIG_UPDATED',
   'PLAYER_TALENT_UPDATE', 'CHARACTER_POINTS_CHANGED', 'ACTIVE_PLAYER_SPECIALIZATION_CHANGED', 'PLAYER_EQUIPMENT_CHANGED' }
 R.counts = {}
@@ -81,9 +82,11 @@ end
 
 --- Runs every check once and saves the run. Returns the run.
 function R.RunAll(reason)
-  local _, classLoc, class = NS.call('UnitClass', 'player')
-  local _, level = NS.call('UnitLevel', 'player')
-  local run = { v = NS.VERSION, reason = reason, class = class, level = level, results = {}, triggers = R.triggers }
+  local classLoc, class = NS.val('UnitClass', 'player')
+  local level = NS.val('UnitLevel', 'player')
+  local _, raceFile, raceID = NS.val('UnitRace', 'player')     -- the English file name and the race ID only
+  local run = { v = NS.VERSION, reason = reason, class = class, level = level, race = raceFile, raceID = raceID,
+    results = {}, triggers = R.triggers }
   R.triggers = {}
   local okT, t = NS.call('time')
   run.when = okT and t or nil
@@ -99,6 +102,7 @@ function R.RunAll(reason)
   local e04 = safe('E04', C.E04, level)
   local e05 = safe('E05', C.E05, e04)
   safe('E06', C.E06, e04, e05)
+  safe('E16', C.E16, e04)
   safe('E07', C.E07, book, level)
   local first
   for _, e in ipairs(book.entries or {}) do if type(e.id) == 'number' and not e.pas then first = e.id; break end end
@@ -115,6 +119,8 @@ function R.RunAll(reason)
   cb.status = (R.combat.blocked + R.combat.forbidden == 0) and (R.combat.starts > 0 and 'pass' or 'not yet (no combat seen)') or 'fail'
   res.E14 = cb
   safe('E15', C.E15, reason)
+  local e17 = safe('E17', C.E17)
+  R.RecordStats(e17, class, raceFile, raceID, level, reason)
   -- the visit's run: also when the list was still empty 1.5 s after TRAINER_SHOW (a TRAINER_UPDATE then fills it)
   if reason == 'trainer' or (res.E15.status ~= 'n/a' and res.E15.status ~= 'fail') then R.trainerRun = run end
   if reason == 'level up' then R.MarkLevelUpRun() end
@@ -128,10 +134,148 @@ function R.RunAll(reason)
     R.waitItems = {}
     for _, id in ipairs(res.E10.waitingFor) do R.waitItems[id] = true end
   end
-  local n = R.Summarize(run)
+  local okS, n = pcall(R.Summarize, run)
+  if not okS then n = { pass = 0, fallback = 0, fail = 0, other = 0 } end
   NS.print(string.format('run %d saved (%s, level %s): %d pass, %d fallback, %d fail, %d other. Send the file after /reload or logout.',
     #d.runs, tostring(classLoc or class or '?'), tostring(level or '?'), n.pass, n.fallback, n.fail, n.other))
+  R.E16Line(run)
   return run
+end
+
+--- D-012 bug 2: the E-16 line is printed after every run, also when the talent groups could not be read (at login
+--- the talent data can come later than the run). Then E-16 alone is read again, every R.E16_WAIT s, at most
+--- R.E16_RETRIES times, into the same run; each try prints its line. run.results.E16.tries counts them.
+R.E16_WAIT, R.E16_RETRIES = 5, 3
+function R.E16Text(e16)
+  e16 = type(e16) == 'table' and e16 or {}
+  local gc = e16.groupCheck
+  if gc then return string.format('E-16: %d of %d talent nodes have groupIDs saved', gc.withGroups or 0, gc.nodes or 0) end
+  return string.format('E-16: talent groups not read (%s: %s)', tostring(e16.status or 'no result'), tostring(e16.why or '?'))
+end
+
+function R.E16Line(run)
+  local e16 = run and run.results and run.results.E16
+  pcall(NS.print, R.E16Text(e16))
+  if type(e16) == 'table' and e16.groupCheck == nil and e16.status == 'fail' then
+    run.e16Tries = run.e16Tries or 0
+    if run.e16Tries >= R.E16_RETRIES then return false end
+    run.e16Tries = run.e16Tries + 1
+    local function go() R.RetryE16(run) end
+    local ok = NS.callIn('C_Timer', 'After', R.E16_WAIT, go)
+    if not ok then run.e16Tries = R.E16_RETRIES end   -- no timer: no retry (never a loop)
+    return ok
+  end
+  return false
+end
+
+function R.RetryE16(run)
+  local level = NS.plain(NS.val('UnitLevel', 'player'))
+  local okA, e04 = pcall(C.E04, level)
+  local okB, e16 = pcall(C.E16, okA and e04 or nil)
+  if not okB then e16 = { status = 'fail', why = 'check raised: ' .. tostring(e16) } end
+  e16.tries = run.e16Tries
+  run.results.E16 = e16
+  if okA and type(e04) == 'table' and e04.status == 'pass' then run.results.E04 = e04 end
+  return R.E16Line(run)
+end
+
+--- One stats record per class, race, level and shapeshift form (D-009), outside the run history. A record in a
+--- form also saves how each stat differs from the record in no form at the same level (does a form change UnitStat?).
+function R.RecordStats(e17, class, race, raceID, level, reason)
+  if type(e17) ~= 'table' or e17.status ~= 'pass' then return nil end
+  local d = db()
+  if type(d.stats) ~= 'table' then d.stats = {} end
+  -- keyed by loadout too (D-011: a dual-spec switch changed melee crit 19.4 -> 25.4 under the same "form")
+  local lo = e17.loadout or {}
+  local function keyFor(form)
+    return table.concat({ tostring(class), tostring(race), tostring(level), 'spec ' .. tostring(lo.spec or 'none'),
+      'cfg' .. tostring(lo.configID or 'none'), 'form' .. tostring(form) }, ':')
+  end
+  local key = keyFor(e17.form or 0)
+  local rec = { class = class, race = race, raceID = raceID, level = level, form = e17.form, formSpell = e17.formSpell,
+    formName = e17.formName, spec = lo.spec, configID = lo.configID, points = lo.points, stats = e17.stats,
+    maxHealth = e17.maxHealth, maxMana = e17.maxMana, meleeCrit = e17.meleeCrit, spellCrit = e17.spellCrit,
+    dodge = e17.dodge, reason = reason, v = NS.VERSION }
+  if (e17.form or 0) ~= 0 then
+    local base = d.stats[keyFor(0)]
+    if base and type(base.stats) == 'table' then
+      rec.vsNoForm = {}
+      for _, k in ipairs(C.STATS) do
+        local a, b = rec.stats[k], base.stats[k]
+        if type(a) == 'table' and type(b) == 'table' then
+          rec.vsNoForm[k] = { base = (a.base or 0) - (b.base or 0), stat = (a.stat or 0) - (b.stat or 0) }
+        end
+      end
+    else rec.vsNoForm = 'no record in no form at this level and loadout yet' end
+  end
+  if d.stats[key] == nil then
+    local n = 0
+    for _ in pairs(d.stats) do n = n + 1 end
+    if n >= R.MAX_STATS then d.statsFull = true; return nil end
+  end
+  d.stats[key] = rec
+  return key, rec
+end
+
+--- PLAYER_TARGET_CHANGED: one record per mob kind (level, classification, max health), at most R.MAX_MOBS.
+--- D-012: the whole record runs under one pcall, so a failure always adds 1 to errors and sets lastError together
+--- (0.2.3-m2 set lastError with errors 0). Secret values arrive as the string 'secret' (C.Target), so the key joins
+--- plain strings only.
+local function newLog()
+  return { events = 0, saved = 0, again = 0, noTarget = 0, player = 0, full = 0, errors = 0 }
+end
+
+local function recordTarget(d, log)
+  local t = C.Target()
+  if not t then
+    local exists = NS.plain(NS.val('UnitExists', 'target'))
+    if exists == true or exists == 'secret' then log.player = log.player + 1 else log.noTarget = log.noTarget + 1 end
+    return nil
+  end
+  local parts = {}
+  for i, k in ipairs({ 'level', 'classification', 'maxHealth', 'creatureType' }) do parts[i] = tostring(NS.plain(t[k])) end
+  local key = table.concat(parts, ':')
+  for _, m in ipairs(d.mobs) do if m.key == key then m.seen = (m.seen or 1) + 1; log.again = log.again + 1; return m end end
+  if #d.mobs >= R.MAX_MOBS then log.full = log.full + 1; return nil end
+  local pl = NS.plain(NS.val('UnitLevel', 'player'))
+  t.key, t.playerLevel, t.seen = key, pl, 1
+  table.insert(d.mobs, t)
+  log.saved = log.saved + 1
+  if t.secret then log.secretSeen = true end
+  if log.saved <= 3 then
+    local sec = {}
+    for k in pairs(t.secret or {}) do sec[#sec + 1] = k end
+    table.sort(sec)
+    NS.print(string.format('mob %d saved (level %s, %s%s)', #d.mobs, tostring(t.level), tostring(t.classification),
+      #sec > 0 and (', secret: ' .. table.concat(sec, ', ')) or ''))
+  end
+  return t
+end
+
+function R.RecordTarget()
+  local d = db()
+  if type(d.mobs) ~= 'table' then d.mobs = {} end
+  if type(d.mobLog) ~= 'table' then d.mobLog = newLog() end
+  local log = d.mobLog
+  for k, v in pairs(newLog()) do if type(log[k]) ~= 'number' then log[k] = v end end
+  log.events = log.events + 1
+  log.secretAPI = NS.secretAPI()
+  local ok, t = pcall(recordTarget, d, log)
+  if not ok then
+    log.errors = log.errors + 1
+    log.lastError = tostring(NS.plain(t))
+    return nil
+  end
+  return t
+end
+
+--- A shapeshift: a stats record in the new form (no full run).
+function R.FormChanged()
+  local _, class = NS.val('UnitClass', 'player')
+  local _, raceFile, raceID = NS.val('UnitRace', 'player')
+  local level = NS.val('UnitLevel', 'player')
+  local ok, e17 = pcall(C.E17)
+  if ok then return R.RecordStats(e17, class, raceFile, raceID, level, 'form') end
 end
 
 --- Counts the statuses of a run into run.summary.
@@ -226,18 +370,22 @@ function R.OnEvent(_, event, a1, a2)
     if a1 == 'ClassIntel' or a1 == 'ClassIntelCheck' then
       if event == 'ADDON_ACTION_BLOCKED' then R.combat.blocked = R.combat.blocked + 1 else R.combat.forbidden = R.combat.forbidden + 1 end
     end
+  elseif event == 'PLAYER_TARGET_CHANGED' then
+    pcall(R.RecordTarget)                     -- counts its own errors (D-012)
+  elseif event == 'UPDATE_SHAPESHIFT_FORM' then
+    if R.loggedIn then pcall(R.FormChanged) end
   elseif event == 'GET_ITEM_INFO_RECEIVED' then
     R.RetryWeapon(a1, a2)
   elseif event == 'PLAYER_REGEN_DISABLED' then
     R.combat.starts = R.combat.starts + 1
-    local _, lock = NS.call('InCombatLockdown'); R.combat.lockdownAtStart = lock
+    local lock = NS.val('InCombatLockdown'); R.combat.lockdownAtStart = lock
     if R.testFrame then
       R.combat.showInCombat = pcall(R.testFrame.Show, R.testFrame) and 'ok' or 'error'
       R.combat.hideInCombat = pcall(R.testFrame.Hide, R.testFrame) and 'ok' or 'error'
     end
   elseif event == 'PLAYER_REGEN_ENABLED' then
     R.combat.ends = R.combat.ends + 1
-    local _, lock = NS.call('InCombatLockdown'); R.combat.lockdownAtEnd = lock
+    local lock = NS.val('InCombatLockdown'); R.combat.lockdownAtEnd = lock
   end
   if event == 'PLAYER_LOGIN' then R.loggedIn = true end
 end
@@ -261,7 +409,8 @@ function R.Start()
   if not ok or not f then NS.print('UNEXPECTED: CreateFrame failed; the checks cannot run'); return false end
   R.frame = f
   for _, e in ipairs(R.EVENTS) do R.counts[e] = 0; pcall(f.RegisterEvent, f, e) end
-  for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'TRAINER_SHOW', 'TRAINER_UPDATE', 'TRAINER_CLOSED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED' }) do
+  for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'TRAINER_SHOW', 'TRAINER_UPDATE', 'TRAINER_CLOSED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED',
+    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM' }) do
     pcall(f.RegisterEvent, f, e)
   end
   pcall(f.SetScript, f, 'OnEvent', R.OnEvent)

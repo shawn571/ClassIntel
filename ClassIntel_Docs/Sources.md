@@ -13,7 +13,7 @@ DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. What each fact comes from, the la
 | "Sims level 60 only" | WoWSims `sim/core/constants.go` `CharacterLevel = 60` [user] | (header note) | MIT | Checked at each import |
 | Stat priority at 60 | WoWSims via BiSIntel (run time only) | sim | read from BiSIntel while the game runs, never copied (GPL-3.0) | live |
 | Leveling adjustments, role tips, gear hint | Leveling guides: Mobalytics, Method, Warcraft Tavern, Icy Veins [user] | guide (with the guide's name and link) | Facts only; **our own words; no text copied** [user] | Reviewed per class milestone; date of check stored per tip |
-| Ability role tag and plain line | Our table per class, written from the game tooltip and the guides | game or guide | ours (MIT) | Per class milestone; checked against tooltips in the live gate |
+| Ability role tag and plain line | Our table per class (`ClassIntel/Data/<Class>.lua`), keyed by English name, written in our words from what the guides say; the game tooltip is shown above it | guide (abilities not in the table: game) | ours (MIT) | Per class milestone; checked against tooltips in the live gate |
 | Forever-specific class changes | Blizzard's Forever notes, as BiSIntel records them [inherited] | guide | facts only | Per milestone (Q-04) |
 | Event and API names on 1.60.1 | Gethe/wow-ui-source branch `forever` (Blizzard_APIDocumentationGenerated), as BiSIntel's `tools/wow_events_1.60.1.txt` lists them [file] | - | reference only | When the client updates |
 | UI look | EmpireIntel `UI/Theme.lua`, `UI/Window.lua`, `UI/Table.lua`, `Platform/UI.lua` [user] | - | MIT, same author; copied and credited | Re-synced when EmpireIntel's look changes |
@@ -24,3 +24,5 @@ DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. What each fact comes from, the la
 - "guide-based" is shown wherever no sim covers the case (all levels below 60, multi-mob, off-spec roles).
 - Guide links are shown as copyable text (the game cannot open a browser).
 - Each guide tip stores: guide name, URL, date read, our wording. No guide text is stored in the repo.
+
+| "Coming soon" levels | The class trainer window (`GetTrainerServiceLevelReq`), saved when it closes | game | the game | Each trainer visit (D-007) |
