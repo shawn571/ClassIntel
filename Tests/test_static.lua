@@ -43,7 +43,7 @@ end)
 -- display only (NFR-01): nothing in shipped code acts for the player
 local FORBIDDEN = { 'CastSpell', 'CastSpellByName', 'CastSpellByID', 'UseAction', 'UseItemByName', 'TargetUnit',
   'AssistUnit', 'RunMacro', 'RunMacroText', 'BuyMerchantItem', 'PickupSpell', 'PlaceAction', 'SetBinding', 'SecureActionButtonTemplate',
-  'SecureHandlerStateTemplate', 'EquipItemByName', 'LearnTalent', 'C_Traits.PurchaseRank', 'CommitConfig', 'SendChatMessage' }
+  'SecureHandlerStateTemplate', 'EquipItemByName', 'LearnTalent', 'C_Traits.PurchaseRank', 'CommitConfig', 'SendChatMessage', 'BuyTrainerService', 'SetTrainerServiceTypeFilter' }
 
 T.describe('static: display only', function()
   T.it('no call that acts for the player', function()

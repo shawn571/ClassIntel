@@ -83,15 +83,19 @@ T.describe('ClassIntelCheck', function()
     local _, _, db = session({ timer = 'none' })
     T.eq(#db.runs, 1)
   end)
-  T.it('one run per burst: a level up and talent events give one run each burst', function()
+  T.it('one run per burst: a level up and talent events give one run; later talent events give their own', function()
     local W, _, db = session()
     W:fire('PLAYER_LEVEL_UP', 25); W:fire('TRAIT_CONFIG_UPDATED'); W:fire('PLAYER_TALENT_UPDATE')
     W:flush()
     T.eq(#db.runs, 2); T.eq(db.runs[2].reason, 'level up')
+    T.eq(db.runs[2].triggers[1], 'PLAYER_LEVEL_UP'); T.eq(#db.runs[2].triggers, 3)
+    W:fire('CHARACTER_POINTS_CHANGED')        -- within 10 s of the level-up run: no run of its own
+    T.eq(#W.timers, 1)                        -- only the 10 s quiet timer
+    W:flush()                                 -- 10 s pass
     W:fire('CHARACTER_POINTS_CHANGED'); W:flush()
     T.eq(#db.runs, 3); T.eq(db.runs[3].reason, 'talents')
-    T.eq(db.runs[3].results.E12.counts.PLAYER_LEVEL_UP, 1)
-    T.eq(db.runs[3].results.E12.counts.TRAIT_CONFIG_UPDATED, 1)
+    T.eq(db.runs[3].results.E12.events.PLAYER_LEVEL_UP.count, 1)
+    T.eq(db.runs[3].results.E12.events.TRAIT_CONFIG_UPDATED.count, 1)
   end)
   T.it('keeps at most 12 runs, newest last', function()
     local W, NS, db = session()
@@ -146,14 +150,19 @@ T.describe('ClassIntelCheck: correct answers are not failures (M1 fixes)', funct
     local e = db.runs[1].results.E07
     T.eq(e.status, 'n/a'); T.eq(e.maxLevel, 60); T.truthy(e.why:find('cap', 1, true))
   end)
-  T.it('E-07 uses GetMaxPlayerLevel when the client has it', function()
-    local _, _, db = session({ level = 60, book = BOOK60, maxLevel = 70 })
-    T.eq(db.runs[1].results.E07.status, 'fail')
-    local _, _, db2 = session({ level = 70, book = BOOK60, maxLevel = 70 })
-    T.eq(db2.runs[1].results.E07.status, 'n/a')
+  T.it('E-07: the cap is Forever\'s 60 even when the client reports another (M1 fix 2: it still said fail at 60)', function()
+    local _, _, db = session({ level = 60, book = BOOK60, maxLevel = 80 })
+    local e = db.runs[1].results.E07
+    T.eq(e.status, 'n/a'); T.eq(e.maxLevel, 60); T.eq(e.clientMaxLevel, 80)
   end)
-  T.it('E-07 below the cap with no future spells is still a fail', function()
-    local _, _, db = session({ level = 30, book = BOOK60 })
+  T.it('E-07 below the cap with no future spells: fallback to the class table, labelled guide (M1 fix 2)', function()
+    local _, _, db = session({ level = 2, book = BOOK60 })
+    local e = db.runs[1].results.E07
+    T.eq(e.status, 'fallback'); T.eq(e.source, 'guide'); T.eq(e.futureCount, 0)
+    T.eq(e.path, 'class table (guide), trainer levels (E-15)')
+  end)
+  T.it('E-07 with no spellbook read is a fail', function()
+    local _, _, db = session({ noApis = true })
     T.eq(db.runs[1].results.E07.status, 'fail')
   end)
   T.it('E-05 below level 10 with no talents is n/a, not fail (audit)', function()
@@ -207,5 +216,100 @@ T.describe('ClassIntelCheck: a real failure is not reported as a pass (audit)', 
     T.eq(db.runs[1].results.E04.status, 'fail'); T.truthy(db.runs[1].results.E04.why)
     local _, _, db2 = session({ level = 9, talents = false })
     T.eq(db2.runs[1].results.E04.status, 'pass-no-config')
+  end)
+end)
+
+T.describe('ClassIntelCheck: run reasons (M1 fix 2, bug 3)', function()
+  T.it('a talent event before the level up: the run is still "level up"', function()
+    local W, _, db = session()
+    W:fire('PLAYER_TALENT_UPDATE'); W:fire('PLAYER_LEVEL_UP', 25); W:fire('CHARACTER_POINTS_CHANGED'); W:flush()
+    T.eq(#db.runs, 2); T.eq(db.runs[2].reason, 'level up')
+    T.eq(table.concat(db.runs[2].triggers, ','), 'PLAYER_TALENT_UPDATE,PLAYER_LEVEL_UP,CHARACTER_POINTS_CHANGED')
+  end)
+  T.it('talent events alone: "talents"', function()
+    local W, _, db = session()
+    W:fire('TRAIT_CONFIG_UPDATED'); W:flush()
+    T.eq(db.runs[2].reason, 'talents')
+  end)
+end)
+
+T.describe('ClassIntelCheck: E-12 per event (M1 fix 2, bug 4)', function()
+  T.it('at login: SPELLS_CHANGED pass, the rest n/a; overall pass', function()
+    local W = F.new()
+    F.load(W, 'ClassIntelCheck', root)
+    W:fire('SPELLS_CHANGED'); W:fire('PLAYER_LOGIN'); W:flush()
+    local e = W.env.ClassIntelCheckDB.runs[1].results.E12
+    T.eq(e.status, 'pass'); T.eq(e.events.SPELLS_CHANGED.status, 'pass')
+    T.eq(e.events.PLAYER_LEVEL_UP.status, 'n/a'); T.eq(e.events.TRAIT_CONFIG_UPDATED.status, 'n/a')
+  end)
+  T.it('no SPELLS_CHANGED at login is a fail', function()
+    local _, _, db = session()
+    local e = db.runs[1].results.E12
+    T.eq(e.events.SPELLS_CHANGED.status, 'fail'); T.eq(e.status, 'fail')
+  end)
+  T.it('the level rose but PLAYER_LEVEL_UP was not seen: fail', function()
+    local W, _, db = session()
+    W:setLevel(25); W:slash('/cicheck')
+    T.eq(db.runs[2].results.E12.events.PLAYER_LEVEL_UP.status, 'fail')
+  end)
+  T.it('talent points changed: one of the three talent events is enough', function()
+    local W, _, db = session()
+    W.env.C_Traits.GetNodeInfo = (function(orig) return function(c, n) local r = orig(c, n); if r and n == 301 then r.ranksPurchased = 1 end; return r end end)(W.env.C_Traits.GetNodeInfo)
+    W:slash('/cicheck')
+    local e = db.runs[2].results.E12.events
+    T.eq(e.TRAIT_CONFIG_UPDATED.status, 'fail'); T.eq(e.CHARACTER_POINTS_CHANGED.status, 'fail')
+    W:fire('CHARACTER_POINTS_CHANGED'); W:flush()
+    local e2 = db.runs[3].results.E12.events
+    T.eq(e2.CHARACTER_POINTS_CHANGED.status, 'pass'); T.eq(e2.TRAIT_CONFIG_UPDATED.status, 'n/a')
+  end)
+  T.it('the weapon changed without PLAYER_EQUIPMENT_CHANGED: fail; with it: pass', function()
+    local W, _, db = session()
+    W.env.GetInventoryItemID = function(u, slot) if slot == 16 then return 2 end end
+    W:slash('/cicheck')
+    T.eq(db.runs[2].results.E12.events.PLAYER_EQUIPMENT_CHANGED.status, 'fail')
+    W:fire('PLAYER_EQUIPMENT_CHANGED', 16); W:slash('/cicheck')
+    T.eq(db.runs[3].results.E12.events.PLAYER_EQUIPMENT_CHANGED.status, 'pass')
+  end)
+end)
+
+local function trainer(W, list, opts)
+  opts = opts or {}
+  W.env.GetNumTrainerServices = function() return W.trainerOpen and #list or 0 end
+  W.env.GetTrainerServiceInfo = function(i) local s = list[i]; if s then return s[1], s[2], s[3] end end
+  if not opts.noLevel then W.env.GetTrainerServiceLevelReq = function(i) return list[i] and list[i][4] end end
+  W.env.GetTrainerServiceTypeFilter = function(f) return f ~= 'used' end
+  W.env.SetTrainerServiceTypeFilter = function() W.calls.setFilter = true end
+  W.env.BuyTrainerService = function() W.calls.bought = true end
+end
+local SERVICES = { { 'Druid', nil, 'header' }, { 'Moonfire', 'Rank 2', 'available', 10 }, { 'Rejuvenation', 'Rank 1', 'unavailable', 4 },
+  { 'Wrath', 'Rank 2', 'used', 6 } }
+
+T.describe('ClassIntelCheck: E-15 the trainer window (M1 fix 2)', function()
+  T.it('no trainer open: n/a in every run', function()
+    local W = F.new(); trainer(W, SERVICES)
+    F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    T.eq(W.env.ClassIntelCheckDB.runs[1].results.E15.status, 'n/a')
+  end)
+  T.it('the trainer opens: one run 1.5 s later with each service, category and level; filter read, never set; nothing bought', function()
+    local W = F.new(); trainer(W, SERVICES)
+    F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    W.trainerOpen = true
+    W:fire('TRAINER_SHOW'); W:fire('TRAINER_SHOW'); W:flush()
+    local db = W.env.ClassIntelCheckDB
+    T.eq(#db.runs, 2); T.eq(db.runs[2].reason, 'trainer')
+    local e = db.runs[2].results.E15
+    T.eq(e.status, 'pass'); T.eq(#e.services, 3); T.eq(e.withLevel, 3)
+    T.eq(e.services[2].n, 'Rejuvenation'); T.eq(e.services[2].level, 4); T.eq(e.services[2].cat, 'unavailable')
+    T.eq(e.filter.unavailable, true); T.eq(e.filter.used, false)
+    T.isnil(W.calls.setFilter); T.isnil(W.calls.bought)
+    W:fire('TRAINER_SHOW'); W:flush(); T.eq(#db.runs, 2)            -- once per visit
+    W:fire('TRAINER_CLOSED'); W:fire('TRAINER_SHOW'); W:flush(); T.eq(#db.runs, 3)
+  end)
+  T.it('no GetTrainerServiceLevelReq: fallback; no GetNumTrainerServices: fail', function()
+    local W = F.new(); trainer(W, SERVICES, { noLevel = true }); W.trainerOpen = true
+    F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    T.eq(W.env.ClassIntelCheckDB.runs[1].results.E15.status, 'fallback')
+    local _, _, db = session()
+    T.eq(db.runs[1].results.E15.status, 'fail')
   end)
 end)

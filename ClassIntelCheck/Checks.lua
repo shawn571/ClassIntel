@@ -26,8 +26,9 @@ C.PALADIN_IDS = {
   { 20066, 'Repentance' },
 }
 
-C.NAMESPACES = { 'C_SpellBook', 'C_Spell', 'C_Traits', 'C_ClassTalents', 'C_SpecializationInfo', 'C_Item', 'C_AddOns' }
-C.GLOBALS = { 'GetSpellInfo', 'GetSpellBookItemInfo', 'GetSpellBookItemName', 'GetNumSpellTabs', 'GetSpellTabInfo',
+C.NAMESPACES = { 'C_SpellBook', 'C_Spell', 'C_Traits', 'C_ClassTalents', 'C_SpecializationInfo', 'C_Item', 'C_AddOns', 'C_TooltipInfo' }
+C.GLOBALS = { 'GetMaxPlayerLevel', 'GetNumTrainerServices', 'GetTrainerServiceInfo', 'GetTrainerServiceLevelReq',
+  'GetTrainerServiceTypeFilter', 'GetSpellInfo', 'GetSpellBookItemInfo', 'GetSpellBookItemName', 'GetNumSpellTabs', 'GetSpellTabInfo',
   'IsSpellKnown', 'IsPlayerSpell', 'GetSpellLevelLearned', 'GetNumTalentTabs', 'GetTalentInfo', 'GetSpecialization',
   'GetNumSpecializations', 'GetItemStats', 'UnitDamage', 'UnitAttackSpeed', 'UnitStat', 'GetInventoryItemLink',
   'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded' }
@@ -238,11 +239,14 @@ end
 -- E-07 future spells, E-08 tooltip, E-09 name and icon
 ---------------------------------------------------------------------------
 
--- the level cap: GetMaxPlayerLevel when the client has it, else 60 (WoW Forever's cap [user])
-function C.MaxLevel()
+-- the level cap: WoW Forever's cap is 60 [user]. The client's own GetMaxPlayerLevel is saved as evidence but not
+-- trusted for the cap (a modern client can report a retail cap; M1 fix 2: E-07 still said fail at 60).
+C.FOREVER_CAP = 60
+function C.MaxLevel() return C.FOREVER_CAP end
+function C.ClientMaxLevel()
   local ok, v = NS.call('GetMaxPlayerLevel')
-  if ok and tonumber(v) and v > 0 then return v end
-  return 60
+  if ok then return v end
+  return 'n/a'
 end
 
 function C.E07(book, level)
@@ -263,13 +267,17 @@ function C.E07(book, level)
   local withLevel = 0
   for _, l in ipairs(levels) do if tonumber(l.level) then withLevel = withLevel + 1 end end
   local maxLevel = C.MaxLevel()
-  local status, why
+  local status, why, path = nil, nil, 'spellbook FutureSpell + GetSpellBookItemLevelLearned / GetSpellLevelLearned'
   if future > 0 then status = withLevel > 0 and 'pass' or 'fallback'
   elseif (book.entries == nil or #book.entries == 0) then status, why = 'fail', 'no spellbook read (E-01)'
   elseif tonumber(level) and level >= maxLevel then status, why = 'n/a', 'level ' .. level .. ' is the cap (' .. maxLevel .. '): nothing left to learn'
-  else status, why = 'fail', 'no future spells listed below the cap' end
-  return { status = status, why = why, maxLevel = maxLevel,
-    path = 'spellbook FutureSpell + GetSpellBookItemLevelLearned / GetSpellLevelLearned', futureCount = future, sample = levels }
+  else
+    -- Forever lists no future spells [reported, M1 test: levels 1-2, futureCount 0]: "Coming soon" uses our class
+    -- table (source label guide, M2) and the trainer's levels when the trainer window was read (E-15)
+    status, why, path = 'fallback', 'the spellbook lists no future spells', 'class table (guide), trainer levels (E-15)'
+  end
+  return { status = status, why = why, maxLevel = maxLevel, clientMaxLevel = C.ClientMaxLevel(), source = status == 'fallback' and future == 0 and 'guide' or nil,
+    path = path, futureCount = future, sample = levels }
 end
 
 function C.E08(spellID)
@@ -352,6 +360,45 @@ function C.E11()
     if ok and stat then any = true end
   end
   return { status = any and 'pass' or 'fail', path = 'UnitStat 1..5 (Strength, Agility, Stamina, Intellect, Spirit)', stats = stats }
+end
+
+---------------------------------------------------------------------------
+-- E-15 the trainer window: services, their category and level required
+-- Approach informed by GoldIntel Platform/Evidence.lua Ev.ReadTrainer (MIT, same author): the filter is read, never
+-- changed (with "unavailable" off, spells for later levels are hidden). Nothing is bought.
+---------------------------------------------------------------------------
+
+C.MAX_SERVICES = 80
+
+function C.E15()
+  if not NS.has('GetNumTrainerServices') then return { status = 'fail', why = 'GetNumTrainerServices missing' } end
+  local ok, n = NS.call('GetNumTrainerServices')
+  if not ok then return { status = 'fail', why = 'GetNumTrainerServices: ' .. tostring(n) } end
+  n = tonumber(n) or 0
+  local r = { path = 'GetNumTrainerServices + GetTrainerServiceInfo + GetTrainerServiceLevelReq', count = n, filter = {},
+    hasLevelReq = NS.has('GetTrainerServiceLevelReq'), hasTooltipInfo = NS.has('C_TooltipInfo', 'GetTrainerService') }
+  for _, f in ipairs({ 'available', 'unavailable', 'used' }) do r.filter[f] = NS.orNA(NS.call('GetTrainerServiceTypeFilter', f)) end
+  if n == 0 then r.status, r.why = 'n/a', 'no trainer window open (or it lists nothing)'; return r end
+  local services, withLevel, categories = {}, 0, {}
+  for i = 1, math.min(n, C.MAX_SERVICES) do
+    local okI, name, sub, category = NS.call('GetTrainerServiceInfo', i)
+    if okI and category ~= 'header' then
+      local _, lvl = NS.call('GetTrainerServiceLevelReq', i)
+      local svc = { i = i, n = name, sub = sub, cat = category, level = tonumber(lvl) }
+      if r.hasTooltipInfo then
+        local okT, data = NS.callIn('C_TooltipInfo', 'GetTrainerService', i)
+        if okT and type(data) == 'table' then svc.id = data.id; svc.tipType = data.type end
+      end
+      if svc.level then withLevel = withLevel + 1 end
+      categories[tostring(category)] = (categories[tostring(category)] or 0) + 1
+      services[#services + 1] = svc
+    end
+  end
+  r.services, r.withLevel, r.categories = services, withLevel, categories
+  if withLevel > 0 then r.status = 'pass'
+  elseif #services > 0 then r.status, r.why = 'fallback', 'services listed but no level required'
+  else r.status, r.why = 'fail', 'no service could be read' end
+  return r
 end
 
 ---------------------------------------------------------------------------

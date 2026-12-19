@@ -4,7 +4,12 @@ local ADDON, NS = ...
 -- PURPOSE
 --   When the checks run and where the results go.
 --     * E-10 is read again when GET_ITEM_INFO_RECEIVED says a weapon it waited for has loaded.
---     * 5 seconds after login; 3 seconds after a level up or a talent change (one run per change); /cicheck.
+--     * 5 seconds after login; 3 seconds after a level up or a talent change; 1.5 seconds after the trainer window
+--       opens (E-15, once per visit); /cicheck. Events close together make one run; its reason is the most important
+--       one seen (level up beats talents: a level up brings talent events with it), and `triggers` lists them all.
+--       A talent run is skipped within 10 s after a level-up run (the level-up run already read the talents).
+--     * E-12 gives pass / fail / n/a per event: pass = seen; fail = its cause happened (level, spells, talents or
+--       weapon changed since the first run, or the login for SPELLS_CHANGED) but it was not seen; n/a = no cause yet.
 --     * ClassIntelCheckDB = { version = 1, runs = { newest last, at most 12 } }. A run saves class, level, spell and
 --       talent IDs and the call results; never a character name, GUID, realm or account.
 --     * E-12 counts the events below while you play; E-14 counts blocked-action events that name ClassIntel or
@@ -23,6 +28,48 @@ R.counts = {}
 R.combat = { blocked = 0, forbidden = 0, starts = 0, ends = 0, showInCombat = 'not tried', hideInCombat = 'not tried',
   lockdownAtStart = 'n/a', lockdownAtEnd = 'n/a' }
 R.pending = nil
+R.triggers = {}
+R.PRIORITY = { command = 5, login = 4, ['level up'] = 3, trainer = 2, talents = 1 }
+R.TALENT_EVENTS = { TRAIT_CONFIG_UPDATED = true, PLAYER_TALENT_UPDATE = true, CHARACTER_POINTS_CHANGED = true }
+
+--- E-12: per event pass / fail / n/a against what changed since the first run of this session (R.base).
+function R.EventResults(now)
+  local base = R.base or now
+  local cause = {
+    SPELLS_CHANGED = true,                                              -- the game sends it at every login
+    LEARNED_SPELL_IN_SKILL_LINE = (now.spells or 0) > (base.spells or 0),
+    PLAYER_LEVEL_UP = (tonumber(now.level) or 0) > (tonumber(base.level) or 0),
+    PLAYER_EQUIPMENT_CHANGED = now.weapon ~= base.weapon,
+    ACTIVE_PLAYER_SPECIALIZATION_CHANGED = false,                       -- Forever: one spec per class [inherited]
+  }
+  local talentsChanged = (now.talents or 0) ~= (base.talents or 0)
+  local anyTalentSeen = false
+  for e in pairs(R.TALENT_EVENTS) do if (R.counts[e] or 0) > 0 then anyTalentSeen = true end end
+  local out, overall = {}, 'pass'
+  for _, e in ipairs(R.EVENTS) do
+    local seen = R.counts[e] or 0
+    local st
+    if seen > 0 then st = 'pass'
+    elseif R.TALENT_EVENTS[e] then
+      -- which of the three Forever sends is what we want to learn: one seen is enough for the others
+      st = (talentsChanged and not anyTalentSeen) and 'fail' or 'n/a'
+    else st = cause[e] and 'fail' or 'n/a' end
+    if st == 'fail' then overall = 'fail' end
+    out[e] = { status = st, count = seen }
+  end
+  return { status = overall, events = out, base = base, now = now,
+    note = 'pass = seen; fail = its cause happened but it was not seen; n/a = no cause yet' }
+end
+
+-- what E-12 compares: level, learned spells, talent points, main-hand item
+local function snapshot(level, book, e05, e10)
+  local spells = 0
+  for _, e in ipairs(book and book.entries or {}) do if e.t == 1 or e.t == 'SPELL' then spells = spells + 1 end end
+  local talents = 0
+  for _, v in pairs(e05 and e05.perGroup or {}) do talents = talents + (tonumber(v) or 0) end
+  local weapon = e10 and e10.slots and e10.slots[1] and e10.slots[1].item or 'none'
+  return { level = level, spells = spells, talents = talents, weapon = weapon }
+end
 
 local function db()
   local env = NS.env
@@ -32,17 +79,12 @@ local function db()
   return t
 end
 
-local function copyCounts()
-  local out = {}
-  for _, e in ipairs(R.EVENTS) do out[e] = R.counts[e] or 0 end
-  return out
-end
-
 --- Runs every check once and saves the run. Returns the run.
 function R.RunAll(reason)
   local _, classLoc, class = NS.call('UnitClass', 'player')
   local _, level = NS.call('UnitLevel', 'player')
-  local run = { v = NS.VERSION, reason = reason, class = class, level = level, results = {} }
+  local run = { v = NS.VERSION, reason = reason, class = class, level = level, results = {}, triggers = R.triggers }
+  R.triggers = {}
   local okT, t = NS.call('time')
   run.when = okT and t or nil
   local res = run.results
@@ -62,14 +104,18 @@ function R.RunAll(reason)
   for _, e in ipairs(book.entries or {}) do if type(e.id) == 'number' and not e.pas then first = e.id; break end end
   safe('E08', C.E08, first)
   safe('E09', C.E09, first)
-  safe('E10', C.E10)
+  local e10 = safe('E10', C.E10)
   safe('E11', C.E11)
-  res.E12 = { status = 'counting', counts = copyCounts() }
+  local now = snapshot(level, book, e05, e10)
+  if not R.base then R.base = now end
+  safe('E12', R.EventResults, now)
   safe('E13', C.E13)
   local cb = {}
   for k, v in pairs(R.combat) do cb[k] = v end
   cb.status = (R.combat.blocked + R.combat.forbidden == 0) and (R.combat.starts > 0 and 'pass' or 'not yet (no combat seen)') or 'fail'
   res.E14 = cb
+  safe('E15', C.E15)
+  if reason == 'level up' then R.MarkLevelUpRun() end
   run.discover = C.Discover()
   local d = db()
   table.insert(d.runs, run)
@@ -115,10 +161,21 @@ function R.RetryWeapon(itemID, success)
   return true
 end
 
-local function later(sec, reason)
-  if R.pending then return end           -- one run per burst of events
+--- After a level-up run, talent events for 10 s make no run of their own (they come with the level up).
+function R.MarkLevelUpRun()
+  R.quietTalents = true
+  local ok = NS.callIn('C_Timer', 'After', 10, function() R.quietTalents = nil end)
+  if not ok then R.quietTalents = nil end
+end
+
+local function later(sec, reason, event)
+  R.triggers[#R.triggers + 1] = event or reason
+  if R.pending then                          -- one run per burst; keep the most important reason
+    if (R.PRIORITY[reason] or 0) > (R.PRIORITY[R.pending] or 0) then R.pending = reason end
+    return
+  end
   R.pending = reason
-  local function go() R.pending = nil; R.RunAll(reason) end
+  local function go() local why = R.pending; R.pending = nil; R.RunAll(why) end
   local ok = NS.callIn('C_Timer', 'After', sec, go)
   if not ok then go() end
 end
@@ -126,10 +183,14 @@ R.Later = later
 
 function R.OnEvent(_, event, a1, a2)
   if R.counts[event] ~= nil then R.counts[event] = R.counts[event] + 1 end
-  if event == 'PLAYER_LOGIN' then later(5, 'login')
-  elseif event == 'PLAYER_LEVEL_UP' then later(3, 'level up')
-  elseif event == 'TRAIT_CONFIG_UPDATED' or event == 'PLAYER_TALENT_UPDATE' or event == 'CHARACTER_POINTS_CHANGED' then
-    if R.loggedIn then later(3, 'talents') end
+  if event == 'PLAYER_LOGIN' then later(5, 'login', event)
+  elseif event == 'PLAYER_LEVEL_UP' then later(3, 'level up', event)
+  elseif R.TALENT_EVENTS[event] then
+    if R.loggedIn and not R.quietTalents then later(3, 'talents', event) end
+  elseif event == 'TRAINER_SHOW' then
+    if not R.trainerRead then R.trainerRead = true; later(1.5, 'trainer', event) end
+  elseif event == 'TRAINER_CLOSED' then
+    R.trainerRead = nil
   elseif event == 'ADDON_ACTION_BLOCKED' or event == 'ADDON_ACTION_FORBIDDEN' then
     if a1 == 'ClassIntel' or a1 == 'ClassIntelCheck' then
       if event == 'ADDON_ACTION_BLOCKED' then R.combat.blocked = R.combat.blocked + 1 else R.combat.forbidden = R.combat.forbidden + 1 end
@@ -169,7 +230,7 @@ function R.Start()
   if not ok or not f then NS.print('UNEXPECTED: CreateFrame failed; the checks cannot run'); return false end
   R.frame = f
   for _, e in ipairs(R.EVENTS) do R.counts[e] = 0; pcall(f.RegisterEvent, f, e) end
-  for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED' }) do
+  for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'TRAINER_SHOW', 'TRAINER_CLOSED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED' }) do
     pcall(f.RegisterEvent, f, e)
   end
   pcall(f.SetScript, f, 'OnEvent', R.OnEvent)

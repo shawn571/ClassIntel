@@ -58,7 +58,7 @@ T.describe('ClassIntel: commands', function()
     W:slash('/classintel', 'how'); T.eq(CI.Window.Tab(), 'play')
     local before = #W.chat
     T.eq(CI.Boot.Command('nonsense'), 'help'); T.truthy(#W.chat > before)
-    T.eq(CI.Boot.Command('version'), 'version'); T.truthy(W.chat[#W.chat]:find('0.1.1-m1', 1, true))
+    T.eq(CI.Boot.Command('version'), 'version'); T.truthy(W.chat[#W.chat]:find('0.1.2-m1', 1, true))
   end)
   T.it('reset puts the window back to the default size and centre', function()
     local W, CI = session(nil, { version = 1, window = { x = 5, y = -5, w = 900, h = 700 } })

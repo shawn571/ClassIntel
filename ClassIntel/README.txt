@@ -1,4 +1,4 @@
-ClassIntel 0.1.1-m1 (test package M1)
+ClassIntel 0.1.2-m1 (test package M1)
 
 Install: copy the ClassIntel folder into _forever_\Interface\AddOns\. Then type /reload (a first install too).
 Open: /classintel (or /ci). Pages come in later packages; M1 is the window only.

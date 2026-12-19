@@ -7,3 +7,6 @@
 ## 0.1.1-m1 (2026-12-19)
 - ClassIntelCheck: E-07 is n/a at the level cap; E-10 waits for the weapon to load and reads again (GET_ITEM_INFO_RECEIVED), saving which call worked; E-05 is n/a below level 10; E-03 is pass when the client can be asked; E-04 at level 10+ without talents is fail.
 - Package: the same files now give the same zip on any machine.
+
+## 0.1.2-m1 (2026-12-19)
+- ClassIntelCheck: E-07 uses Forever's cap (60) and falls back to the class table (guide) below it; new E-15 reads the trainer window's spells and levels; E-12 gives pass / fail / n/a per event; a level-up run keeps its "level up" reason and lists every event that triggered it.
