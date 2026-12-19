@@ -22,11 +22,10 @@ B.SHORT = '/ci'
 local PAGES = { kit = 'kit', play = 'play', roles = 'roles', gear = 'gear', how = 'play', role = 'roles' }
 
 function B.Help()
-  P.Print('/classintel - open or close the window' .. (B.shortSlash and ' (or ' .. B.SHORT .. ')' or ''))
-  P.Print('/classintel kit | play | roles | gear - open that page')
-  P.Print('/classintel welcome - show the welcome again')
-  P.Print('/classintel reset - put the window back in the middle at its normal size')
-  P.Print('/classintel version - which version you have')
+  local L = CI.L
+  P.Print(string.format(L.HELP[1], B.shortSlash and string.format(L.HELP_SHORT, B.SHORT) or ''))
+  P.Print(string.format(L.HELP[2], table.concat(W.ReadyKeys(), ' | ')))
+  for i = 3, #L.HELP do P.Print(L.HELP[i]) end
 end
 
 function B.Command(msg)
@@ -34,15 +33,15 @@ function B.Command(msg)
   if cmd == '' then W.Toggle(); return 'toggle' end
   if PAGES[cmd] then W.Open(PAGES[cmd]); return 'page' end
   if cmd == 'welcome' then
-    if not WL.Open() then P.Print('the welcome opens when combat ends.') end
+    if not WL.Open() then P.Print(CI.L.WELCOME_AFTER_COMBAT) end
     return 'welcome'
   end
   if cmd == 'reset' then
     local ok, why = W.ResetGeometry()
-    P.Print(ok and 'window put back to its normal size and place.' or ('window: ' .. tostring(why)))
+    P.Print(ok and CI.L.WINDOW_BACK or string.format(CI.L.WINDOW_PROBLEM, tostring(why)))
     return 'reset'
   end
-  if cmd == 'version' then P.Print('version ' .. P.VERSION); return 'version' end
+  if cmd == 'version' then P.Print(string.format(CI.L.VERSION, P.VERSION)); return 'version' end
   B.Help()
   return 'help'
 end

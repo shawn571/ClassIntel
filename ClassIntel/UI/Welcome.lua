@@ -1,5 +1,5 @@
 local ADDON, CI = ...
--- ClassIntel / UI / Welcome.lua                                                            (M2, M2 fix 1)
+-- ClassIntel / UI / Welcome.lua                                                            (M2, M2 fix 1, M2 fix 2)
 --
 -- PURPOSE
 --   The first-run welcome (FR-WELCOME-1..3, UI_Mockups.md section 1): a small window that says your class, level
@@ -12,11 +12,13 @@ local ADDON, CI = ...
 --   the title and the close button, drag, Escape), a footer with the tick box and a Close button, and every line
 --   wrapped at the window's width and measured, so the window grows to fit its text (the layout of VendorIntel's
 --   What's new note; no VendorIntel code is used: it is GPL-3.0 and its scroll frame is a Blizzard template).
+--   M2 fix 2 (D-009): every word from Core/Text.lua; a class with no data is told plainly which classes ClassIntel
+--   supports and no page is lit; buttons for pages that are not ready are hidden (release rule 4c).
 
 CI = CI or {}
 local P, T, W, S = CI.Platform, CI.Theme, CI.Window, CI.Store
 assert(P and P.UI and T and W and S and CI.Kit and CI.Glossary, 'load order: ... UI/Window, UI/Welcome')
-local UI, K, Gl = P.UI, CI.Kit, CI.Glossary
+local UI, K, Gl, L = P.UI, CI.Kit, CI.Glossary, CI.L
 
 local WL = {}
 CI.Welcome = WL
@@ -24,6 +26,7 @@ WL.NAME = 'ClassIntelWelcome'
 WL.W, WL.MIN_H, WL.MAX_H, WL.FOOT_H, WL.PAD = 400, 200, 640, 40, 14
 WL.DELAY = 3
 WL.waitCombat = false
+WL.PAGES = { 'play', 'roles', 'gear' }   -- the "Also" buttons, each shown only when its page is ready
 
 local function fill(parent, layer, color)
   local t = UI.Texture(parent, layer)
@@ -43,19 +46,22 @@ end
 --- The page to start on. M2: My kit at every level (How to play is filled in M3; then 10+ starts there).
 function WL.StartPage(m) return 'kit' end
 
-local ROLE_WORD = { damage = 'damage', tanking = 'tanking', healing = 'healing' }
-
 function WL.Texts(m)
   local p, sp = m.player, m.spec
-  local who = 'You are a level ' .. tostring(p.level or '?') .. ' ' .. tostring(p.classLoc or 'character') .. '.'
+  local who = string.format(L.WELCOME_WHO, tostring(p.level or '?'), tostring(p.classLoc or p.class or ''))
   local spec
-  if sp.state == 'found' then spec = 'Your talents say: ' .. sp.name .. ' (' .. (sp.roleText or ROLE_WORD[sp.role] or sp.role) .. ').'
-  elseif sp.state == 'below10' then spec = 'You get talents at level 10. Until then, here is what your abilities do.'
-  elseif sp.state == 'none' then spec = 'You have talent points to spend. Open your talents to choose what you get better at.'
-  elseif sp.state == 'split' then spec = 'Your talent points are split evenly (' .. K.PointsText(sp) .. '), so you have no main spec yet.'
-  else spec = 'ClassIntel cannot read your talents on this client.' end
-  if not m.supported then spec = spec .. ' ClassIntel explains Paladin abilities so far.' end
-  return { who = who, spec = spec, start = 'Start here: what each of your abilities is for.' }
+  if sp.state == 'found' then
+    if sp.setup then spec = string.format(L.WELCOME_SPEC_SETUP, sp.name, L.ROLE_WORD[sp.setup] or sp.setup)
+    else spec = string.format(L.WELCOME_SPEC_FOUND, sp.name, sp.roleText or L.ROLE_WORD[sp.role] or sp.role) end
+  elseif sp.state == 'below10' then spec = L.WELCOME_BELOW10
+  elseif sp.state == 'none' then spec = L.WELCOME_NONE
+  elseif sp.state == 'split' then spec = string.format(L.WELCOME_SPLIT, K.PointsText(sp))
+  else spec = L.WELCOME_UNREADABLE end
+  if not m.supported then
+    return { who = who, spec = spec, start = string.format(L.WELCOME_UNSUPPORTED, CI.Data.Supported()) .. ' '
+      .. L.WELCOME_UNSUPPORTED_KIT, lit = false }
+  end
+  return { who = who, spec = spec, start = L.WELCOME_START, lit = true }
 end
 
 local function pageButton(parent, label, key, lit)
@@ -88,6 +94,8 @@ function WL.Draw()
   WL.who:SetText(t.who)
   WL.spec:SetText(t.spec)
   WL.startText:SetText(t.start)
+  WL.startButton.Set(t.lit == true)
+  WL.lit = t.lit == true
   WL.SetTick(S.WelcomeSeen())
   WL.Layout()
 end
@@ -117,15 +125,18 @@ function WL.Layout()
   WL.startButton.button:ClearAllPoints()
   WL.startButton.button:SetPoint('TOPLEFT', f, 'TOPLEFT', pad, -y)
   y = y + T.TAB_H + 4 + 12
-  WL.alsoText:ClearAllPoints()
-  WL.alsoText:SetPoint('TOPLEFT', f, 'TOPLEFT', pad, -(y + 3))
-  local x = pad + 40
-  for _, key in ipairs({ 'play', 'roles', 'gear' }) do
+  local x, any = pad + 40, false
+  for _, key in ipairs(WL.PAGES) do
     local b = WL.pageButtons[key].button
-    b:ClearAllPoints(); b:SetPoint('TOPLEFT', f, 'TOPLEFT', x, -y)
-    x = x + 90
+    b:ClearAllPoints()
+    if W.Ready(key) then b:SetPoint('TOPLEFT', f, 'TOPLEFT', x, -y); b:Show(); x = x + 90; any = true
+    else b:Hide() end
   end
-  y = y + T.TAB_H + 12
+  WL.alsoText:ClearAllPoints()
+  if any then
+    WL.alsoText:SetPoint('TOPLEFT', f, 'TOPLEFT', pad, -(y + 3)); WL.alsoText:Show()
+    y = y + T.TAB_H + 12
+  else WL.alsoText:Hide() end
   place(WL.hint, T.SIZE.small, 10)
   local h = math.max(WL.MIN_H, math.min(WL.MAX_H, math.floor(y + WL.FOOT_H + 0.5)))
   f:SetHeight(h)
@@ -149,7 +160,7 @@ build = function()
   f:RegisterForDrag('LeftButton')
   f:SetScript('OnDragStart', function(self) self:StartMoving() end)
   f:SetScript('OnDragStop', function(self) self:StopMovingOrSizing() end)
-  local ch = W.Chrome(f, 'Welcome to ClassIntel', function() WL.Close() end, 'See this again with /classintel welcome.')
+  local ch = W.Chrome(f, L.WELCOME_TITLE, function() WL.Close() end, L.WELCOME_CLOSE_HINT)
   WL.chrome, WL.closeButton = ch, ch.close
 
   WL.who = text(f, T.FONTS.rows, T.SIZE.cardName, C.text)
@@ -158,22 +169,22 @@ build = function()
   specHit:SetAllPoints(WL.spec)
   specHit:EnableMouse(true)
   specHit:SetScript('OnEnter', function(self)
-    UI.Tooltip(self, { { text = 'Your spec' }, { text = Gl.Get('spec') }, { text = 'talents: ' .. Gl.Get('talents') } })
+    UI.Tooltip(self, { { text = L.WELCOME_SPEC_TIP }, { text = Gl.Get('spec') }, { text = Gl.Line('talents') } })
   end)
   specHit:SetScript('OnLeave', function() UI.HideTooltip() end)
   WL.startText = text(f, T.FONTS.rows, T.SIZE.small, C.muted)
-  WL.startButton = pageButton(f, 'My kit', WL.StartPage(K.Current()), true)
+  WL.startButton = pageButton(f, L.PAGES.kit.label, WL.StartPage(), true)
   WL.alsoText = text(f, T.FONTS.rows, T.SIZE.small, C.muted)
-  WL.alsoText:SetText('Also:')
+  WL.alsoText:SetText(L.WELCOME_ALSO)
   WL.alsoText:SetWidth(36)
   WL.pageButtons = {}
-  for _, def in ipairs({ { 'How to play', 'play' }, { 'Roles', 'roles' }, { 'Gear', 'gear' } }) do
-    local o = pageButton(f, def[1], def[2], false)
+  for _, key in ipairs(WL.PAGES) do
+    local o = pageButton(f, L.PAGES[key].label, key, false)
     o.button:SetSize(86, T.TAB_H)
-    WL.pageButtons[def[2]] = o
+    WL.pageButtons[key] = o
   end
   WL.hint = text(f, T.FONTS.rows, T.SIZE.small, C.dim)
-  WL.hint:SetText('Open ClassIntel any time with /classintel. How to play, Roles and Gear come in later test packages.')
+  WL.hint:SetText(L.WELCOME_HINT)
 
   -- footer (VendorIntel's What's new layout): a line, the tick box on the left, Close on the right
   local fl = fill(f, 'ARTWORK', C.line)
@@ -190,13 +201,13 @@ build = function()
   tl:SetPoint('LEFT', tick, 'LEFT', 20, 0)
   tl:SetWidth(166)
   if tl.SetWordWrap then tl:SetWordWrap(false) end
-  tl:SetText("Don't show this again")
+  tl:SetText(L.WELCOME_TICK)
   tick:SetScript('OnClick', function()
     WL.SetTick(not WL.ticked)
     S.SetWelcomeSeen(WL.ticked)
   end)
   WL.tick = tick
-  local closeB = W.TabButton(f, 'Close')
+  local closeB = W.TabButton(f, L.CLOSE)
   closeB.button:SetSize(80, T.TAB_H + 2)
   closeB.button:SetPoint('BOTTOMRIGHT', f, 'BOTTOMRIGHT', -12, 9)
   closeB.button:SetScript('OnClick', function() WL.Close() end)

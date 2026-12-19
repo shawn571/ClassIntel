@@ -116,3 +116,76 @@ Then, during the work: "check vendorintel, that has a what's new I believe"
 - Bug 2 cause: the welcome never ran the fill check (UI.ProbeFill) that the main window runs, so when it opened first nothing was filled. The welcome now uses the main window's chrome (W.Chrome).
 - GoldIntel and EmpireIntel have no What's new window. VendorIntel has one but is GPL-3.0 and uses a Blizzard scroll template (banned here), so only its layout idea is followed: header, footer with Close, height fitted to the text (up to 640 px). No code taken.
 - Audit: TalentGroups is read only by K.Spec; the footer, the My kit order, the welcome and the change check use K.Spec and are covered by tests. The role filter and NEW marks do not use talents. Found also: the two "Coming soon" lines did not wrap; they do now.
+
+## D-009 (the user, 2026-12-19): 0.2.1-m2 results, fixes, release rules, probe changes, the queued Talent plan; package 0.2.2-m2
+
+The user's words: "Consolidated reply: 0.2.1-m2 results, fixes, release rules, probe changes and the queued Talent plan. One fix package; don't start M3.
+1. 0.2.1-m2 results (screenshots plus ClassIntelCheck.lua, read by my reviewer): the welcome is now a proper window (frame, title bar, wrap, Close). The Warrior shows Protection (tanking), which is correct.
+2. E-16 evidence (runs 9–12: Tauren Warrior 13, Human Warrior 13, Skyborne Druid 11, Gnome Warlock 11):
+
+* GetGroupDisplayInfoByTreeID returns exactly 3 groups, each with displayName, orderIndex and skillLineID. Your earlier diagnosis that it returns about 28 was wrong. The "group 4…27" came from G.TalentGroups adding every node group ID not in the display list as a new group.
+* Points counted by any of a node's groups that is one of the 3 display groups are correct: Warrior Protection 4, Druid Feral 1, Warlock Demonology 2, Human Warrior Protection 3. Counting by first group is wrong (Protection 2 + 12835 2).
+* Fix: identify specs by the 3 display groups' groupID and skillLineID, not by name. Ignore every other group ID. Remove the name-prefix stopgap.
+* Probe bug: every node was saved with an empty groupIDs list. Fix and test.
+
+3. Player-facing bugs (fix with regression tests):
+
+* (a) "How to play, Roles and Gear come in later test packages" is internal wording a player must never see.
+* (b) On a class with no data, the welcome says "ClassIntel explains Paladin abilities so far" and lights My kit as "Start here". For unsupported classes, say plainly that ClassIntel supports Paladin for now, and light nothing.
+* (c) How to play, Roles and Gear are clickable before they exist.
+* (d) Change "Your talents say:" to "Your talents point to:".
+* (e) Data/Paladin.lua has no Forever-only spells (Seal of Fury, Light's Vigil, and any others the trainer or the WoWSims Ret rotation uses). Add them in our own words, checked against the game's tooltip.
+* No guessed levels in Coming soon: approved.
+
+4. Release rules. Add these to Part A of the standing orders, record them with my words in Decisions.md, and build them now:
+
+* (a) All player text in one file.
+* (b) A test that fails on banned words in player text: test package, probe, milestone names, TODO, reload, restart, debug, "group N", or a class name in text shown to every class.
+* (c) A ready flag per page. Unfinished pages are hidden in release builds, and the build fails if a visible page isn't ready.
+* (d) A test for the welcome on a class with no data.
+* (e) The release zip never contains ClassIntelCheck or probe chat lines.
+* (f) Before any release, I send one screenshot per screen on a supported class and an unsupported class for review.
+
+5. Spec from talents and the next talent:
+
+* Read the spec from points per display group, as in point 2. Then add our own short key-talent tags per spec (e.g. Warrior Shield Specialization = tanking) so the welcome can say "Protection, set up for tanking".
+* Explaining what each spec is for and why to choose it goes on the Role cards (M4).
+
+6. Probe changes in this package:
+
+* Save the race name (English file name) and race ID (UnitRace's third value) with each run.
+* Keep one stats record per class, race and level, separate from the 12-run history, so the cap doesn't drop them.
+* New check E-17, at login and level up: base stats, max health and mana, melee and spell crit, and dodge. On target change: the mob's level, classification and max health.
+* Check whether shapeshift forms change UnitStat.
+* No names or GUIDs.
+
+7. Base stats evidence for the Talent plan (7 characters, 5 classes, 4 races, checked by my reviewer):
+
+* The model is the CMaNGOS classic-db player_levelstats (1.12) class row plus a flat race offset. It matches exactly once Classic's Human Spirit and Gnome Intellect racials (×1.05, rounded to nearest) are removed: Human Rogue 19/20/21, Tauren Warrior 13, Human Warrior 13, Gnome Warlock 11. Forever's UnitStat counts the racial in posBuff.
+* Skyborne offset vs Dwarf, from a level 11 Druid in caster form: −6 Str, +7 Agi, −3 Sta, 0 Int, +4 Spi. One data point; confirm with a second Skyborne if one turns up.
+* Forever racials on top: Human Spirit +10%, Gnome +5% max resource, Tauren Endurance health only. Sources: wowhead news 383597 and Warcraft Tavern, October 26.
+
+8. Queued after M2 is approved: "Talent plan", a clean-room competitor to Sharpie's Talents, lighter. First a Phase 0, docs only, no code until I approve:
+
+* Sources: game talent data (labelled game); WoWSims Forever level 60 builds (MIT with credit, labelled sim); leveling principles from guides in our own words (labelled guide). Never read or compare against Sharpie's builds or code.
+* Clean-room process: one session writes the principles from the guides; a separate session builds the orders from the principles plus game data only.
+* Scope: one plan per spec for Solo and Dungeon, the next point with a one-line reason, and an "off plan" note. No auto-learn and no clicking (display-only), no stat weights.
+* Feasibility of a leveling model, using these findings at wowsims/forever 23a4e1e:
+   * Already level-aware: CreatureStatsByLevel for levels 1–63, spelldata AverageAt(level), HealCoefficientShare, level-difference combat tables.
+   * Pinned to 60: the 28 CharacterLevel uses.
+   * Missing: base stats (now solved by point 7) and the crit and dodge ratios by level (PlayerExpectedStat has every level, but their parser keeps only 60; find out whether we can rebuild their database).
+   * Not a sim: downtime (damage taken, rest and regen, travel).
+   * Compare a fork against a small model of our own (kill time against a same-level mob plus downtime, checked against WoWSims at 60). For each, give effort, accuracy, upkeep and the number of Code sessions, and recommend one.
+* A Paladin Ret example.
+
+Record all of this with my words in Decisions.md. Send one fix package with regression tests and an audit. Don't start M3."
+
+### Claude, within D-009
+- **Spec mapping (point 2, 5):** only the display groups count (at most 10 read, sorted by orderIndex); a node counts once, under the first of its groupIDs that is a display group; every other group ID is ignored and never shown. A display group is matched to a spec by skillLineID against `Data/Specs.lua`; a group whose skillLineID is not in the table is matched by order (Data/Specs.lua lists the three specs in the talent frame's order). Not exactly 3 display groups (with points spent): "cannot read your talents". The name-prefix stopgap of 0.2.1-m2 is gone. The skill line numbers in Data/Specs.lua are the classic ones [assumed]; E-16 now saves each group's skillLineID, so the next file proves or corrects them. The welcome and footer show the game's own tree name (displayName), never "group N".
+- **Key-talent tags (point 5):** our own short tags in `Data/Specs.lua` (`keys`): a bought key talent votes for a role; the welcome then says "Your talents point to: <spec>, set up for <role>." Talent names are read from the node's definition spell. Tags exist for Warrior, Paladin (Forever names from WoWSims, e31b083), Priest, Shaman and Druid; tags for Hunter, Rogue, Mage and Warlock are not needed for a role (their specs have one role).
+- **Probe groups (point 2, last bullet):** the cause of the empty lists was not found in the code (points by first group were filled from the same list in the same loop). Each node now saves its groups as a list (read with pairs, so a list that starts at 0 or has holes is kept whole), a string `gs` ("12835,503"), a count `gn` and the raw value `graw`. A test writes the nodes out the way SavedVariables do and reads them back. Question for the reviewer: which field was empty: `groups` on every node, or only on nodes with rp 0?
+- **3a-3c:** the hint is now "Open ClassIntel any time with /classintel."; unsupported classes: "ClassIntel supports Paladin for now. More classes come later. You can still open My kit to see your abilities with the game's own text." with no button lit; How to play, Roles and Gear have no tab, no welcome button and no command until they are ready (their words print "that page is not in this version yet.").
+- **3e:** added Holy Strike, Swift Judgement, Templar's Bulwark, Light's Vigil, Oath of Light and Seal of Fury, and corrected Judgement ("Your Seal stays on"), Seal of Command, Seal of Righteousness, Seal of the Crusader, Seal of Justice, Seal of Light, Lay on Hands (also restores mana), Holy Shield (charges), Righteous Fury and Holy Shock. Source: the tooltip text WoWSims Forever quotes in its Paladin code (commit e31b083, MIT), labelled **sim**. Not yet checked against the game's own tooltip in the client: the test steps ask the user to hover them.
+- **Release rules (point 4):** built as Part A item 8 says. Reading of (a): one file for UI text; class facts stay in Data and pass the same test. Reading of (c): not-ready pages are hidden in every build, test and release alike, so a test package shows what a release would.
+- **Probe (point 6):** E-17 runs with every run (login, level up, talents, trainer, command); a stats record per class:race:level:form is kept outside the 12 runs (at most 300); a shapeshift saves a record in that form and its difference from no form at the same level; a target that is not a player saves level, classification, max health and creature type, once per kind, at most 50. Nothing else about the target.
+- **Points 7 and 8** are recorded only. The Talent plan Phase 0 is queued in TODO.md after M2 approval; no Talent plan work was done.

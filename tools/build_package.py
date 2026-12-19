@@ -13,12 +13,18 @@ and its own defaults otherwise). The build fails if a file has CR line endings (
 Usage (from the repository root):
   python3 tools/build_package.py           -> dist/ClassIntel_<milestone>_v<version>.zip (milestone from the version: 0.2.0-m2 -> M2)
   python3 tools/build_package.py --check   builds twice and fails unless both sha256 match
+  python3 tools/build_package.py --release [--check]   the release zip (standing orders A-8, D-009):
+      ClassIntel only (never ClassIntelCheck); fails if the version carries a milestone (-mN), if any shipped file
+      names ClassIntelCheck or /cicheck, or if the release tests fail (Tests/run.lua test_release: banned words,
+      every visible page ready, the welcome on a class with no data). Output: dist/ClassIntel_v<version>.zip.
+      Before any release the user sends one screenshot per screen on a supported and an unsupported class (A-8f).
 """
 import re
-import hashlib, os, sys, zipfile
+import hashlib, os, shutil, subprocess, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADDONS = ['ClassIntel', 'ClassIntelCheck']
+RELEASE_ADDONS = ['ClassIntel']
 
 def fail(msg):
     print('PACKAGE ERROR:', msg)
@@ -56,18 +62,44 @@ def files_of(addon):
             shipped.append('Media/' + n)
     return [(addon, rel) for rel in shipped], version
 
+def release_checks(allfiles, version):
+    if re.search(r'-m\d+$', version):
+        fail('a release version may not carry a milestone (-mN): ' + version)
+    for a, rel in allfiles:
+        if a != 'ClassIntel':
+            fail('the release zip holds only ClassIntel, not ' + a)
+        if rel.endswith(('.lua', '.toc', '.txt')):
+            low = open(os.path.join(ROOT, a, rel), 'rb').read().decode('ascii').lower()
+            for word in ('classintelcheck', 'cicheck'):
+                if word in low:
+                    fail(a + '/' + rel + ' names ' + word)
+    lua = shutil.which('lua5.1') or shutil.which('lua')
+    if not lua:
+        fail('no lua5.1 to run the release tests')
+    r = subprocess.run([lua, 'Tests/run.lua', 'test_release'], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stdout[-3000:])
+        fail('the release tests failed')
+    print('release: ClassIntel only, no probe names, release tests pass')
+
 def main():
+    release = '--release' in sys.argv
     allfiles, versions = [], set()
-    for a in ADDONS:
+    for a in (RELEASE_ADDONS if release else ADDONS):
         f, v = files_of(a)
         allfiles += f
         versions.add(v)
     if len(versions) != 1:
         fail('the TOC versions differ: ' + ', '.join(sorted(str(v) for v in versions)))
     version = versions.pop()
+    if release:
+        release_checks(allfiles, version)
     os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)
     ms = re.search(r'-m(\d+)$', version)
-    out = os.path.join(ROOT, 'dist', 'ClassIntel_' + ('M' + ms.group(1) if ms else 'pkg') + '_v' + version + '.zip')
+    if release:
+        out = os.path.join(ROOT, 'dist', 'ClassIntel_v' + version + '.zip')
+    else:
+        out = os.path.join(ROOT, 'dist', 'ClassIntel_' + ('M' + ms.group(1) if ms else 'pkg') + '_v' + version + '.zip')
     entries = sorted((a + '/' + r, os.path.join(ROOT, a, r)) for a, r in allfiles)
     digest = build(out, entries)
     if '--check' in sys.argv:

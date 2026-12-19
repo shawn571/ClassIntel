@@ -32,7 +32,7 @@ function FU.install(W, opts)
   opts = opts or {}
   local env = W.env
   local ui = { made = {}, textures = {}, fonts = {}, shows = 0, templates = 0, moved = 0, sized = 0, registered = 0,
-    cursor = { 400, 300 }, tooltip = {}, special = {} }
+    cursor = { 400, 300 }, tooltip = {}, special = {}, everText = {}, everTip = {} }   -- every text and tooltip line ever set (release test)
   W.ui = ui
 
   local function region(o)
@@ -89,7 +89,7 @@ function FU.install(W, opts)
       if opts.noArialn and path == 'Fonts\\ARIALN.TTF' then return false end
       self.font = { path, size }; return true
     end
-    function f:SetText(s) self.text = s end
+    function f:SetText(s) self.text = s; if type(s) == 'string' then ui.everText[#ui.everText + 1] = s end end
     function f:GetText() return self.text end
     function f:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
     function f:SetJustifyH(j) self.justify = j end
@@ -141,7 +141,7 @@ function FU.install(W, opts)
       f.text = ''
       function f:SetAutoFocus(v) self.autoFocus = v end
       function f:SetFont(path, size) self.font = { path, size }; return true end
-      function f:SetText(s) self.text = s end
+      function f:SetText(s) self.text = s; if type(s) == 'string' then ui.everText[#ui.everText + 1] = s end end
       function f:GetText() return self.text end
       function f:SetTextColor() end
       function f:SetFocus() self.focus = true end
@@ -178,7 +178,7 @@ function FU.install(W, opts)
     env.AddonCompartmentFrame = { RegisterAddon = function(_, info) ui.registered = ui.registered + 1; ui.compartment = info end }
   end
   env.GameTooltip = { SetOwner = function(_, owner, anchor) ui.tooltipOwner = owner; ui.tooltipAnchor = anchor; ui.tooltip = {} end,
-    ClearLines = function() ui.tooltip = {}; ui.tooltipSpell = nil end, AddLine = function(_, s) table.insert(ui.tooltip, s) end,
+    ClearLines = function() ui.tooltip = {}; ui.tooltipSpell = nil end, AddLine = function(_, s) table.insert(ui.tooltip, s); table.insert(ui.everTip, s) end,
     Show = function() ui.tooltipShown = true end, Hide = function() ui.tooltipShown = false end,
     SetSpellByID = function(_, id) ui.tooltipSpell = id end }
   env.SetPortraitTexture = function(tex, unit) if not opts.noPortrait and tex and unit == 'player' then tex.path = 'RTPortrait1' end end

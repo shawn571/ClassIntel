@@ -12,14 +12,13 @@ local ADDON, CI = ...
 CI = CI or {}
 local P, T, W = CI.Platform, CI.Theme, CI.Window
 assert(P and P.UI and T and W and CI.Kit and CI.Trainer and CI.Glossary, 'load order: ... UI/Window, UI/KitPage')
-local UI, K, Tr, Gl, G = P.UI, CI.Kit, CI.Trainer, CI.Glossary, P.Game
+local UI, K, Tr, Gl, G, L = P.UI, CI.Kit, CI.Trainer, CI.Glossary, P.Game, CI.L
 
 local KP = {}
 CI.KitPage = KP
 KP.VISIBLE = 7          -- Requirements section 2: at most 7 rows before scrolling
 KP.filter = 'all'
 KP.offset = 0
-KP.SUPPORTED = 'Paladin'   -- the classes with a Data/ table (Plan: one class first)
 
 local function fill(parent, layer, color)
   local t = UI.Texture(parent, layer)
@@ -68,13 +67,13 @@ end
 --- The two "Coming soon" lines (FR-KIT-6).
 function KP.SoonLines(player)
   local l = Tr.Lists(player)
-  if not l.has then return { 'Coming soon: visit your class trainer once, and ClassIntel shows what you learn next.', '' } end
+  if not l.has then return { L.SOON_VISIT, '' } end
   local ready, soon = {}, {}
   for i, r in ipairs(l.ready) do if i <= 3 then ready[#ready + 1] = spellText(r) end end
-  for _, r in ipairs(l.soon) do soon[#soon + 1] = spellText(r) .. ' at ' .. r.level end
-  local a = #ready > 0 and ('Ready to learn at your trainer now: ' .. table.concat(ready, ', ')
-    .. (#l.ready > 3 and (' and ' .. (#l.ready - 3) .. ' more') or '')) or 'Nothing new to learn at your trainer right now.'
-  local b = #soon > 0 and ('Coming soon: ' .. table.concat(soon, ', ')) or 'Coming soon: nothing more on your trainer\'s list.'
+  for _, r in ipairs(l.soon) do soon[#soon + 1] = string.format(L.SOON_AT, spellText(r), r.level) end
+  local a = #ready > 0 and (string.format(L.SOON_READY, table.concat(ready, ', '))
+    .. (#l.ready > 3 and string.format(L.SOON_READY_MORE, #l.ready - 3) or '')) or L.SOON_NOTHING_READY
+  local b = #soon > 0 and string.format(L.SOON_LIST, table.concat(soon, ', ')) or L.SOON_NOTHING
   return { a, b }
 end
 
@@ -88,10 +87,10 @@ local function roleTip(owner, role)
 end
 
 local function rowTip(owner, a)
-  local lines = { { text = a.name }, { text = 'ClassIntel: ' .. a.line, r = 0.65, g = 0.66, b = 1 },
-    { text = 'Source: ' .. Gl.SOURCES[a.source], r = 0.6, g = 0.61, b = 0.65 } }
-  if a.new then lines[#lines + 1] = { text = 'NEW: you learned this since you last played this character.', r = 0.65, g = 0.84, b = 0.65 } end
-  for _, g in ipairs(Gl.Find(a.name .. ' ' .. a.line)) do lines[#lines + 1] = { text = g.term .. ': ' .. g.text } end
+  local lines = { { text = a.name }, { text = string.format(L.KIT_TIP_OURS, a.line), r = 0.65, g = 0.66, b = 1 },
+    { text = string.format(L.KIT_TIP_SOURCE, Gl.SOURCES[a.source]), r = 0.6, g = 0.61, b = 0.65 } }
+  if a.new then lines[#lines + 1] = { text = L.KIT_TIP_NEW, r = 0.65, g = 0.84, b = 0.65 } end
+  for _, g in ipairs(Gl.Find(a.name .. ' ' .. a.line, KP.model and KP.model.player and KP.model.player.class)) do lines[#lines + 1] = { text = string.format(L.TERM_LINE, g.term, g.text) } end
   if not G.SpellTooltip(owner, a.id, lines) then UI.Tooltip(owner, lines, 'cursor') end
 end
 
@@ -132,7 +131,7 @@ local function filterButton(parent, key, label, x)
   o.button:SetScript('OnClick', function() KP.filter = key; KP.offset = 0; KP.Draw() end)
   o.button:SetScript('OnEnter', function(self)
     if o.hover and not o.on then o.hover:Show() end
-    if key == 'all' then UI.Tooltip(self, { { text = 'All' }, { text = 'Every ability, grouped by what it is for.' } })
+    if key == 'all' then UI.Tooltip(self, { { text = L.KIT_ALL }, { text = L.KIT_ALL_TIP } })
     else roleTip(self, key) end
   end)
   return o
@@ -144,7 +143,7 @@ function KP.Build(pane, head)
   KP.filters = {}
   local x = T.PAD
   for _, key in ipairs({ 'all', 'damage', 'survival', 'cc', 'healing', 'tanking', 'group', 'other' }) do
-    local label = key == 'all' and 'All' or (key == 'group' and 'Group' or Gl.ROLE[key].label)
+    local label = key == 'all' and L.KIT_ALL or (key == 'group' and L.KIT_GROUP_SHORT or Gl.ROLE[key].label)
     local o = filterButton(pane, key, label, x)
     o.key = key
     KP.filters[key] = o
@@ -179,9 +178,8 @@ function KP.Build(pane, head)
   soonHit:SetHeight(34)
   soonHit:EnableMouse(true)
   soonHit:SetScript('OnEnter', function(self)
-    UI.Tooltip(self, { { text = 'From your class trainer' }, { text = Gl.SOURCES.game },
-      { text = 'The list is saved each time you close a class trainer\'s window. Tick "Unavailable" in its filter to see the later spells too.' },
-      { text = 'trainer: ' .. Gl.Get('trainer') } })
+    UI.Tooltip(self, { { text = L.SOON_TIP_TITLE }, { text = Gl.SOURCES.game }, { text = L.SOON_TIP },
+      { text = Gl.Line('trainer') } })
   end)
   soonHit:SetScript('OnLeave', function() UI.HideTooltip() end)
   KP.soonHit = soonHit
@@ -211,7 +209,7 @@ function KP.DrawRows()
       if spell then
         local a = item.a
         r.name:SetText(a.name)
-        r.new:SetText(a.new and 'NEW' or '')
+        r.new:SetText(a.new and L.KIT_NEW or '')
         r.line:SetText(a.line)
         r.source:SetText(a.source)
         if r.icon and not UI.GameIcon(r.icon, a.icon) then r.icon:Hide() end
@@ -221,7 +219,7 @@ function KP.DrawRows()
     end
   end
   local hidden = math.max(0, #lines - KP.offset - KP.VISIBLE)
-  KP.more:SetText(hidden > 0 and ('more below: ' .. hidden .. ' (scroll)') or (KP.offset > 0 and 'top: scroll up' or ''))
+  KP.more:SetText(hidden > 0 and string.format(L.KIT_MORE, hidden) or (KP.offset > 0 and L.KIT_TOP or ''))
 end
 
 function KP.Draw()
@@ -245,8 +243,8 @@ function KP.Draw()
     end
   end
   local note
-  if m.why then note = 'ClassIntel cannot read your spellbook on this client. (' .. tostring(m.why) .. ')'
-  elseif #m.abilities == 0 then note = 'No abilities found in your spellbook yet.' end
+  if m.why then note = L.KIT_NO_BOOK
+  elseif #m.abilities == 0 then note = L.KIT_EMPTY end
   if note then
     KP.note:SetText(note); KP.note:Show()
     KP.lines = {}
@@ -254,7 +252,7 @@ function KP.Draw()
     KP.note:SetText(''); KP.note:Hide()
     KP.lines = KP.Lines(m)
   end
-  KP.head:SetText(m.supported and KP.LINE or ('ClassIntel explains ' .. KP.SUPPORTED .. ' abilities so far. Hover an ability to read what the game says it does.'))
+  KP.head:SetText(m.supported and KP.LINE or string.format(L.KIT_UNSUPPORTED, CI.Data.Supported()))
   KP.offset = math.max(0, math.min(KP.offset, math.max(0, #KP.lines - KP.VISIBLE)))
   KP.DrawRows()
   local s = KP.SoonLines(m.player)

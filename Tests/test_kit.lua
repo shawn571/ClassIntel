@@ -49,13 +49,13 @@ T.describe('ClassIntel M2: reading the kit', function()
     T.eq(#m.abilities, 1); T.eq(m.abilities[1].name, 'Holy Light')
   end)
   T.it('each ability has a role, our plain line and its source; one not in the table is Other, source game', function()
-    local book = { { 635, 'Holy Light', 1 }, { 853, 'Hammer of Justice', 1 }, { 99001, "Light's Vigil", 1 } }
+    local book = { { 635, 'Holy Light', 1 }, { 853, 'Hammer of Justice', 1 }, { 99001, 'Mystery Spell', 1 } }
     local W, CI = session({ book = book })
     local n = byName(CI.Kit.Read())
     T.eq(n['Holy Light'].role, 'healing'); T.eq(n['Holy Light'].source, 'guide'); T.truthy(n['Holy Light'].line:find('heal', 1, true))
     T.eq(n['Hammer of Justice'].role, 'cc')
-    T.eq(n["Light's Vigil"].role, 'other'); T.eq(n["Light's Vigil"].source, 'game')
-    T.truthy(n["Light's Vigil"].line:find('Hover', 1, true))
+    T.eq(n['Mystery Spell'].role, 'other'); T.eq(n['Mystery Spell'].source, 'game')
+    T.truthy(n['Mystery Spell'].line:find('Hover', 1, true))
   end)
   T.it('your spec\'s role comes first, then the glossary order', function()
     local W, CI = session()
@@ -84,13 +84,44 @@ T.describe('ClassIntel M2: reading the kit', function()
     W:slash('/classintel', 'kit')
     T.truthy(CI.KitPage.note.text:find('cannot read your spellbook', 1, true))
   end)
-  T.it('another class: every ability under Other, and the page says only the Paladin is explained so far', function()
+  T.it('another class: every ability under Other, and the page says plainly ClassIntel supports Paladin for now', function()
     local book = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' } }
     local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', book = book, talents = false, level = 5 })
     local m = CI.Kit.Read()
     T.falsy(m.supported); T.eq(#m.abilities, 2); T.eq(m.abilities[1].role, 'other')
     W:slash('/classintel')
-    T.truthy(CI.KitPage.head.text:find('Paladin abilities so far', 1, true))
+    T.truthy(CI.KitPage.head.text:find('ClassIntel supports Paladin for now', 1, true))
+  end)
+end)
+
+T.describe('ClassIntel M2 fix 2: Forever-only Paladin spells (D-009 3e)', function()
+  T.it('Holy Strike, Seal of Fury, Light\'s Vigil, Oath of Light, Swift Judgement and Templar\'s Bulwark are in the table, source sim', function()
+    local W = F.new(); FU.install(W)
+    local CI = F.load(W, 'ClassIntel', root)
+    local want = { ['Holy Strike'] = 'damage', ['Swift Judgement'] = 'damage', ["Templar's Bulwark"] = 'survival',
+      ["Light's Vigil"] = 'healing', ['Oath of Light'] = 'healing', ['Seal of Fury'] = 'tanking' }
+    for name, role in pairs(want) do
+      local a = CI.Data.PALADIN.abilities[name]
+      T.truthy(a, name .. ' missing'); T.eq(a[1], role, name); T.eq(a[3], 'sim', name); T.truthy(#a[2] > 20, name)
+    end
+  end)
+  T.it('every spell in the WoWSims Ret default rotation has a line (judgement, holy strike, seals, exorcism...)', function()
+    local W = F.new(); FU.install(W)
+    local CI = F.load(W, 'ClassIntel', root)
+    for _, name in ipairs({ 'Judgement', 'Holy Strike', 'Seal of Righteousness', 'Seal of Command', 'Holy Shock',
+      'Hammer of Wrath', 'Consecration', 'Seal of Fury', 'Exorcism' }) do T.truthy(CI.Data.PALADIN.abilities[name], name) end
+  end)
+  T.it('Judgement says the Seal stays on (Forever, not Classic)', function()
+    local W = F.new(); FU.install(W)
+    local CI = F.load(W, 'ClassIntel', root)
+    T.truthy(CI.Data.PALADIN.abilities.Judgement[2]:find('Seal stays on', 1, true))
+  end)
+  T.it('Paladin words (Seal, Forbearance) are shown to a Paladin only, never to another class', function()
+    local W = F.new(); FU.install(W)
+    local CI = F.load(W, 'ClassIntel', root)
+    T.truthy(CI.Glossary.Get('Forbearance', 'PALADIN'))
+    T.isnil(CI.Glossary.Get('Forbearance', 'WARRIOR')); T.isnil(CI.Glossary.Get('Seal', 'WARRIOR'))
+    T.truthy(CI.Glossary.Get('cooldown', 'WARRIOR'))
   end)
 end)
 
@@ -116,58 +147,82 @@ T.describe('ClassIntel M2: spec from talent points (E-04 / E-05)', function()
     local s = CI.Kit.Spec()
     T.eq(s.state, 'split'); T.isnil(s.key)
   end)
-  T.it('group names it does not know: no spec, and no "group N" anywhere (D-008)', function()
-    local groups = { { groupID = 7, displayName = 'Lumiere', orderIndex = 0 }, { groupID = 8, displayName = 'Rempart', orderIndex = 1 } }
-    local W, CI = session({ groups = groups, talents = { { 101, 8, 11, 1 }, { 102, 7, 3, 2 } } })
+  -- E-16 (D-009): GetGroupDisplayInfoByTreeID gives exactly 3 groups (displayName, orderIndex, skillLineID); a
+  -- node's groupIDs can hold other group IDs too (12835 on the Warrior), which are not specs and are ignored.
+  local function warriorGroups(skills)
+    skills = skills or { 26, 256, 257 }
+    return { { groupID = 501, displayName = 'Arms', orderIndex = 0, skillLineID = skills[1] },
+      { groupID = 502, displayName = 'Fury', orderIndex = 1, skillLineID = skills[2] },
+      { groupID = 503, displayName = 'Protection', orderIndex = 2, skillLineID = skills[3] } }
+  end
+  local WARRIOR_BOOK = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' } }
+  local function warrior(o)
+    local opts = { class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = WARRIOR_BOOK, groups = warriorGroups() }
+    for k, v in pairs(o or {}) do opts[k] = v end
+    return session(opts)
+  end
+  T.it('the Warrior of D-008 / D-009: Protection 4, even with a non-spec group first in a node', function()
+    local W, CI = warrior({ talents = { { 101, { 503 }, 2, 1 }, { 102, { 12835, 503 }, 2, 2 }, { 103, { 501 }, 0, 3 } } })
+    local s = CI.Kit.Spec()
+    T.eq(s.state, 'found'); T.eq(s.name, 'Protection'); T.eq(s.role, 'tanking')
+    T.eq(CI.Kit.PointsText(s), 'Arms 0, Fury 0, Protection 4')
+    W:slash('/classintel')
+    T.eq(CI.Window.footLeft.text, 'Warrior - Protection - level 13')
+  end)
+  T.it('a group ID that is not one of the 3 display groups never counts and never shows', function()
+    local W, CI = warrior({ talents = { { 101, { 12835 }, 5, 1 }, { 102, { 501, 12835 }, 3, 2 } } })
+    local s = CI.Kit.Spec()
+    T.eq(CI.Kit.PointsText(s), 'Arms 3, Fury 0, Protection 0'); T.eq(s.key, 'arms')
+    T.eq(#s.points, 3)
+  end)
+  T.it('a node listed in two spec groups counts once, in the first', function()
+    local W, CI = warrior({ talents = { { 101, { 12835, 501, 503 }, 2, 1 } } })
+    T.eq(CI.Kit.PointsText(CI.Kit.Spec()), 'Arms 2, Fury 0, Protection 0')
+  end)
+  T.it('specs are matched by skill line, not by name or list order', function()
+    local g = warriorGroups()
+    g[1].displayName, g[3].displayName = 'Xyz', 'Abc'                -- names mean nothing
+    g[1].orderIndex, g[3].orderIndex = 2, 0                          -- Protection listed first
+    local W, CI = warrior({ groups = g, talents = { { 101, { 503 }, 4, 1 } } })
+    local s = CI.Kit.Spec()
+    T.eq(s.key, 'protection'); T.eq(s.role, 'tanking')
+    T.eq(CI.Kit.PointsText(s), 'Xyz 0, Fury 0, Abc 4')               -- the game's own names are shown
+  end)
+  T.it('skill lines the table does not know: matched by order (Arms, Fury, Protection)', function()
+    local W, CI = warrior({ groups = warriorGroups({ 9001, 9002, 9003 }), talents = { { 101, { 502 }, 2, 1 } } })
+    T.eq(CI.Kit.Spec().key, 'fury')
+  end)
+  T.it('not exactly 3 display groups: talents unreadable, and no "group N" anywhere', function()
+    local g = warriorGroups(); g[4] = { groupID = 504, displayName = '', orderIndex = 3, skillLineID = 0 }
+    local W, CI = warrior({ groups = g, talents = { { 101, { 503 }, 4, 1 } } })
     local s = CI.Kit.Spec()
     T.eq(s.state, 'unreadable'); T.eq(#s.points, 0)
     W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
     T.falsy(CI.Welcome.spec.text:find('group', 1, true))
     T.truthy(CI.Welcome.spec.text:find('cannot read your talents', 1, true))
   end)
-  -- the user's level 13 Warrior on 0.2.0-m2 (D-008): about 28 groups; Protection 4 in the talent frame, two talents
-  -- at 2/2; one of them had a non-spec group first in its groupIDs, so 0.2.0-m2 said "Protection 2, group 24 2, split"
-  local function warriorGroups()
-    local g = { { groupID = 1, displayName = 'Arms', orderIndex = 0 }, { groupID = 2, displayName = 'Fury', orderIndex = 1 },
-      { groupID = 3, displayName = 'Protection', orderIndex = 2 } }
-    for i = 4, 28 do g[#g + 1] = { groupID = i, displayName = '', orderIndex = i - 1 } end
-    return g
-  end
-  local WARRIOR_BOOK = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' } }
-  T.it('the Warrior of D-008: Protection 4, found, only the three spec trees listed', function()
-    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = WARRIOR_BOOK, groups = warriorGroups(),
-      talents = { { 101, { 3 }, 2, 1 }, { 102, { 24, 3 }, 2, 2 }, { 103, { 5 }, 0, 3 } } })
-    local s = CI.Kit.Spec()
-    T.eq(s.state, 'found'); T.eq(s.name, 'Protection'); T.eq(s.role, 'tanking')
-    T.eq(CI.Kit.PointsText(s), 'Arms 0, Fury 0, Protection 4')
-    W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
-    T.eq(CI.Welcome.spec.text, 'Your talents say: Protection (tanking). ClassIntel explains Paladin abilities so far.')
-    W:slash('/classintel')
-    T.eq(CI.Window.footLeft.text, 'Warrior - Protection - level 13')
-  end)
-  T.it('points in a non-spec group only do not count, and a node in a spec group counts once', function()
-    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', book = WARRIOR_BOOK, groups = warriorGroups(),
-      talents = { { 101, { 24 }, 5, 1 }, { 102, { 1, 1, 24 }, 3, 2 } } })
-    local s = CI.Kit.Spec()
-    T.eq(CI.Kit.PointsText(s), 'Arms 3, Fury 0, Protection 0'); T.eq(s.key, 'arms')
-  end)
   T.it('a real split is only between spec trees', function()
-    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', book = WARRIOR_BOOK, groups = warriorGroups(),
-      talents = { { 101, { 1 }, 3, 1 }, { 102, { 24, 3 }, 3, 2 } } })
+    local W, CI = warrior({ talents = { { 101, { 501 }, 3, 1 }, { 102, { 12835, 503 }, 3, 2 } } })
     local s = CI.Kit.Spec()
     T.eq(s.state, 'split'); T.eq(CI.Kit.PointsText(s), 'Arms 3, Fury 0, Protection 3')
   end)
-  T.it('a Druid in Feral says "damage or tanking"', function()
-    local groups = { { groupID = 1, displayName = 'Balance' }, { groupID = 2, displayName = 'Feral Combat' }, { groupID = 3, displayName = 'Restoration' } }
-    local W, CI = session({ class = 'DRUID', classLoc = 'Druid', book = { { 5176, 'Wrath', 1, false, '', 'Druid' } }, groups = groups,
-      talents = { { 101, 2, 5, 1 } } })
+  T.it('key talents bought: "Protection, set up for tanking" (D-009 point 5)', function()
+    local W, CI = warrior({ names = { [12298] = 'Shield Specialization' }, talents = { { 101, { 503 }, 2, 12298 } } })
+    local s = CI.Kit.Spec()
+    T.eq(s.setup, 'tanking')
     W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
-    T.truthy(CI.Welcome.spec.text:find('Feral (damage or tanking)', 1, true))
+    T.eq(CI.Welcome.spec.text, 'Your talents point to: Protection, set up for tanking.')
   end)
-  T.it('the older field name (name, no orderIndex) is read too', function()
-    local groups = { { groupID = 1, name = 'Holy' }, { groupID = 2, name = 'Protection' }, { groupID = 3, name = 'Retribution' } }
-    local W, CI = session({ groups = groups })
-    T.eq(CI.Kit.Spec().key, 'retribution')
+  T.it('a Druid in Feral says "damage or tanking"; Feral with a tank key talent says set up for tanking', function()
+    local groups = { { groupID = 1, displayName = 'Balance', orderIndex = 0 }, { groupID = 2, displayName = 'Feral Combat', orderIndex = 1 },
+      { groupID = 3, displayName = 'Restoration', orderIndex = 2 } }
+    local book = { { 5176, 'Wrath', 1, false, '', 'Druid' } }
+    local W, CI = session({ class = 'DRUID', classLoc = 'Druid', book = book, groups = groups, talents = { { 101, 2, 1, 1 } } })
+    W:fire('PLAYER_ENTERING_WORLD', true, false); W:flush()
+    T.truthy(CI.Welcome.spec.text:find('Feral Combat (damage or tanking)', 1, true))
+    local W2, CI2 = session({ class = 'DRUID', classLoc = 'Druid', book = book, groups = groups,
+      names = { [16929] = 'Thick Hide' }, talents = { { 101, 2, 3, 16929 } } })
+    T.eq(CI2.Kit.Spec().setup, 'tanking')
   end)
   T.it('never calls C_SpecializationInfo.GetTalentInfo', function()
     local W, CI = session()
@@ -314,7 +369,8 @@ T.describe('ClassIntel M2: the My kit page', function()
     W:slash('/classintel', 'kit')
     local KP = CI.KitPage
     T.eq(KP.lines[1].kind, 'role'); T.eq(KP.rows[1].head.text, 'DAMAGE')
-    T.eq(KP.rows[2].source.text, 'guide')
+    local src = KP.rows[2].source.text
+    T.eq(src, KP.rows[2].item.a.source); T.truthy(src == 'guide' or src == 'sim')
     T.falsy(KP.filters.tanking.button.shown)                          -- no tanking ability in this book
     KP.filters.healing.button.scripts.OnClick()
     T.eq(#KP.lines, 2); T.eq(KP.rows[2].name.text, 'Holy Light'); T.falsy(KP.rows[3].button.shown)
@@ -327,7 +383,7 @@ T.describe('ClassIntel M2: the My kit page', function()
     r.button.scripts.OnEnter(r.button)
     T.eq(ui.tooltipSpell, r.item.a.id)
     local all = table.concat(ui.tooltip, '\n')
-    T.truthy(all:find('ClassIntel: ', 1, true)); T.truthy(all:find('Source: guide', 1, true))
+    T.truthy(all:find('ClassIntel: ', 1, true)); T.truthy(all:find('Source: ', 1, true))
     T.truthy(all:find('Seal: ', 1, true))
     KP.rows[1].button.scripts.OnEnter(KP.rows[1].button)
     T.truthy(table.concat(ui.tooltip, '\n'):find('Hurting enemies', 1, true))
@@ -350,6 +406,7 @@ T.describe('ClassIntel M2: the My kit page', function()
   end)
 end)
 
+local WARRIOR_BOOK_W = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' } }
 T.describe('ClassIntel M2: the welcome (FR-WELCOME)', function()
   local function enter(W, initial, reload) W:fire('PLAYER_ENTERING_WORLD', initial, reload); W:flush() end
   T.it('shows itself 3 s after the first login: class, level, spec, My kit lit', function()
@@ -358,7 +415,7 @@ T.describe('ClassIntel M2: the welcome (FR-WELCOME)', function()
     local WL = CI.Welcome
     T.truthy(WL.IsShown())
     T.eq(WL.who.text, 'You are a level 24 Paladin.')
-    T.eq(WL.spec.text, 'Your talents say: Retribution (damage).')
+    T.eq(WL.spec.text, 'Your talents point to: Retribution (damage).')
     T.truthy(WL.startButton.on)
     T.eq(W.ui.special[1], 'ClassIntelWelcome')
   end)
@@ -395,8 +452,32 @@ T.describe('ClassIntel M2: the welcome (FR-WELCOME)', function()
     CI.Welcome.startButton.button.scripts.OnClick()
     T.falsy(CI.Welcome.IsShown()); T.truthy(CI.Window.IsShown()); T.eq(CI.Window.Tab(), 'kit')
     W:slash('/classintel', 'welcome')
+    for _, t in ipairs(CI.Window.TABS) do t.ready = true end          -- as a later version will
+    CI.Welcome.Draw()
+    T.truthy(CI.Welcome.pageButtons.roles.button.shown)
     CI.Welcome.pageButtons.roles.button.scripts.OnClick()
     T.eq(CI.Window.Tab(), 'roles')
+  end)
+  T.it('pages that are not ready: no button and no "Also" line (release rule A-8c)', function()
+    local W, CI = session()
+    enter(W, true, false)
+    for _, k in ipairs({ 'play', 'roles', 'gear' }) do T.falsy(CI.Welcome.pageButtons[k].button.shown, k) end
+    T.falsy(CI.Welcome.alsoText.shown)
+    T.falsy(CI.Welcome.hint.text:find('later', 1, true))
+    T.eq(CI.Welcome.hint.text, 'Open ClassIntel any time with /classintel.')
+  end)
+  T.it('a class with no data: says plainly it supports Paladin for now, and lights nothing (D-009 3b, A-8d)', function()
+    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = WARRIOR_BOOK_W,
+      groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0 }, { groupID = 502, displayName = 'Fury', orderIndex = 1 },
+        { groupID = 503, displayName = 'Protection', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } })
+    enter(W, true, false)
+    local WL = CI.Welcome
+    T.truthy(WL.IsShown())
+    T.eq(WL.spec.text, 'Your talents point to: Protection (tanking).')
+    T.truthy(WL.startText.text:find('ClassIntel supports Paladin for now.', 1, true))
+    T.falsy(WL.startText.text:find('Start here', 1, true))
+    T.falsy(WL.startButton.on)
+    for _, o in pairs(WL.pageButtons) do T.falsy(o.on) end
   end)
   T.it('never in combat: it waits for combat to end, and hides when combat starts', function()
     local W, CI = session()

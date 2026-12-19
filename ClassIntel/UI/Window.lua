@@ -24,17 +24,20 @@ local ADDON, CI = ...
 CI = CI or {}
 local P, T = CI.Platform, CI.Theme
 assert(P and P.UI and T and CI.Store, 'load order: Platform, Platform/UI, UI/Theme, Core/Store, UI/Window')
-local UI, S = P.UI, CI.Store
+local UI, S, L = P.UI, CI.Store, CI.L
 
 local W = {}
 CI.Window = W
 W.NAME = 'ClassIntelMainWindow'
+-- ready (release rule A-8c, D-009): a page that is not ready has no tab, no welcome button and no command, in
+-- every build; tools/build_package.py --release fails if a page shown is not ready. Text: Core/Text.lua L.PAGES.
 W.TABS = {
-  { key = 'kit', label = 'My kit', line = 'What each of your abilities is for.', due = 'M2' },
-  { key = 'play', label = 'How to play', line = 'Do the first thing on this list you can. Then start again from the top.', due = 'M3' },
-  { key = 'roles', label = 'Roles', line = 'Can you tank or heal with this character?', due = 'M4' },
-  { key = 'gear', label = 'Gear', line = 'What to look for in new gear while leveling.', due = 'M5' },
+  { key = 'kit', ready = true },
+  { key = 'play', ready = false },
+  { key = 'roles', ready = false },
+  { key = 'gear', ready = false },
 }
+for _, t in ipairs(W.TABS) do t.label, t.line = L.PAGES[t.key].label, L.PAGES[t.key].line end
 W.DEFAULT_TAB = 'kit'
 W.tab = W.DEFAULT_TAB
 W.hiddenForCombat = false
@@ -80,7 +83,7 @@ local function save()
     w = clamp(math.floor((f:GetWidth() or D.w) + 0.5), D.minW, D.maxW),
     h = clamp(math.floor((f:GetHeight() or D.h) + 0.5), D.minH, D.maxH) }
   local ok, why = S.SetWindow(g)
-  if not ok and not W.saidReadOnly then W.saidReadOnly = true; P.Print('window: ' .. tostring(why)) end
+  if not ok and not W.saidReadOnly then W.saidReadOnly = true; P.Print(string.format(L.WINDOW_PROBLEM, tostring(why))) end
 end
 W.Save = save
 
@@ -113,6 +116,14 @@ local function tabDef(key)
   for _, t in ipairs(W.TABS) do if t.key == key then return t end end
 end
 
+--- Is the page there for the player (ready)?
+function W.Ready(key) local t = tabDef(key); return t ~= nil and t.ready == true end
+function W.ReadyKeys()
+  local out = {}
+  for _, t in ipairs(W.TABS) do if t.ready then out[#out + 1] = t.key end end
+  return out
+end
+
 W.PAGES = W.PAGES or {}
 --- A page module fills its tab: page.Build(pane, head) once, page.Draw() whenever the page is shown or redrawn.
 function W.RegisterPage(key, page) W.PAGES[key] = page end
@@ -128,25 +139,22 @@ local function buildPane(pane, tdef)
     if ok then return { head = head, page = page } end
     UI.Unexpected('page ' .. tdef.key, err)
   end
-  local body = text(pane, T.FONTS.rows, T.SIZE.text, C.muted)
-  body:SetPoint('TOPLEFT', head, 'BOTTOMLEFT', 0, -10)
-  body:SetText('This page is being built. It comes in a later test package.')
-  return { head = head, body = body }
+  return { head = head }
 end
 
 local function footerText()
   local who = P.Player()
   local spec = CI.Kit and CI.Kit.Current().spec
-  local left = (who.classLoc or 'Your class') .. (spec and spec.state == 'found' and (' - ' .. spec.name) or '')
-    .. (who.level and (' - level ' .. who.level) or '')
-  return left, 'Sources: game / sim / guide'
+  local left = (who.classLoc or L.FOOTER_CLASS) .. (spec and spec.state == 'found' and (' - ' .. spec.name) or '')
+    .. (who.level and string.format(L.FOOTER_LEVEL, who.level) or '')
+  return left, L.FOOTER_SOURCES
 end
 
 local build
 
 --- Shows a tab (the window must exist).
 function W.Show(key)
-  if not W.frame or not W.panes or not W.panes[key] then return false end
+  if not W.frame or not W.panes or not W.panes[key] or not W.Ready(key) then return false end
   W.tab = key
   for k, pane in pairs(W.panes) do if k == key then pane:Show() else pane:Hide() end end
   for k, b in pairs(W.tabs) do b.Set(k == key) end
@@ -173,10 +181,12 @@ end
 --- Opens the window on a tab. In combat it waits for combat to end and says so.
 function W.Open(key)
   if key ~= nil and not tabDef(key) then return false, 'no such page' end
+  if key ~= nil and not W.Ready(key) then P.Print(L.PAGE_NOT_READY); return false, 'not ready' end
   key = key or S.Page() or W.tab or W.DEFAULT_TAB
+  if not W.Ready(key) then key = W.DEFAULT_TAB end
   if P.InCombat() then
     W.openAfterCombat = key
-    P.Print('the window opens when combat ends.')
+    P.Print(L.OPENS_AFTER_COMBAT)
     return false, 'combat'
   end
   if not W.frame then
@@ -250,7 +260,7 @@ function W.Chrome(f, titleText, onClose, closeHint)
   local cx = UI.Texture(close, 'ARTWORK')
   if cx then cx:SetSize(12, 12); cx:SetPoint('CENTER', close, 'CENTER', 0, 0); UI.Icon(cx, T.ICON.close, C.muted) end
   close:SetScript('OnClick', onClose)
-  close:SetScript('OnEnter', function(self) UI.Tooltip(self, { { text = 'Close' }, { text = closeHint } }) end)
+  close:SetScript('OnEnter', function(self) UI.Tooltip(self, { { text = L.CLOSE }, { text = closeHint } }) end)
   close:SetScript('OnLeave', function() UI.HideTooltip() end)
   o.close = close
   local hl = fill(f, 'ARTWORK', C.line)
@@ -286,17 +296,17 @@ build = function()
   W.resizable = okR
   if not okR then UI.Unexpected('resize', 'the client refused SetResizable; the window keeps a fixed size') end
 
-  local ch = W.Chrome(f, 'ClassIntel', function() W.Close() end, 'Open again with /classintel.')
+  local ch = W.Chrome(f, L.TITLE, function() W.Close() end, L.CLOSE_HINT)
   W.edge, W.bg, W.title, W.closeButton = ch.edge, ch.bg, ch.title, ch.close
   local title = ch.title
   W.tabs = {}
   local prev = title
   for _, tdef in ipairs(W.TABS) do
     local b = W.TabButton(f, tdef.label)
-    b.button:SetPoint('LEFT', prev, 'RIGHT', prev == title and 14 or 2, 0)
+    if tdef.ready then b.button:SetPoint('LEFT', prev, 'RIGHT', prev == title and 14 or 2, 0) else b.button:Hide() end
     b.button:SetScript('OnClick', function() W.Show(tdef.key) end)
     W.tabs[tdef.key] = b
-    prev = b.button
+    if tdef.ready then prev = b.button end
   end
 
   -- one pane per tab, between the header and the footer

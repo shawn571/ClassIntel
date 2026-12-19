@@ -35,19 +35,10 @@ K.Data = data
 local function specsOf(class) return CI.Data and CI.Data.SPECS and CI.Data.SPECS[class or ''] or nil end
 K.SpecsOf = specsOf
 
--- the spec a group name is (its name starts with the spec's name, any case), or nil
-local function specOfName(specs, name)
-  local low = string.lower(tostring(name or ''))
-  if low == '' then return nil end
-  for _, sp in ipairs(specs) do
-    if low:find(string.lower(sp.name), 1, true) == 1 then return sp end
-  end
-  return nil
-end
-
---- The spec from the talent points (D-008). Only groups named like one of the class's three specs count, and a
---- node counts for a spec when ANY of its groupIDs is that spec's group (once per node). Every other group is
---- ignored and never shown. points: always the class's three specs, in order.
+--- The spec from the talent points (D-009). The display groups are the three spec trees: each is matched to a
+--- spec by its skillLineID (Data/Specs.lua `skill`), else by its place in the talent frame (orderIndex). A node
+--- counts for the spec whose group is among its groupIDs; every other group ID is ignored. Names are never used,
+--- and no group is ever shown by number. setup: the role a bought key talent of that spec points to (or nil).
 function K.Spec(player)
   player = player or P.Player()
   local specs = specsOf(player.class)
@@ -56,30 +47,44 @@ function K.Spec(player)
   local out = { state = 'unreadable', points = {} }
   if t.state == 'unreadable' or not specs then
     out.state = level < 10 and 'below10' or 'unreadable'
-    out.why = t.why or ('no spec names for class ' .. tostring(player.class))
+    out.why = t.why or ('no specs for class ' .. tostring(player.class))
     return out
   end
   if t.state == 'none' then out.state = level < 10 and 'below10' or 'none'; return out end
-  local groupSpec, matched = {}, 0
-  for _, g in ipairs(t.groups) do
-    local sp = specOfName(specs, g.name)
-    if sp then groupSpec[g.id] = sp; matched = matched + 1 end
-  end
-  local pts = {}
-  for _, sp in ipairs(specs) do pts[sp.key] = 0 end
-  for _, n in ipairs(t.nodes) do
-    local done = {}
-    for _, gid in ipairs(n.groups) do
-      local sp = groupSpec[gid]
-      if sp and not done[sp.key] then done[sp.key] = true; pts[sp.key] = pts[sp.key] + n.rp end
-    end
-  end
-  for _, sp in ipairs(specs) do out.points[#out.points + 1] = { name = sp.name, points = pts[sp.key] } end
-  if matched == 0 then
+  if #t.groups ~= #specs then
     if (t.total or 0) == 0 then out.state = level < 10 and 'below10' or 'none'; return out end
-    out.state, out.why, out.points = 'unreadable', 'no talent group is named like a spec', {}
+    out.why = 'the client lists ' .. #t.groups .. ' talent trees, not ' .. #specs
     return out
   end
+  local bySkill = {}
+  for _, sp in ipairs(specs) do if sp.skill then bySkill[sp.skill] = sp end end
+  local groupSpec, used = {}, {}
+  for i, g in ipairs(t.groups) do
+    local sp = g.skill and bySkill[g.skill] or nil
+    if sp and not used[sp.key] then groupSpec[g.id] = sp; used[sp.key] = true end
+  end
+  for i, g in ipairs(t.groups) do
+    if not groupSpec[g.id] then
+      local sp = specs[i]
+      if used[sp.key] then out.why = 'the talent trees could not be matched to specs'; return out end
+      groupSpec[g.id] = sp; used[sp.key] = true
+    end
+  end
+  local shown = {}                                -- the game's own tree name when it gives one (localized)
+  for _, g in ipairs(t.groups) do shown[groupSpec[g.id].key] = g.name end
+  local pts, talents = {}, {}
+  for _, sp in ipairs(specs) do pts[sp.key] = 0; talents[sp.key] = {} end
+  for _, n in ipairs(t.nodes) do
+    for _, gid in ipairs(n.groups) do
+      local sp = groupSpec[gid]
+      if sp then
+        pts[sp.key] = pts[sp.key] + n.rp
+        if n.talent then table.insert(talents[sp.key], n.talent) end
+        break                                    -- a node is in one spec tree
+      end
+    end
+  end
+  for _, sp in ipairs(specs) do out.points[#out.points + 1] = { name = shown[sp.key] or sp.name, points = pts[sp.key] } end
   local best, bestPts, tie = nil, 0, false
   for _, sp in ipairs(specs) do
     local v = pts[sp.key]
@@ -88,7 +93,14 @@ function K.Spec(player)
   end
   if bestPts == 0 then out.state = level < 10 and 'below10' or 'none'; return out end
   if tie then out.state = 'split'; return out end
-  out.state, out.key, out.name, out.role, out.roleText = 'found', best.key, best.name, best.role, best.roleText
+  out.state, out.key, out.name, out.role, out.roleText = 'found', best.key, shown[best.key] or best.name, best.role, best.roleText
+  -- the key talents bought in that tree (Data/Specs.lua keys): the role most of them point to
+  local votes, top, topN = {}, nil, 0
+  for _, name in ipairs(talents[best.key]) do
+    local r = best.keys[name]
+    if r then votes[r] = (votes[r] or 0) + 1; if votes[r] > topN then top, topN = r, votes[r] end end
+  end
+  out.setup, out.keyTalents = top, talents[best.key]
   return out
 end
 
@@ -136,8 +148,8 @@ function K.Read()
       local a = d and name and d.abilities[name]
       m.abilities[#m.abilities + 1] = {
         id = e.id, name = name or ('spell ' .. e.id), sub = e.sub, icon = e.icon or info.icon,
-        role = a and a[1] or 'other', line = a and a[2] or 'Hover to read what the game says it does.',
-        source = a and 'guide' or 'game', listed = a ~= nil,
+        role = a and a[1] or 'other', line = a and a[2] or CI.L.KIT_UNKNOWN_LINE,
+        source = a and (a[3] or 'guide') or 'game', listed = a ~= nil,
       }
     end
   end

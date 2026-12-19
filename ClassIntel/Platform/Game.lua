@@ -135,11 +135,13 @@ end
 -- talents: one trait tree split into groups (Forever, [inherited] BiSIntel; E-04 / E-05 pass)
 ---------------------------------------------------------------------------
 
---- { state = 'ok' | 'none' | 'unreadable', groups = { { id, name, order } }, nodes = { { rp, groups = { id... } } },
+--- { state = 'ok' | 'none' | 'unreadable', groups = { { id, skill, order } }, nodes = { { rp, groups, talent } },
 ---   total, why }
---- 'none': the client gives no talent config (below level 10, E-04). Every group the client lists is returned, and
---- every node keeps ALL its groupIDs: on Forever there are many more groups than spec trees, and a node's first
---- group can be one that is not a spec tree (D-008). Which group is which spec is decided in Core/Kit.lua.
+--- groups: only what GetGroupDisplayInfoByTreeID lists: on Forever exactly the three spec trees, each with
+--- groupID, displayName, orderIndex and skillLineID [reported: the user's E-16 runs 9-12, D-009]. A node keeps
+--- all its groupIDs (one of them is its spec tree; the others are not trees and are ignored by Core/Kit.lua).
+--- talent: the bought talent's English name (E-06 path), for the key-talent tags. 'none': no talent config
+--- (below level 10, E-04).
 function G.TalentGroups()
   local configID = P.CallIn('C_ClassTalents', 'GetActiveConfigID')
   if configID == nil then
@@ -153,12 +155,15 @@ function G.TalentGroups()
   local disp = P.CallIn('C_Traits', 'GetGroupDisplayInfoByTreeID', treeID)
   if type(disp) == 'table' then
     for i, d in ipairs(disp) do
-      if i > 200 then break end
+      if i > 10 then break end
       if type(d) == 'table' and d.groupID ~= nil then
-        groups[#groups + 1] = { id = d.groupID, name = d.displayName or d.name, order = tonumber(d.orderIndex) or i }
+        local nm = d.displayName or d.name
+        groups[#groups + 1] = { id = d.groupID, skill = tonumber(d.skillLineID), order = tonumber(d.orderIndex) or i,
+          name = type(nm) == 'string' and nm ~= '' and nm or nil }
       end
     end
   end
+  table.sort(groups, function(a, b) return a.order < b.order end)
   local list = P.CallIn('C_Traits', 'GetTreeNodes', treeID)
   if type(list) ~= 'table' then return { state = 'unreadable', why = 'GetTreeNodes gave nothing' } end
   local nodes, total = {}, 0
@@ -169,11 +174,18 @@ function G.TalentGroups()
     if rp > 0 then
       local g = {}
       for _, gid in ipairs(type(n.groupIDs) == 'table' and n.groupIDs or {}) do g[#g + 1] = gid end
-      nodes[#nodes + 1] = { id = nodeID, rp = rp, groups = g }
+      local talent
+      local entryID = type(n.activeEntry) == 'table' and n.activeEntry.entryID or nil
+      local entry = entryID and P.CallIn('C_Traits', 'GetEntryInfo', configID, entryID)
+      local def = type(entry) == 'table' and entry.definitionID and P.CallIn('C_Traits', 'GetDefinitionInfo', entry.definitionID)
+      if type(def) == 'table' then
+        local sp = def.spellID and G.SpellInfo(def.spellID)
+        talent = sp and sp.name or def.overrideName
+      end
+      nodes[#nodes + 1] = { id = nodeID, rp = rp, groups = g, talent = talent }
       total = total + rp
     end
   end
-  table.sort(groups, function(a, b) return a.order < b.order end)
   return { state = 'ok', groups = groups, nodes = nodes, total = total }
 end
 

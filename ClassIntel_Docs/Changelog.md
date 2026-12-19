@@ -25,3 +25,9 @@
 - The welcome is a proper ClassIntel window (background, title bar, Close, drag, Escape); its text wraps and the window grows to fit.
 - Coming soon lines wrap instead of being cut off.
 - ClassIntelCheck: new check E-16 saves the talent groups.
+
+## 0.2.2-m2 (2026-12-19)
+- ClassIntel: spec from the 3 display groups only, matched by skill line (then order); every other group ID ignored. The welcome says "Your talents point to:", and "set up for <role>" from key talents. A class with no data is told ClassIntel supports Paladin for now, with nothing lit. Pages that are not ready have no tab, button or command. Six Forever Paladin spells added and ten lines corrected. All player text in Core/Text.lua.
+- ClassIntelCheck: E-16 saves each group's skill line and each node's groups three ways; each run saves the race; new E-17 (stats, health, mana, crit, dodge, form) with one stats record per class, race, level and form; target mob records.
+- Release rules (standing orders A-8): banned-word tests, ready flags, `tools/build_package.py --release`.
+

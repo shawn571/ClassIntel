@@ -35,7 +35,7 @@ function S.Open()
   if v == nil then t.version = S.FORMAT; v = S.FORMAT end
   writable = v <= S.FORMAT
   if not writable then
-    P.Print('saved data is from a newer ClassIntel (format ' .. tostring(v) .. '); it is kept as it is and not changed.')
+    P.Print(string.format(CI.L.SAVED_NEWER, tostring(v)))
   end
   return writable
 end
@@ -51,13 +51,13 @@ function S.Window()
 end
 
 function S.SetWindow(g)
-  if not S.IsWritable() then return false, 'saved data is read-only' end
+  if not S.IsWritable() then return false, CI.L.SAVED_READONLY end
   db.window = { x = g.x, y = g.y, w = g.w, h = g.h }
   return true
 end
 
 function S.ResetWindow()
-  if not S.IsWritable() then return false, 'saved data is read-only' end
+  if not S.IsWritable() then return false, CI.L.SAVED_READONLY end
   db.window = nil
   return true
 end

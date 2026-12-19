@@ -415,6 +415,39 @@ T.describe('ClassIntelCheck: E-16 talent groups (D-008)', function()
     T.eq(e.pointsByAnyGroup['3'], 4); T.eq(e.pointsByFirstGroup['3'], 2); T.eq(e.pointsByFirstGroup['24'], 2)
     T.truthy(e.currencyList)
   end)
+  -- D-009: 0.2.1-m2 files showed every node's groupIDs empty. Each node now keeps them three ways.
+  local WAR3 = { { groupID = 501, displayName = 'Arms', orderIndex = 0, skillLineID = 26 },
+    { groupID = 502, displayName = 'Fury', orderIndex = 1, skillLineID = 256 },
+    { groupID = 503, displayName = 'Protection', orderIndex = 2, skillLineID = 257 } }
+  T.it('each node keeps its groups as a list, a string (gs) and a count (gn); each group its skill line', function()
+    local e = probe({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3,
+      talents = { { 101, { 503 }, 2, 1 }, { 102, { 12835, 503 }, 2, 2 } } })
+    T.eq(#e.groups, 3); T.eq(e.groups[3].skill, 257)
+    T.eq(e.nodes[2].gs, '12835,503'); T.eq(e.nodes[2].gn, 2); T.eq(e.nodes[2].groups[1], 12835)
+    T.eq(e.nodes[1].gs, '503'); T.truthy(e.nodes[2].graw)
+  end)
+  T.it('the groups survive being written out the way SavedVariables are (a serializer round trip)', function()
+    local e = probe({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3,
+      talents = { { 101, { 12835, 503 }, 2, 1 } } })
+    local function ser(v)
+      if type(v) == 'table' then
+        local parts = {}
+        for k, x in pairs(v) do parts[#parts + 1] = '[' .. (type(k) == 'string' and string.format('%q', k) or tostring(k)) .. ']=' .. ser(x) end
+        return '{' .. table.concat(parts, ',') .. '}'
+      elseif type(v) == 'string' then return string.format('%q', v) end
+      return tostring(v)
+    end
+    local back = (loadstring or load)('return ' .. ser(e.nodes))()
+    T.eq(back[1].groups[1], 12835); T.eq(back[1].groups[2], 503); T.eq(back[1].gs, '12835,503'); T.eq(back[1].gn, 2)
+  end)
+  T.it('a groupIDs list that starts at 0 or has holes is still saved whole', function()
+    local W = F.new({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3, talents = { { 101, 503, 2, 1 } } })
+    local real = W.env.C_Traits.GetNodeInfo
+    W.env.C_Traits.GetNodeInfo = function(c, n) local i = real(c, n); if i then i.groupIDs = { [0] = 12835, [1] = 503 } end; return i end
+    F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    local node = W.env.ClassIntelCheckDB.runs[1].results.E16.nodes[1]
+    T.eq(node.gn, 2); T.eq(node.gs, '0=12835,1=503')
+  end)
   T.it('below level 10 with no talents: n/a', function()
     T.eq(probe({ level = 5, talents = false }).status, 'n/a')
   end)
@@ -424,5 +457,58 @@ T.describe('ClassIntelCheck: E-16 talent groups (D-008)', function()
     F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
     local e = W.env.ClassIntelCheckDB.runs[1].results.E16
     T.eq(e.status, 'fail'); T.eq(e.why, 'no groups')
+  end)
+end)
+
+T.describe('ClassIntelCheck: race, stats records and mobs (E-17, D-009)', function()
+  local function boot(opts)
+    local W = F.new(opts)
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB
+  end
+  T.it('each run saves the race file name and race ID, never the localized name', function()
+    local W, NS, db = boot({ race = { 'Tauren (localized)', 'Tauren', 6 } })
+    T.eq(db.runs[1].race, 'Tauren'); T.eq(db.runs[1].raceID, 6)
+    for _, s in ipairs(F.strings(db)) do T.falsy(s:find('localized', 1, true)) end
+  end)
+  T.it('E-17: base, stat, plus and minus per stat; health, mana, melee and spell crit, dodge, form', function()
+    local W, NS, db = boot({ stats = { { 20, 22, 2, 0 }, { 18, 18, 0, 0 }, { 21, 21, 0, 0 }, { 19, 20, 1, 0 }, { 20, 22, 2, 0 } } })
+    local e = db.runs[1].results.E17
+    T.eq(e.status, 'pass'); T.eq(e.stats.str.base, 20); T.eq(e.stats.str.pos, 2); T.eq(e.stats.spi.stat, 22)
+    T.eq(e.maxHealth, 500); T.eq(e.maxMana, 400); T.eq(e.meleeCrit, 5.5); T.eq(e.dodge, 4.25)
+    T.eq(e.spellCrit.holy, 3.2); T.eq(e.form, 0)
+  end)
+  T.it('one stats record per class, race, level and form, kept apart from the 12-run cap', function()
+    local W, NS, db = boot()
+    T.truthy(db.stats['PALADIN:Human:24:form0'])
+    for i = 1, 20 do NS.Run.RunAll('command') end
+    T.eq(#db.runs, 12)
+    W:setLevel(25); NS.Run.RunAll('level up')
+    for i = 1, 20 do NS.Run.RunAll('command') end
+    T.truthy(db.stats['PALADIN:Human:24:form0']); T.truthy(db.stats['PALADIN:Human:25:form0'])
+    T.eq(db.stats['PALADIN:Human:25:form0'].level, 25)
+  end)
+  T.it('a shapeshift saves a record in that form and how it differs from no form', function()
+    local W, NS, db = boot({ class = 'DRUID', classLoc = 'Druid', race = { 'Tauren', 'Tauren', 6 }, talents = false, level = 11 })
+    W.env.UnitStat = function(u, i) if W.form == 1 then return 30 + i, 30 + i, 0, 0 end; return 20 + i, 20 + i, 0, 0 end
+    W:setForm(0); W:setForm(1)
+    local rec = db.stats['DRUID:Tauren:11:form1']
+    T.truthy(rec); T.eq(rec.vsNoForm.str.base, 10); T.eq(rec.vsNoForm.str.stat, 10)
+  end)
+  T.it('a target mob: level, classification, max health, kind; once per kind; never a player', function()
+    local W, NS, db = boot()
+    W:setTarget({ 23, 'normal', 980, false, 'Beast' })
+    W:setTarget({ 23, 'normal', 980, false, 'Beast' })
+    W:setTarget({ 25, 'elite', 3100, false, 'Humanoid' })
+    W:setTarget({ 24, 'normal', 700, true, 'Humanoid' })            -- a player: never saved
+    T.eq(#db.mobs, 2); T.eq(db.mobs[1].level, 23); T.eq(db.mobs[1].seen, 2); T.eq(db.mobs[2].classification, 'elite')
+    T.eq(db.mobs[1].playerLevel, 24)
+    for i = 1, 80 do W:setTarget({ i, 'normal', i * 10, false, 'Beast' }) end
+    T.eq(#db.mobs, NS.Run.MAX_MOBS)
+    noPrivate(db)
+  end)
+  T.it('a client without the stat calls: E-17 fails, no error, no record', function()
+    local W, NS, db = boot({ noApis = true })
+    T.eq(db.runs[1].results.E17.status, 'fail'); T.isnil(db.stats)
   end)
 end)

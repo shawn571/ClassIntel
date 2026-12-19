@@ -73,6 +73,8 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - NFR-09 English only in v1 [assumed, as BiSIntel].
 - NFR-11 Events are hints, never proof (D-005): PLAYER_TALENT_UPDATE fired 3 times with no talent change [reported]. On a talent or spell event ClassIntel re-reads the spellbook and talents and compares with what it has; only a difference changes the pages.
 - NFR-10 Tests: headless tests on Lua 5.1 and 5.3 with a mock client (Plan M1).
+- NFR-12 Release rules (D-009, standing orders A-8): all player text in Core/Text.lua; a test fails on banned words (test package, probe, milestone names, TODO, reload, restart, debug, "group N", a class name in text shown to every class); a ready flag per page, unfinished pages hidden; the welcome tested on a class with no data; the release zip holds ClassIntel only; the user reviews one screenshot per screen on a supported and an unsupported class before any release.
+- NFR-13 Spec (D-009): read from points per display group (exactly 3, matched by skill line, then order); every other group ID is ignored; key-talent tags (Data/Specs.lua) say what the spec is set up for.
 
 ## 5. Out of scope for v1
 
