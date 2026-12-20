@@ -427,3 +427,14 @@ Usual rules: regression tests, code audit, package blocks for add-on parts, comp
 - **Mob damage:** not calibrated: there is no real data to calibrate it against until E-19. WoWSims's mob damage is kept, and `--mob-dps-mult` scales it. With the better gear guess and the defences above, three-enemy pulls are survived most of the time at 10, 30 and 40; at 20, 50 and 60 they still end in death most of the time.
 - **Level 60 check:** `levelsim.py check60` reads WoWSims's default Retribution gear (`assets/database/db.json`, `sim/siml/names.json`), its Unsealed Wrath talents and its own test result (`TestRetribution.results`, Human, no buffs, 180 s single target: 355.1 DPS). Ours is 207.8 DPS, **41.5% low**: not within 10%. What's missing is printed and listed in the report.
 - **Estimate:** `levelsim.py estimate` times the full search at iterations 1 and prices it at the real run's ms per sim: about 0.16 h per spec for levels 10–60 at the user's measured 1.33 and 3.88 ms per sim, so **about 4.2 h for 27 specs with one tree searched each**; searching all three trees multiplies the candidates by about 2 to 3, so **about 8 to 13 h**. That only applies once each class has a model; only Retribution has one.
+
+## D-017 (2026-12-20): fix 1 run on the user's PC; gate for the full run
+
+User's words:
+
+"New run_phase0.ps1, run on my PC (12 cores, 10 workers, low priority): every step exited 0. PAUSE and resume worked mid-beam ("paused: level saved" / "going on"). Levelstats: 4,860 rows; the offset model reproduces 2,179 of 2,400 CMaNGOS rows (Gnome Intellect ±1 and similar). Level 60: 207.8 vs 355.1 DPS (−41.5%). Beam 10–30: one enemy 48,060 sims in 104.2 s (2.17 ms/sim); three enemies 53,160 sims in 566.6 s (10.66 ms/sim). Full estimate 4.9 h for 27 specs, one tree each. Both orders take Deflection ×5 first, which is likely a survival artifact of the uncalibrated mob damage. Check this when you close the level 60 gap. No full run until the gap is within 10% and E-19 data has calibrated the mob damage."
+
+### Claude, within D-017
+- **Gate:** no full run (`-Full`, or every spec) until `check60` is within 10% of WoWSims and E-19 data has calibrated the mob damage.
+- **To check with the 60 gap:** whether Deflection ×5 first still wins once mob damage is calibrated; if it does, check it against the guides.
+- **Timing:** the user's PC is slower per sim than fix 0's run (2.17 and 10.66 ms against 1.33 and 3.88): model v2 does more per pull (heals, ticks, travel). The 4.9 h estimate is the script's own, from these numbers.

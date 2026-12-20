@@ -3,7 +3,7 @@
 ## After the 0.3.1-m3 test (D-014 part 1)
 - Part 2 (Warrior, 0.3.2-m3) sent. Next parts, order approved (D-015): Rogue, Druid, then Mage, Warlock, Hunter, then Priest, Shaman; each part is its class's My kit data and How to play together. A bug from a part's test is fixed before the next part. Target-type spells per Talent_Branches.md section 3, checked against tooltips.
 - Probe E-19 (leveling kill, rest, death times) in the next probe package.
-- Leveling sim (D-016): next, close the level 60 gap (check60: 41.5% low; missing parts listed in Reports/LevelSim_Fix1_Report.md); calibrate mob damage from E-19; then models for the other classes. No full run until the user approves. No fork code.
+- Leveling sim (D-016): next, close the level 60 gap (check60: 41.5% low; missing parts listed in Reports/LevelSim_Fix1_Report.md); calibrate mob damage from E-19; then models for the other classes. Gate (D-017): no full run until check60 is within 10% and E-19 has calibrated mob damage; then recheck Deflection x5 first (likely a survival artifact). No fork code.
 
 ## After the M3 test (0.3.0-m3)
 - How to play at several levels (below 10, 10-20, 40+, 60) and on all three specs; Several enemies; Holy Alone / In a group; 60 with and without BiSIntel.
