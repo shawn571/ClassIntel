@@ -459,3 +459,28 @@ T.describe('M3 part 9: Shaman (D-014, D-019, D-020, D-022, D-023)', function()
     T.eq(#play(W, CI).view.items, 0)
   end)
 end)
+
+T.describe('D-024: Flame Shock and Earth Shock share a cooldown', function()
+  T.it('every Shaman Flame Shock step says to leave it off a caster; every Earth Shock interrupt says to keep it ready', function()
+    local P = BASE.Data.PLAY.SHAMAN
+    local fs, es = 0, 0
+    for key, def in pairs(P.specs) do
+      for _, st in ipairs(def.steps) do
+        if st.spells and st.spells[1] == 'Flame Shock' then
+          fs = fs + 1; T.truthy(st.text:find('not on an enemy that casts spells', 1, true), key .. ': ' .. st.text)
+        end
+        if st.spells and st.spells[1] == 'Earth Shock' and st.text:find('spell', 1, true) then
+          es = es + 1; T.truthy(st.text:find('share one wait', 1, true), key .. ': ' .. st.text)
+        end
+      end
+    end
+    T.eq(fs, 2); T.truthy(es >= 3)
+  end)
+  T.it('Enhancement at 30, Questing: Flame Shock stays (D-024), with Earth Shock after Stormstrike', function()
+    local W, CI = char('SHAMAN', 'enhancement', 30, { 'Stormstrike' }, {}, { 'Lightning Bolt', 'Earth Shock', 'Flame Shock',
+      'Rockbiter Weapon', 'Lightning Shield', 'Searing Totem', 'Stormstrike' }, 20)
+    play(W, CI)
+    T.truthy(has(steps(CI), 'Pull with Flame Shock')); T.truthy(has(steps(CI), 'save it to stop each spell'))
+    T.isnil(BASE.Data.LEARN.SHAMAN.long['Flame Shock'] and BASE.Data.LEARN.SHAMAN.long['Flame Shock'].pays)
+  end)
+end)

@@ -21,6 +21,8 @@ local ADDON, CI = ...
 --     your heal; Enhancement: Windfury Weapon and Lightning Shield, Stormstrike when ready; Elemental runs short on
 --     mana; Mana Spring Totem if you stay in one place; Frost Shock slows.
 --     Warcraft Tavern's threat guide (D-021): in a group, keep your threat below the tank's.
+--   D-024 (the user, from play): Flame Shock is good for Enhancement; the Shocks share one cooldown, so on an enemy
+--   that casts spells, leave Flame Shock off and keep Earth Shock to interrupt.
 
 CI = CI or {}
 CI.Data = CI.Data or {}
@@ -39,7 +41,7 @@ local MAGMA = sim({ 'Magma Totem' }, 'With several enemies: Magma Totem down amo
 local NOVA = sim({ 'Fire Nova' }, 'With several enemies near your Fire totem: Fire Nova (they will come for you).', 'multi')
 local GROUP = guide('threat', { 'Lightning Bolt', 'Earth Shock' }, 'In a dungeon: let the tank pull and hit first, and slow down if an enemy turns on you.', { 'trash', 'boss' })
 GROUP.free = true      -- how to behave in the group, not a rotation step: not counted in the 7 steps
-local INTERRUPT = guide('method', { 'Earth Shock' }, 'If the enemy casts a spell: Earth Shock stops it.', { 'quest', 'tough', 'trash', 'boss' })
+local INTERRUPT = guide('method', { 'Earth Shock' }, 'If the enemy casts a spell: Earth Shock stops it. Your Shocks share one wait, so keep Earth Shock ready for that.', { 'quest', 'tough', 'trash', 'boss' })
 local KITE = guide('method', { 'Earthbind Totem' }, 'If the fight goes badly: Earthbind Totem slows the enemy while you step back.', { 'tough' })
 local SELF = guide('tavern', { 'Healing Wave', 'Lesser Healing Wave' }, 'When your health gets low: Healing Wave on yourself.', 'solo')
 local REST = guide('method', nil, 'Between fights: drink to get your mana back, or bandage yourself to save it.')
@@ -74,7 +76,7 @@ CI.Data.PLAY.SHAMAN = {
         sim({ 'Lightning Mastery' }, 'Lightning Mastery whenever it is ready, if you have it.'),
         sim({ 'Chain Lightning' }, 'Chain Lightning whenever it is ready.'),
         NOVA,
-        sim({ 'Flame Shock' }, 'Flame Shock on the enemy, if it is not on yet.'),
+        sim({ 'Flame Shock' }, 'Flame Shock on the enemy, if it is not on yet; not on an enemy that casts spells (keep Earth Shock ready).'),
         sim({ 'Lightning Bolt' }, 'Lightning Bolt the rest of the time.'),
         INTERRUPT, KITE, SELF,
         guide('tavern', { 'Mana Spring Totem' }, 'If you stay in one place for several fights: Mana Spring Totem for your mana.', { 'quest', 'multi' }),
@@ -87,10 +89,10 @@ CI.Data.PLAY.SHAMAN = {
         guide('method', { 'Windfury Weapon', 'Rockbiter Weapon' }, 'Before you pull: Windfury Weapon on your weapon (Rockbiter Weapon until you learn it at 30).'),
         LSHIELD, WSHIELD, TOTEMS, GROUP,
         SEARING, MAGMA,
-        sim({ 'Flame Shock' }, 'Pull with Flame Shock, and put it on again when it ends.'),
+        sim({ 'Flame Shock' }, 'Pull with Flame Shock, and put it on again when it ends; not on an enemy that casts spells (keep Earth Shock ready).'),
         sim({ 'Stormstrike' }, 'Stormstrike whenever it is ready.'),
         sim({ 'Lightning Bolt' }, 'When Maelstrom Weapon has 5 stacks: Lightning Bolt.', nil, { mw = true }),
-        sim({ 'Earth Shock' }, 'Earth Shock whenever it is ready (it also stops an enemy\'s spell).'),
+        sim({ 'Earth Shock' }, 'Earth Shock whenever it is ready. On an enemy that casts spells, save it to stop each spell: your Shocks share one wait.'),
         NOVA,
         guide('method', { 'Rage of the Farseer' }, 'On a tough enemy: Rage of the Farseer, if you have it.', { 'tough', 'boss' }),
         KITE, SELF,

@@ -544,3 +544,14 @@ The user's words:
 
 ### Claude, within D-023
 - This replaces D-021's "Hold Hunter until I've tested 0.3.8 in game". Each part still gets its package block, compact report, regression tests and code audit. When in-game results arrive, they are fixed before the next part starts.
+
+## D-024 (2026-12-20): Flame Shock and Earth Shock share a cooldown
+
+The user's words:
+
+"Flame shock is good for enhancement, it shares a cooldown with earth shock though so if a mob that's being fought casts spells that need to be interrupted it should be left off, and earth shock used to interrupt"
+
+### Claude, within D-024
+- Flame Shock stays in every Shaman situation, and the Shaman stays out of the fight-length model (the 0.3.12-m3 question).
+- The Flame Shock steps (Enhancement and Elemental) say to leave it off an enemy that casts spells and keep Earth Shock ready. The Earth Shock steps say to save it for each spell, because the Shocks share one wait. This applies to Elemental too, because the shared wait is the same for every spec.
+- ClassIntel can't tell in advance whether an enemy casts spells, so the steps say it in words; nothing is auto-picked from it.

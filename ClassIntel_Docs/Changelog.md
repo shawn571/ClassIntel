@@ -101,6 +101,9 @@
 - Wands: Mage steps finish with the wand when mana is low; with Wand Specialization the wand step moves up, after your opening spells. A Mage or Warlock with no wand in the ranged slot is told: "You don't have a wand yet; your steps would use one to save mana. Get one." The note can recommend Wand Specialization to an Arcane Mage.
 - ClassIntelCheck: new E-22 reads the ranged slot (item ID, item class and subclass).
 
+## 0.3.13-m3 (2026-12-20)
+- Shaman: Flame Shock stays in your steps, but not on an enemy that casts spells: your Shocks share one wait, so keep Earth Shock ready to stop each spell.
+
 ## 0.3.12-m3 (2026-12-20)
 - Shaman: My kit explains your Shaman abilities and totems, and How to play gives steps for Elemental, Enhancement and Restoration at your level (starter steps below 10). Enhancement: Windfury Weapon (Rockbiter until 30), Lightning Shield, Searing Totem, Flame Shock to pull, Stormstrike, Earth Shock, and Lightning Bolt at 5 Maelstrom Weapon stacks once you have that talent. Elemental: Searing Totem, Flame Shock, Lightning Bolt, Chain Lightning. Several enemies: Magma Totem and Fire Nova. In a dungeon: let the tank pull, and put your group totems down; Restoration heals with Riptide and Chain Heal.
 - ClassIntel now supports every class.
