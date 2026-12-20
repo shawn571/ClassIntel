@@ -9,7 +9,11 @@ local ADDON, CI = ...
 --   (FR-NOW-7, D-002 Q-03). A class with no play data: a plain line.
 --     Pl.Build(model, mode) -> { state = 'list' | 'bis' | 'unsupported', kind = 'spec' | 'starter' | 'nospec',
 --       specName, level, test, toggle = 'enemies' | 'party', mode, lines = { { text, source, guide } },
---       missing = number of level 60 list spells not known yet }
+--       missing = number of level 60 list spells not known yet,
+--       variant = 'base' | a variant key, variantLabel, change = { verb = 'gained' | 'lost', talent } | nil }
+--   The variant (D-014): the spec's `variants` (Data/<Class>Play.lua) in order, the first whose talents are all
+--   bought (Core/Kit.lua spec.bought); else 'base'. A step with `vs` shows only in those variants. The variant is
+--   saved per character (Store); when it differs from the saved one, `change` names the talent that made it.
 --   Nothing here acts for the player (NFR-01): opening BiSIntel is the player's own click.
 
 CI = CI or {}
@@ -32,8 +36,9 @@ local function knownNames(m)
   return out
 end
 
-local function fits(step, known, mode)
+local function fits(step, known, mode, variant)
   if step.when and step.when ~= mode then return false end
+  if step.vs and not step.vs[variant] then return false end
   if not step.spells then return true end
   for _, n in ipairs(step.spells) do if known[n] then return true end end
   return false
@@ -54,6 +59,48 @@ local function missing(rot, skip, known)
   return n
 end
 
+--- The variant of a spec definition for the bought talents: key, the variant (nil for 'base').
+function Pl.Variant(def, bought)
+  bought = bought or {}
+  for _, v in ipairs(def and def.variants or {}) do
+    local all = true
+    for _, n in ipairs(v.needs) do if not bought[n] then all = false; break end end
+    if all then return v.key, v end
+  end
+  return 'base', nil
+end
+
+local function needsOf(def, key)
+  for _, v in ipairs(def.variants or {}) do if v.key == key then return v.needs end end
+  return {}
+end
+
+--- What changed between the saved variant and this one: the first talent the new one needs that the old did
+--- not (gained), else the first the old one needed that the new one does not (lost).
+local function changeOf(def, old, new)
+  local o, n = needsOf(def, old), needsOf(def, new)
+  local inO, inN = {}, {}
+  for _, t in ipairs(o) do inO[t] = true end
+  for _, t in ipairs(n) do inN[t] = true end
+  for _, t in ipairs(n) do if not inO[t] then return { verb = 'gained', talent = t } end end
+  for _, t in ipairs(o) do if not inN[t] then return { verb = 'lost', talent = t } end end
+  return nil
+end
+
+Pl.change = nil    -- { spec, verb, talent }: kept for the session once seen, until the variant changes again
+
+local function noteVariant(specKey, def, key)
+  local S = CI.Store
+  local saved = S and S.Variant and S.Variant(specKey)
+  if saved ~= nil and saved ~= key then
+    local c = changeOf(def, saved, key)
+    Pl.change = c and { spec = specKey, verb = c.verb, talent = c.talent } or nil
+  end
+  if saved ~= key and S and S.SetVariant then S.SetVariant(specKey, key) end
+  if Pl.change and Pl.change.spec ~= specKey then Pl.change = nil end
+  return Pl.change
+end
+
 function Pl.Build(m, mode)
   local p = m.player or {}
   local level = tonumber(p.level) or 0
@@ -69,6 +116,11 @@ function Pl.Build(m, mode)
     local rot = CI.Data.ROTATIONS and CI.Data.ROTATIONS[p.class] and CI.Data.ROTATIONS[p.class][sp.key]
     out.test = rot and rot.test == true or false
     out.missing = missing(rot, def.skip, known)
+    local v
+    out.variant, v = Pl.Variant(def, sp.bought)
+    out.variantLabel = v and v.label or nil
+    local c = noteVariant(sp.key, def, out.variant)
+    out.change = c and { verb = c.verb, talent = c.talent } or nil
   else
     out.kind = (sp.state == 'below10' or level < 10) and 'starter' or 'nospec'
   end
@@ -80,7 +132,7 @@ function Pl.Build(m, mode)
   local steps = def and def.steps or data.starter
   for _, st in ipairs(steps) do
     if #out.lines >= Pl.MAX then break end
-    if fits(st, known, mode) then
+    if fits(st, known, mode, out.variant or 'base') then
       out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide] }
     end
   end
@@ -88,4 +140,4 @@ function Pl.Build(m, mode)
   return out
 end
 
-function Pl.Reset() Pl.mode = nil end
+function Pl.Reset() Pl.mode = nil; Pl.change = nil end

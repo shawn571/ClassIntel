@@ -389,6 +389,64 @@ function C.Form()
 end
 
 ---------------------------------------------------------------------------
+-- E-18 the talents that pick ClassIntel's steps (D-014): for each name ClassIntel branches on, is it in the
+-- talent tree (node, spell ID), how many ranks are bought, and does IsPlayerSpell agree (a second path)?
+---------------------------------------------------------------------------
+C.BRANCH_TALENTS = {
+  PALADIN = { 'Unsealed Wrath', 'Seal of Command', 'Consecrated Ground' },
+}
+C.E18_MAX_NODES = 500
+
+function C.E18(class)
+  local want = C.BRANCH_TALENTS[class]
+  if not want then return { status = 'n/a', why = 'ClassIntel has no talent steps for this class yet' } end
+  local r = { path = 'GetTreeNodes + GetNodeInfo entryIDs + GetEntryInfo + GetDefinitionInfo; IsPlayerSpell', talents = {} }
+  local okC, configID = NS.callIn('C_ClassTalents', 'GetActiveConfigID')
+  if not (okC and configID) then r.status = 'n/a'; r.why = 'no talent config (below level 10?)'; return r end
+  local okI, info = NS.callIn('C_Traits', 'GetConfigInfo', configID)
+  local treeID = okI and type(info) == 'table' and type(info.treeIDs) == 'table' and info.treeIDs[1] or nil
+  if not treeID then r.status = 'fail'; r.why = 'no talent tree in the config'; return r end
+  local wanted = {}
+  for _, n in ipairs(want) do wanted[n] = true; r.talents[n] = { inTree = false } end
+  local okN, nodes = NS.callIn('C_Traits', 'GetTreeNodes', treeID)
+  for i, nodeID in ipairs(okN and type(nodes) == 'table' and nodes or {}) do
+    if i > C.E18_MAX_NODES then break end
+    local okG, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
+    if okG and type(n) == 'table' then
+      for _, entryID in ipairs(type(n.entryIDs) == 'table' and n.entryIDs or {}) do
+        local okE, entry = NS.callIn('C_Traits', 'GetEntryInfo', configID, entryID)
+        local okD, def = false, nil
+        if okE and type(entry) == 'table' and entry.definitionID then okD, def = NS.callIn('C_Traits', 'GetDefinitionInfo', entry.definitionID) end
+        if okD and type(def) == 'table' then
+          local name = def.spellID and NS.spellName(def.spellID) or def.overrideName
+          if name and wanted[name] then
+            local t = r.talents[name]
+            t.inTree, t.node, t.spell = true, nodeID, def.spellID
+            t.rank = tonumber(n.ranksPurchased) or 0
+            t.maxRank = tonumber(n.maxRanks)
+            t.bought = t.rank > 0
+            if def.spellID then t.known = NS.known(def.spellID) end
+          end
+        end
+      end
+    end
+  end
+  local found, agree = 0, 0
+  for _, n in ipairs(want) do
+    local t = r.talents[n]
+    if t.inTree then
+      found = found + 1
+      if t.known == nil or t.known.ip == 'n/a' or (t.known.ip == true) == t.bought then agree = agree + 1 end
+    end
+  end
+  r.found, r.wanted, r.agree = found, #want, agree
+  if found == #want and agree == found then r.status = 'pass'
+  elseif found > 0 then r.status = 'fallback'; r.why = 'some names not in the tree, or IsPlayerSpell disagrees with the ranks bought'
+  else r.status = 'fail'; r.why = 'none of the names is in the talent tree' end
+  return r
+end
+
+---------------------------------------------------------------------------
 -- E-17 base stats (D-009 point 6): for the Talent plan's stat model (point 7). UnitStat gives base, stat, posBuff,
 -- negBuff; on Forever the race bonus is in posBuff [reported, D-009]. No name, no GUID.
 ---------------------------------------------------------------------------

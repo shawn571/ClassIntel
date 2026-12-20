@@ -23,9 +23,15 @@ CI = CI or {}
 CI.Data = CI.Data or {}
 CI.Data.PLAY = CI.Data.PLAY or {}
 
-local function sim(spells, text, when) return { spells = spells, text = text, source = 'sim', when = when } end
+-- vs: the talent variants a step belongs to (nil = all). A spec's `variants` are tried in order; the first whose
+-- `needs` (bought talent names, all of them) are all bought wins, else 'base'. `branches` names what the spec's
+-- level 60 list tests (Data/Rotations.lua `talents`, `spellsKnown`, `mobTypes`, `gear`): every one must be here,
+-- as a talent name the variants use, or with the reason it is left out of leveling (Tests/test_play.lua, D-014).
+local function sim(spells, text, when, vs) return { spells = spells, text = text, source = 'sim', when = when, vs = vs } end
 local function guide(g, spells, text, when) return { spells = spells, text = text, source = 'guide', guide = g, when = when } end
 
+-- Exorcism works on Undead and Demons only (the game's tooltip, checked by the user in game, D-014).
+local EXORCISM = 'Exorcism when the enemy is Undead or a Demon and it is ready.'
 local WATER = guide('tavern', nil, 'Carry water. Between fights, sit and drink when your mana runs low.')
 
 CI.Data.PLAY.PALADIN = {
@@ -45,13 +51,26 @@ CI.Data.PLAY.PALADIN = {
     retribution = {
       steps = {
         guide('tavern', { 'Retribution Aura', 'Blessing of Might' }, 'Before you pull: Blessing of Might on yourself (and Retribution Aura, once you have it).'),
-        sim({ 'Seal of Command', 'Seal of Righteousness' }, 'Keep a Seal on: Seal of Command if you have it, else Seal of Righteousness.'),
+        sim({ 'Seal of Command' }, 'Swap Seals: Seal of Command until 3 Echoes, then Seal of Righteousness (if Judgement is not ready by your next swing). After 1 Echo, back to Command.', nil, { uw = true }),
+        sim({ 'Seal of Command' }, 'Keep Seal of Command on.', nil, { soc = true }),
+        sim({ 'Seal of Righteousness' }, 'Keep Seal of Righteousness on.', nil, { base = true }),
         sim({ 'Judgement' }, 'Judgement whenever it is ready. Your Seal stays on.'),
         sim({ 'Hammer of Wrath' }, 'Hammer of Wrath when the enemy is nearly dead (it only works then).'),
         sim({ 'Holy Strike' }, 'Holy Strike whenever it is ready.'),
         sim({ 'Consecration' }, 'Consecration when two or more enemies are around you. It costs a lot of mana.', 'multi'),
-        sim({ 'Exorcism' }, 'Exorcism when it is ready and you have mana to spare.'),
+        sim({ 'Exorcism' }, EXORCISM),
         WATER,
+      },
+      variants = {
+        { key = 'uw', needs = { 'Unsealed Wrath', 'Seal of Command' }, label = 'Unsealed Wrath build' },
+        { key = 'soc', needs = { 'Seal of Command' }, label = 'Seal of Command build' },
+      },
+      branches = {
+        talents = { unsealed_wrath = 'Unsealed Wrath', seal_of_command_rank1 = 'Seal of Command' },
+        gear = {
+          manual_crowd_pummeler = 'a level 60 dungeon weapon used for one burst; not while leveling',
+          item_swap = 'a weapon swap at 60 for the Pummeler; not while leveling',
+        },
       },
       -- in the level 60 list, left out while leveling (each with why)
       skip = {
@@ -66,12 +85,15 @@ CI.Data.PLAY.PALADIN = {
         guide('tavern', { 'Consecration' }, 'Gather the enemies around you (about 4), then Consecration.', 'multi'),
         sim({ 'Judgement' }, 'Judgement whenever it is ready. Your Seal stays on.'),
         sim({ 'Swift Judgement' }, 'Swift Judgement whenever it is ready: a second Judgement with its own wait.'),
-        sim({ 'Holy Shock' }, 'Holy Shock whenever it is ready.'),
+        sim({ 'Holy Shock' }, 'Holy Shock while your Consecration is on the enemy (Consecrated Ground makes it hit harder then).', nil, { cg = true }),
+        sim({ 'Holy Shock' }, 'Holy Shock whenever it is ready.', nil, { base = true }),
         sim({ 'Holy Shield' }, 'Holy Shield whenever it is ready: you block more often.'),
         sim({ 'Holy Strike' }, 'Holy Strike whenever it is ready.'),
-        sim({ 'Exorcism' }, 'Exorcism when it is ready and you have mana to spare.'),
+        sim({ 'Exorcism' }, EXORCISM),
         WATER,
       },
+      variants = { { key = 'cg', needs = { 'Consecrated Ground' }, label = 'Consecrated Ground build' } },
+      branches = { talents = { consecrated_ground = 'Consecrated Ground' } },
       skip = {
         ['Seal of the Crusader'] = 'a raid seal for the group\'s Judgement',
       },
@@ -89,6 +111,11 @@ CI.Data.PLAY.PALADIN = {
         WATER,
       },
       skip = { ["Light's Vigil"] = 'said in the Holy Shock step' },
+      branches = { gear = {
+        ['item 12662'] = 'Demonic Rune, a mana item the level 60 list uses; not part of leveling steps',
+        ['item 13444'] = 'Major Mana Potion, a level 60 potion; not part of leveling steps',
+        ['item 20520'] = 'Dark Rune, a mana item the level 60 list uses; not part of leveling steps',
+      } },
       toggle = 'party',
     },
   },

@@ -122,6 +122,7 @@ function F.new(opts)
       GetSpellSubtext = function(id) for _, b in ipairs(book) do if b.id == id then return b.sub end end end,
     }
     env.C_SpellBook = { IsSpellKnown = function(id) return known[id] == true end }
+    if opts.isPlayerSpell then env.IsPlayerSpell = opts.isPlayerSpell end
     if not opts.noModernBook then
       local lines = {}
       for _, b in ipairs(book) do
@@ -154,7 +155,7 @@ function F.new(opts)
       GetNodeInfo = function(config, node)
         for _, t in ipairs(talents or {}) do
           if t[1] == node then return { ID = node, ranksPurchased = t[3], activeRank = t[3], maxRanks = 5, groupIDs = type(t[2]) == 'table' and t[2] or { t[2] },
-            activeEntry = { entryID = node * 10, rank = t[3] }, posX = 0, posY = 0 } end
+            activeEntry = { entryID = node * 10, rank = t[3] }, entryIDs = { node * 10 }, posX = 0, posY = 0 } end
         end
       end,
       GetEntryInfo = function(config, entry) return { definitionID = entry + 1 } end,

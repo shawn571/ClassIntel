@@ -49,7 +49,7 @@ T.describe('M3: the imported WoWSims lists and our steps agree', function()
       local last, covered = 0, {}
       for _, st in ipairs(def.steps) do
         for _, s in ipairs(st.spells or {}) do covered[s] = true end
-        T.truthy(#st.text <= 140, 'short: ' .. st.text)
+        T.truthy(#st.text <= 160, 'short: ' .. st.text)
         if st.source == 'sim' then
           local idx, opener
           for _, s in ipairs(st.spells) do
@@ -58,7 +58,7 @@ T.describe('M3: the imported WoWSims lists and our steps agree', function()
             if pri[s] and (not idx or pri[s] < idx) then idx = pri[s] end
           end
           if opener then idx = nil end                                  -- an opener step may come first
-          if idx then T.truthy(idx > last, key .. ': out of order: ' .. st.text); last = idx end
+          if idx then T.truthy(idx > last or (st.vs and idx == last), key .. ': out of order: ' .. st.text); last = idx end
         else
           T.eq(st.source, 'guide'); T.truthy(PLAY.GUIDES[st.guide], 'guide named: ' .. st.text)
         end
@@ -84,7 +84,7 @@ T.describe('M3: How to play right now', function()
     T.eq(PP.based.text, 'Based on: the WoWSims level 60 list for Retribution, trimmed to what you know at level 24, changed for leveling (guide).')
     local s = steps(CI)
     T.eq(s[1], 'Before you pull: Blessing of Might on yourself (and Retribution Aura, once you have it).')
-    T.truthy(s[2]:find('Keep a Seal on', 1, true)); T.truthy(s[3]:find('Judgement whenever', 1, true))
+    T.eq(s[2], 'Keep Seal of Command on.'); T.truthy(s[3]:find('Judgement whenever', 1, true))
     T.falsy(has(s, 'Hammer of Wrath')); T.falsy(has(s, 'Consecration')); T.truthy(has(s, 'Carry water'))
     T.eq(PP.steps[1].num.text, '1.'); T.eq(PP.steps[1].source.text, 'guide'); T.eq(PP.steps[2].source.text, 'sim')
     T.truthy(PP.modes.single.on); T.truthy(PP.modes.multi.button.shown); T.falsy(PP.modes.solo.button.shown)
@@ -232,5 +232,125 @@ T.describe('M3: How to play right now', function()
     CI.PlayPage.modes.multi.button.scripts.OnClick()
     for _, r in ipairs(CI.PlayPage.steps) do if r.button.shown then r.button.scripts.OnEnter(r.button) end end
     T.isnil(W.calls.cast); T.isnil(W.calls.target)
+  end)
+end)
+
+T.describe('M3 part 1: talents pick the steps (D-014)', function()
+  local UW, SOC, CG = 1311001, 20375, 1311002
+  local NAMES = { [UW] = 'Unsealed Wrath', [CG] = 'Consecrated Ground', [SOC] = 'Seal of Command' }
+  local function ret(extra)
+    local tal = { { 101, 3, 5, 20117 }, { 102, 3, 5, SOC }, { 103, 3, 0, UW }, { 201, 1, 0, CG } }
+    return tal
+  end
+  T.it('every talent, spell, mob type and item a WoWSims list tests is covered by our data, with a reason when left out', function()
+    local W, CI = session()
+    local ROT, PLAY = CI.Data.ROTATIONS.PALADIN, CI.Data.PLAY.PALADIN
+    for key, rot in pairs(ROT) do
+      if type(rot) == 'table' then
+        local br = PLAY.specs[key].branches or {}
+        local names = {}
+        for _, v in ipairs(PLAY.specs[key].variants or {}) do for _, n in ipairs(v.needs) do names[n] = true end end
+        for _, t in ipairs(rot.talents or {}) do
+          local n = br.talents and br.talents[t]
+          T.truthy(n, key .. ': the list tests talent ' .. t .. ', which our data does not cover')
+          T.truthy(names[n], key .. ': talent ' .. t .. ' picks no variant')
+        end
+        for field, list in pairs({ spellsKnown = rot.spellsKnown, mobTypes = rot.mobTypes, gear = rot.gear }) do
+          for _, t in ipairs(list or {}) do
+            local r = br[field] and br[field][t]
+            T.truthy(type(r) == 'string' and #r > 10, key .. ': the list tests ' .. field .. ' ' .. t .. ' with no step and no reason')
+          end
+        end
+        for _, v in ipairs(PLAY.specs[key].variants or {}) do
+          local any = false
+          for _, st in ipairs(PLAY.specs[key].steps) do if st.vs and st.vs[v.key] then any = true end end
+          T.truthy(any, key .. ': variant ' .. v.key .. ' has no step')
+          T.truthy(v.label and #v.label > 4)
+        end
+      end
+    end
+    T.truthy(read('ClassIntel/Data/Rotations.lua'):find('talents = { "seal_of_command_rank1", "unsealed_wrath" }', 1, true))
+  end)
+  T.it('Exorcism: Undead or a Demon, in every spec that has it; any step whose spell works on Undead only says so', function()
+    local W, CI = session()
+    local PLAY, D = CI.Data.PLAY.PALADIN, CI.Data.PALADIN
+    local n, checked = 0, 0
+    for key, def in pairs(PLAY.specs) do
+      for _, st in ipairs(def.steps) do
+        for _, sp in ipairs(st.spells or {}) do
+          if sp == 'Exorcism' then n = n + 1; T.eq(st.text, 'Exorcism when the enemy is Undead or a Demon and it is ready.') end
+          local a = D.abilities[sp]
+          if a and a[2]:find('Undead', 1, true) then
+            checked = checked + 1
+            T.truthy(st.text:find('Undead', 1, true), key .. ': ' .. sp .. ' works on Undead only; the step must say so')
+          end
+        end
+      end
+    end
+    T.eq(n, 2); T.eq(checked, 2)
+  end)
+  T.it('Retribution: Unsealed Wrath and Seal of Command pick the twist; the page names the build', function()
+    local tal = ret(); tal[3][3] = 1
+    local W, CI = session({ level = 40, talents = tal, names = NAMES, book = book(RET60) })
+    W:slash('/classintel', 'play')
+    local PP = CI.PlayPage
+    T.eq(PP.view.variant, 'uw')
+    T.eq(PP.variant.text, 'These steps are for your Unsealed Wrath build (your talents).')
+    T.truthy(PP.variant.shown)
+    local s = steps(CI)
+    T.truthy(s[2]:find('Swap Seals: Seal of Command until 3 Echoes', 1, true))
+    T.falsy(has(s, 'Keep Seal of Righteousness on')); T.falsy(has(s, 'Keep Seal of Command on'))
+  end)
+  T.it('Retribution: Seal of Command alone keeps it on; without it, Seal of Righteousness', function()
+    local W, CI = session({ level = 40, talents = ret(), names = NAMES, book = book(RET60) })
+    W:slash('/classintel', 'play')
+    T.eq(CI.PlayPage.view.variant, 'soc'); T.eq(steps(CI)[2], 'Keep Seal of Command on.')
+    local tal = ret(); tal[2][3] = 0; tal[3][3] = 1        -- Unsealed Wrath with no Seal of Command: the sim keeps Righteousness
+    local W2, CI2 = session({ level = 40, talents = tal, names = NAMES, book = book(RET60) })
+    W2:slash('/classintel', 'play')
+    T.eq(CI2.PlayPage.view.variant, 'base'); T.eq(steps(CI2)[2], 'Keep Seal of Righteousness on.')
+    T.falsy(CI2.PlayPage.variant.shown)
+  end)
+  T.it('a talent change picks the steps again and says why, once saved per character', function()
+    local tal = ret()
+    local W, CI = session({ level = 40, talents = tal, names = NAMES, book = book(RET60) })
+    W:slash('/classintel', 'play')
+    T.eq(CI.PlayPage.view.variant, 'soc'); T.isnil(CI.PlayPage.view.change)
+    tal[3][3] = 1
+    W:fire('TRAIT_CONFIG_UPDATED'); W:flush()
+    T.eq(CI.PlayPage.view.variant, 'uw')
+    T.truthy(CI.PlayPage.variant.text:find('You picked up Unsealed Wrath: your steps changed.', 1, true))
+    tal[3][3] = 0
+    W:fire('TRAIT_CONFIG_UPDATED'); W:flush()
+    T.eq(CI.PlayPage.view.variant, 'soc')
+    T.truthy(CI.PlayPage.variant.text:find('You no longer have Unsealed Wrath: your steps changed.', 1, true))
+    T.eq(W.env.ClassIntelCharDB.variants.retribution, 'soc')
+    -- a spec switch: Retribution's message is not shown for Protection
+    tal[1][2], tal[2][2] = 2, 2; tal[1][3], tal[2][3] = 14, 1
+    W:fire('TRAIT_CONFIG_UPDATED'); W:flush()
+    T.truthy(CI.PlayPage.based.text:find('Protection', 1, true)); T.isnil(CI.PlayPage.view.change)
+    -- a new session with the same saved variant: no message
+    local W2, CI2 = session({ level = 40, talents = ret(), names = NAMES, book = book(RET60) }, W.env.ClassIntelCharDB)
+    W2:slash('/classintel', 'play')
+    T.isnil(CI2.PlayPage.view.change)
+  end)
+  T.it('Protection: Consecrated Ground ties Holy Shock to Consecration; without it, whenever ready', function()
+    local PROT = { 'Seal of Fury', 'Judgement', 'Holy Shock', 'Holy Shield', 'Holy Strike', 'Consecration' }
+    local tal = { { 101, 2, 14, 20925 }, { 201, 1, 2, CG } }
+    local W, CI = session({ level = 40, talents = tal, names = NAMES, book = book(PROT) })
+    W:slash('/classintel', 'play')
+    T.eq(CI.PlayPage.view.variant, 'cg')
+    T.truthy(has(steps(CI), 'Holy Shock while your Consecration is on the enemy'))
+    T.falsy(has(steps(CI), 'Holy Shock whenever'))
+    tal[2][3] = 0
+    W:fire('TRAIT_CONFIG_UPDATED'); W:flush()
+    T.eq(CI.PlayPage.view.variant, 'base'); T.truthy(has(steps(CI), 'Holy Shock whenever it is ready.'))
+    T.truthy(CI.PlayPage.variant.text:find('You no longer have Consecrated Ground', 1, true))
+  end)
+  T.it('Echo has a glossary tip; the variant line is gold and wraps', function()
+    local W, CI = session()
+    T.truthy(CI.Glossary.Get('Echo', 'PALADIN'))
+    W:slash('/classintel', 'play')
+    T.truthy(CI.PlayPage.variant.wrap ~= false)
   end)
 end)

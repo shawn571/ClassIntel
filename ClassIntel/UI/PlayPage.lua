@@ -58,6 +58,7 @@ function PP.Build(pane, head)
   local C = T.C
   PP.pane, PP.head = pane, head
   PP.based = text(pane, T.SIZE.small, C.muted)
+  PP.variant = text(pane, T.SIZE.small, C.gold)
   PP.modes = {}
   for _, key in ipairs({ 'single', 'multi', 'solo', 'group' }) do
     local o = W.TabButton(pane, L.PLAY_MODE[key])
@@ -96,6 +97,7 @@ function PP.Layout()
   end
   place(PP.head, pad, inner, T.SIZE.text, 6)
   if PP.based:IsShown() then place(PP.based, pad, inner, T.SIZE.small, 8) end
+  if PP.variant:IsShown() then place(PP.variant, pad, inner, T.SIZE.small, 8) end
   local v = PP.view or {}
   local x, any = pad, false
   for _, key in ipairs({ 'single', 'multi', 'solo', 'group' }) do
@@ -149,6 +151,14 @@ function PP.Draw()
   else based = L.PLAY_NOSPEC end
   PP.based:SetText(based or '')
   if based then PP.based:Show() else PP.based:Hide() end
+  local vt
+  if v.state == 'list' and v.variantLabel then vt = string.format(L.PLAY_VARIANT, v.variantLabel) end
+  if v.state == 'list' and v.change then
+    local c = string.format(v.change.verb == 'gained' and L.PLAY_CHANGE_GAINED or L.PLAY_CHANGE_LOST, v.change.talent)
+    vt = vt and (c .. ' ' .. vt) or c
+  end
+  PP.variant:SetText(vt or '')
+  if vt then PP.variant:Show() else PP.variant:Hide() end
   local modes = v.state == 'list' and Pl.MODES[v.toggle] or {}
   for key, o in pairs(PP.modes) do
     local on = modes[1] == key or modes[2] == key

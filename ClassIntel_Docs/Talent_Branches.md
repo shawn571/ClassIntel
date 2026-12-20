@@ -1,0 +1,87 @@
+# Talent branches in the WoWSims Forever lists (D-014)
+
+WoWSims Forever `784897e`. The first table was made by `python3 tools/wowsims_scan.py <checkout>` (ours) and is regenerated on each new pin. Sources: **sim** = the WoWSims file; **game** = read in game; **guide** = a named guide, in our words.
+
+## 1. What each list branches on (generated)
+
+| File | Talents | Spells known | Auras known | Mob type | Gear |
+|---|---|---|---|---|---|
+| druid/feralbear/apls/adaptive.apl.siml | - | elunes_light, faerie_fire, jom_gabbar, lacerate, other.defensive_potion, other.offensive_potion, primal_bite | vindication | - | adaptive_combat_assistant, arena_grand_master, badge_of_the_swarmguard, defilers_talisman, earthstrike, flamebreak_talisman, goblin_sapper_charge, item_swap, kiss_of_the_spider, major_healthstone, manual_crowd_pummeler, molten_heart_of_the_mountain, slayers_crest, smoking_heart_of_the_mountain, talisman_of_arathor, vigilance_charm |
+| druid/feralcat/apls/adaptive.apl.siml | blood_frenzy, predatory_discipline, shifting_power, shredding_attacks | elunes_light, faerie_fire, other.offensive_potion, other.resource_potion | energized, faerie_fire_external, reduced_claw_and_rake_cost | - | dark_rune, demonic_rune, item_swap, manual_crowd_pummeler, thistle_tea |
+| hunter/dps/apls/clean_weave.apl.siml | - | strider_kick | - | - | - |
+| hunter/dps/apls/common.apl.siml | - | - | - | - | - |
+| hunter/dps/apls/default.apl.siml | - | strider_kick | - | - | - |
+| hunter/dps/apls/melee.apl.siml | - | - | - | - | - |
+| hunter/dps/apls/normal_weave.apl.siml | - | - | - | - | - |
+| hunter/dps/apls/pull.apl.siml | - | - | - | - | - |
+| hunter/dps/apls/track.apl.siml | - | - | - | - | - |
+| hunter/dps/apls/turret.apl.siml | - | - | - | - | - |
+| hunter/dps/apls/turret_hawk.apl.siml | - | - | - | - | - |
+| hunter/dps/apls/turret_multi.apl.siml | - | - | - | - | - |
+| hunter/dps/apls/walk_in.apl.siml | - | - | - | - | - |
+| hunter/dps/apls/weave_common.apl.siml | - | strider_kick | - | - | - |
+| mage/dps/apls/arcane.apl.json | - | 1259705 | - | - | item 13937 |
+| mage/dps/apls/arcaneFireFill.apl.json | - | 1259705 | - | - | item 13937 |
+| mage/dps/apls/deepFire.apl.json | - | 1259705 | - | - | item 13937 |
+| mage/dps/apls/ffb.apl.json | - | 1259705 | - | - | item 13937 |
+| mage/dps/apls/frost.apl.json | - | - | - | - | item 13937 |
+| paladin/holy/builds/holy_testing.build.json | - | - | - | - | item 12662, item 13444, item 20520 |
+| paladin/protection/apls/default.apl.siml | consecrated_ground | - | - | - | - |
+| paladin/retribution/apls/default.apl.siml | seal_of_command_rank1, unsealed_wrath | - | - | - | item_swap, manual_crowd_pummeler |
+| paladin/retribution/apls/holy_shock.apl.siml | seal_of_command_rank1 | - | - | demon, undead | item_swap, manual_crowd_pummeler |
+| paladin/retribution/apls/uw_sor_sof.apl.siml | - | - | - | - | - |
+| priest/healer/builds/disc_testing.build.json | - | - | - | - | - |
+| priest/healer/builds/holy_testing.build.json | - | - | - | - | item 12662, item 13444, item 20520 |
+| rogue/dps/apls/default.apl.json | 1310711, 1316709, 1316709 r1, 1329256, 1329286, 1329286 r2, 1329286 r3, 1329286 r4, 1329286 r5, 13877, 14079, 14082 r2, 14171, 14177, 14183, 14278, 16511, 399956 | 1241584, 1259799, 1259812, 13750, 13877, 16511, 20572 | - | - | item 7676 |
+| shaman/restoration/rotations/chain_heal.apl.json | - | - | - | - | item 12662 |
+| shaman/restoration/rotations/mana_first.apl.json | - | - | - | - | item 12662 |
+| warlock/dps/builds/aff_wrack.build.json | - | 18881 | 17794, 17941, 20572 | - | item 13937, item 249469, item 272438 |
+| warlock/dps/builds/demo_fire_brand.build.json | - | - | - | - | item 13937, item 18820 |
+| warlock/dps/builds/demo_shadow_brand.build.json | - | - | 1323392, 17794 | - | item 272438 |
+| warlock/dps/builds/destro.build.json | - | - | - | - | item 13937, item 249469 |
+| warlock/dps/builds/sm_ruin.build.json | - | - | - | - | item 13937 |
+| warrior/dps/apls/arms.apl.json | 12862 r1 | - | 10612, 11551, 25289 | - | item 10646, item 10725, item 11566, item 13442, item 13965, item 18588, item 21670, item 21891, item 22954, item 23041, item 260814, item 274759, item 5631, item 5633 |
+| warrior/dps/apls/fury.apl.json | 20500 r1 | 1310222 | 10612, 11551, 25289 | - | item 10646, item 10725, item 11566, item 13442, item 13965, item 18588, item 21670, item 21891, item 22954, item 23041, item 260814, item 274759, item 5631, item 5633 |
+| warrior/dps/apls/fury_2h.apl.json | 20500 r1 | 1310222 | 10612, 11551, 25289 | MobTypeDragonkin, MobTypeGiant | item 10646, item 10725, item 11566, item 13442, item 13965, item 18588, item 21670, item 21891, item 22954, item 23041, item 260814, item 274759, item 5631, item 5633 |
+| warrior/protection/apls/default.apl.json | - | - | 11551, 25289 | - | item 10646, item 10725, item 10830, item 11566, item 13965, item 15993, item 16005, item 18588, item 21670, item 22954, item 23041, item 260814, item 260816, item 260817, item 272437, item 272440, item 276145, item 284868, item 9421, item_swap |
+
+## 2. Per class: files, what picks them, how ClassIntel reads it, what is unproven
+
+| Class / spec | WoWSims file(s) | Branches on (sim) | What picks the file or variant | How ClassIntel reads it on Forever | Not proven yet (probe) | No list: guide steps |
+|---|---|---|---|---|---|---|
+| Paladin Retribution | `apls/default` (also `holy_shock`, `uw_sor_sof`) | talents Unsealed Wrath, Seal of Command (`seal_of_command_rank1`); gear: Manual Crowd Pummeler, item swap | default only (D-002 Q-12). Variant: Unsealed Wrath, else Seal of Command, else neither | bought talent names from the trait tree (C_Traits node, entry, definition, spell name; E-06 pass) | that Forever names them exactly "Unsealed Wrath" and "Seal of Command" (E-18, 0.3.1) | Method, Warcraft Tavern (0.3.0) |
+| Paladin Protection | `apls/default` | talent Consecrated Ground | variant: Consecrated Ground or not | as above | "Consecrated Ground" (E-18) | as above |
+| Paladin Holy | `builds/holy_testing.build.json` (test build) | items only (mana potions, runes) | one list | n/a | n/a | as above |
+| Warrior Arms | `apls/arms.apl.json` | talent 12862 r1; auras known 10612, 11551, 25289; many items | one list; talent decides a branch | trait tree name, or IsPlayerSpell(ID) | the names of 12862 and the auras (to look up in the sim) | to write |
+| Warrior Fury | `fury.apl.json`, `fury_2h.apl.json` | talent 20500 r1 (Improved Berserker Rage); spell 1310222 (Spearing Strike); fury_2h: Dragonkin and Giant targets | weapon (one hand or two hands) picks the file: gear, so at leveling by the equipped weapon | weapon type (game), trait tree | weapon-type read (E-10 has the weapon) | to write |
+| Warrior Protection | `protection/apls/default.apl.json` | auras 11551, 25289; items; item swap | one list | n/a | n/a | to write |
+| Rogue (all) | `apls/default.apl.json` | 15 talents: Blade Flurry 13877, Improved Ambush 14079, Dirty Deeds 14082 r2, Serrated Blades 14171, Cold Blood 14177, Premeditation 14183, Ghostly Strike 14278, Hemorrhage 16511, Mutilate 399956, Flawless Execution 1310711, Death Mark 1316709, Blood Splatter 1329256, Boot Knife 1329286 r2-5; spells known Adrenaline Rush 13750, Mutilate 1241584, racials | one list, many talent branches: variants only for the combinations the list tests | trait tree names; IsPlayerSpell for known spells | every name (E-18 lists all bought names) | to write |
+| Druid Feral (cat) | `feralcat/apls/adaptive.apl.siml` | talents Blood Frenzy, Predatory Discipline, Shifting Power, Shredding Attacks; gear | one list, talent variants | trait tree names | names | to write |
+| Druid Feral (bear) | `feralbear/apls/adaptive.apl.siml` | spells known (Lacerate, Faerie Fire...), many trinkets | one list | spellbook | n/a | to write |
+| Druid Balance, Restoration | none in `ui/specs` (`balance/defaults.siml` only) | - | - | - | - | guide |
+| Hunter (all) | 11 lists: `default`, `clean_weave`, `normal_weave`, `melee`, `turret*`, `track`, `walk_in`, `pull`, `common`, `weave_common`; builds bm, mm, sv | spell known Strider Kick; the build files pick a list | the build (spec) picks the list | spec (game) | which list each build file names | to write |
+| Mage (all) | `arcane`, `arcaneFireFill`, `deepFire`, `ffb`, `frost` | spell 1259705 (a Skyborne racial); item 13937 | one list per build: the spec picks it | spec (game) | n/a | to write |
+| Warlock (all) | builds `aff_wrack`, `demo_fire_brand`, `demo_shadow_brand`, `destro`, `sm_ruin` | Siphon Life 18881; auras; items | one list per build: the spec (and the pet) picks it | spec, pet (game) | pet read | to write |
+| Priest Disc / Holy | `healer/builds/disc_testing`, `holy_testing` (test builds) | items | one list per spec | spec | n/a | to write |
+| Priest Shadow | none (`dps/defaults.siml` only) | - | - | - | - | guide |
+| Shaman Restoration | `rotations/chain_heal`, `mana_first` | items | which to show: both, as two choices | n/a | n/a | to write |
+| Shaman Elemental, Enhancement | none in `ui/specs` (`defaults.siml`; the Go code to check) | - | - | - | - | guide |
+
+## 3. Spells that work only on some enemies (D-014 bug 2)
+
+Checked in the sim's quoted tooltips (sim) or to check in game (tooltip): every step that uses one says so.
+
+| Class | Spell | Works on | Source |
+|---|---|---|---|
+| Paladin | Exorcism | Undead or Demon | sim `exorcism.go` tooltip; user, in game |
+| Paladin | Holy Wrath | Undead and Demon | sim `holy_wrath.go` tooltip |
+| Paladin | Turn Undead | Undead | game (My kit line; to check) |
+| Priest | Shackle Undead | Undead | to check in game |
+| Mage | Polymorph | Beasts, Humanoids, Critters (classic) | to check in game |
+| Hunter | Scare Beast | Beasts | to check in game |
+| Warlock | Banish; Enslave Demon | Demons and Elementals; Demons | to check in game |
+| Druid | Hibernate; Soothe Animal | Beasts and Dragonkin; Beasts | to check in game |
+| Rogue | Sap | Humanoids | to check in game |
+| Warrior (Fury two-hand list) | (branches on Dragonkin / Giant targets) | - | sim `fury_2h.apl.json` |
+
+Each class's part adds these to its steps after the tooltip check.

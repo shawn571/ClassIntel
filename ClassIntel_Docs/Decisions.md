@@ -316,3 +316,52 @@ M3 rules as before: phase gate, all text in Text.lua under the banned-words test
 - **Holy:** the toggle is Alone / In a group. Alone shows the melee steps (Method's levels 1-10 steps); In a group shows the sim's heals.
 - **BiSIntel:** at 60 with BiSIntel loaded, the button runs BiSIntel's own `/bisintel` handler (it has no documented interface yet, Q-02b). Read from BiSIntel's Core.lua at `5677e98`, no code copied.
 - **Nits:** 1. the mob log starts again when the probe's version changes, and `lastErrorVersion` stamps each error. 2. TRAINER with nothing to learn and nothing on the list is one line. 3. Home shows the How to play button and line, lit from level 10 with a spec.
+
+## D-014 (2026-12-20): talents pick the rotation, for all classes; 0.3.1-m3 Paladin part; Phase 0 Leveling sim
+
+User's words:
+
+"0.3.0-m3 tested so far: Paladin 60 Ret with Unsealed Wrath, BiSIntel off. How to play shows 7 steps, labelled sim and guide. Two bugs below. The other 0.3.0 checks (BiSIntel button, Several enemies, tooltips, spec switch, trainer, row count) carry into the 0.3.1-m3 test steps.
+Bug 1: the steps ignore talents. Step 2, "Keep a Seal on: Seal of Command if you have it, else Seal of Righteousness", is wrong for an Unsealed Wrath build. `retribution/apls/default.apl.siml` at `784897e` branches on `talent_is_known(unsealed_wrath)`: it twists Seal of Command and Seal of Righteousness off the Echo stacks (`echo_of_command` ≥ 3 → Righteousness, once Judgement's cooldown outlasts the next swing plus a GCD; `echo_of_righteousness` ≥ 1 → Command). The importer drops all conditions, so the branch is lost.
+Bug 2: Exorcism (checked in game) only works on Undead and Demons. The Ret and Prot step says "Exorcism when it is ready and you have mana to spare". Change it to "Exorcism when the enemy is Undead or a Demon and it is ready." The sim lists it because of its target type (see the `target_is_mob_type` checks in `holy_shock.apl.siml`). Add a test. Check every class for spells limited by target type and say so in their steps (check tooltips).
+My scan of the 36 rotation files at `784897e`:
+* In-list talent checks: Ret `default` (unsealed_wrath, seal_of_command_rank1), Ret `holy_shock` (seal_of_command_rank1), Prot Paladin `default` (consecrated_ground), Feral Cat `adaptive` (blood_frenzy, predatory_discipline, shifting_power, shredding_attacks), Rogue `default` (15 talentIsKnown checks: 13877, 14079, 14082 r2, 14171, 14177, 14183, 14278, 16511, 399956, 1310711, 1316709, 1329256, 1329286 r2–5), Warrior `arms` (12862), `fury` and `fury_2h` (20500). Spell-known checks too (Rogue 42, Cat 33, Bear 27, Ret 19).
+* One list per build: Mage (arcane, arcaneFireFill, deepFire, ffb, frost), Warlock (aff_wrack, demo_fire_brand, demo_shadow_brand, destro, sm_ruin), Hunter (11), Ret (default, holy_shock, uw_sor_sof).
+* No list in ui/specs: Elemental and Enhancement Shaman (check `defaults.siml` and the Go code). Testing builds only for Holy Paladin and Disc/Holy Priest.
+D-014: talents pick the rotation, for all classes. Approved now.
+1. Table first, then build without waiting for me. For every class and spec, list:
+   * the WoWSims file(s);
+   * the talents and spells each list branches on;
+   * which talents pick which file;
+   * how ClassIntel reads each on Forever (spell ID; C_Traits node or IsPlayerSpell);
+   * what isn't proven (add probe checks);
+   * what has no list (guide steps, with the guide named).
+Our own words, sources labelled game, sim or guide.
+2. Importer: keep the talent and spell-known conditions, and write one variant per combination the list actually branches on (not every combination). Gear conditions (e.g. Manual Crowd Pummeler, item swaps) are left out of leveling, each with a reason. A test fails if a list gains a check the data doesn't cover.
+3. Play: choose the file and variant from the current talents; re-choose on a talent or spec change. Show the variant on the page ("Unsealed Wrath build"), and say when it changes ("You picked up Unsealed Wrath: your steps changed"). Check the twist wording against the Unsealed Wrath tooltip in game.
+4. Packages: one branch, delivered in parts I can test:
+   * 0.3.1-m3: Paladin (Ret normal / Unsealed Wrath; Prot with and without Consecrated Ground; Holy), plus the Exorcism fix and the 0.3.0 checks carried over.
+   * Then the other classes, in later parts.
+Each part needs regression tests, a code audit, a package block, a compact report in ClassIntel_Docs/Reports/ and a one-line reply. Keep going between parts unless a test fails. No CurseForge alpha until a part is tested.
+Then Phase 0 "Leveling sim" (docs and prototype only; no fork code until I approve):
+1. Fork feasibility: what in WoWSims is tied to level 60 (CharacterLevel used 28 times), and what a level 10–59 fork needs:
+   * per-level base stats (our CMaNGOS + Forever racials model);
+   * spell ranks by level;
+   * CreatureStatsByLevel;
+   * talent points by level;
+   * leveling gear (the M5 estimate);
+   * a leveling fight model: short kills, rest to drink, one enemy and several enemies.
+2. A leveling-speed score: time to kill + time to rest + a survival check, not DPS alone.
+3. Rotation prototype: Ret at levels 10/20/30/40/50/60, with and without Unsealed Wrath, one enemy and several enemies. Measure seconds per sim.
+4. Talent-order search prototype: beam search, one point per level, keep the best 50, for Ret levels 10–30, one enemy and several enemies. Measure the run time and estimate the full run for every spec on an 8-core PC. Flag any result that disagrees with the guides, and list talents the fork doesn't model (they would score zero).
+5. Probe check: record real kill time, rest time and deaths while leveling, to calibrate the sim.
+The sims run on my PC, not in your session. Write the run script and instructions for that."
+
+### Claude, within D-014
+- **Table:** `Talent_Branches.md`, generated in part by `tools/wowsims_scan.py` (ours) from the pinned files; it agrees with the user's scan.
+- **Importer:** `Data/Rotations.lua` now lists, per spec, the talents, spells known, mob types and gear its list tests. Conditions stay untranslated: `Data/PaladinPlay.lua` holds one variant per talent combination the list branches on. Retribution: `uw` (Unsealed Wrath and Seal of Command: the twist), `soc` (Seal of Command: keep it on), base (Seal of Righteousness: keep it on); Unsealed Wrath without Seal of Command keeps Righteousness on, as the list does. Protection: `cg` (Holy Shock while Consecration is on the enemy), base. Holy: no talent check; its three mana items are listed as left out.
+- **Seal of Command is a talent** on Forever (sim/paladin/talents.go `Talents.SealOfCommand`), so it is read as a bought talent like Unsealed Wrath.
+- **Reading:** by the bought talent's English name from the talent tree (the E-06 path); new probe check E-18 finds each name in the tree, its spell ID and ranks, and compares with IsPlayerSpell. Not proven on Forever until the user's E-18 run.
+- **Change line:** the variant is saved per character per spec; on a change the page says "You picked up <talent>: your steps changed." or "You no longer have <talent>: your steps changed." for the rest of the session.
+- **Exorcism:** the user's wording in Retribution and Protection; a test also fails when a step's spell has "Undead" in its My kit line and the step does not say so. Target-type spells of other classes are listed in Talent_Branches.md section 3, to be checked against tooltips when their part is built.
+- **Step length:** the cap a step may have is now 160 characters (was 140), for the twist step.

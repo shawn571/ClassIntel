@@ -80,6 +80,9 @@ L.PLAY_MODE_TIP = {
 }
 L.PLAY_MISSING_ONE = '1 spell of the level 60 list comes later. See My kit, Trainer.'
 L.PLAY_MISSING = '%s spells of the level 60 list come later. See My kit, Trainer.'
+L.PLAY_VARIANT = 'These steps are for your %s (your talents).'
+L.PLAY_CHANGE_GAINED = 'You picked up %s: your steps changed.'
+L.PLAY_CHANGE_LOST = 'You no longer have %s: your steps changed.'
 L.PLAY_NONE = 'No step fits yet: you do not know the spells for it.'
 L.PLAY_BIS = 'At level 60, BiSIntel shows the full rotation for your spec.'
 L.PLAY_BIS_BUTTON = 'Open BiSIntel'

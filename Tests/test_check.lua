@@ -682,3 +682,30 @@ T.describe('ClassIntelCheck: M2 fix 3 probe bugs (D-011)', function()
   end)
 end)
 
+T.describe('ClassIntelCheck: E-18 the talents that pick the steps (D-014)', function()
+  local NAMES = { [7001] = 'Unsealed Wrath', [7002] = 'Seal of Command', [7003] = 'Consecrated Ground' }
+  local function probe(opts)
+    local W = F.new(opts)
+    F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W.env.ClassIntelCheckDB.runs[1].results.E18
+  end
+  T.it('finds each name in the tree with its spell ID and ranks, bought or not; IsPlayerSpell agrees: pass', function()
+    local bought = { [7002] = true }
+    local e = probe({ level = 40, names = NAMES, isPlayerSpell = function(id) return bought[id] == true end,
+      talents = { { 1, 3, 0, 7001 }, { 2, 3, 1, 7002 }, { 3, 1, 0, 7003 }, { 4, 3, 5, 20117 } } })
+    T.eq(e.status, 'pass'); T.eq(e.found, 3); T.eq(e.agree, 3)
+    T.eq(e.talents['Unsealed Wrath'].spell, 7001); T.eq(e.talents['Unsealed Wrath'].bought, false)
+    T.eq(e.talents['Seal of Command'].rank, 1); T.eq(e.talents['Seal of Command'].known.ip, true)
+  end)
+  T.it('IsPlayerSpell disagreeing with the ranks bought: fallback, not pass', function()
+    local e = probe({ level = 40, names = NAMES, isPlayerSpell = function() return false end,
+      talents = { { 1, 3, 1, 7001 }, { 2, 3, 1, 7002 }, { 3, 1, 0, 7003 } } })
+    T.eq(e.status, 'fallback'); T.eq(e.agree, 1)
+  end)
+  T.it('a name missing from the tree: fallback; none: fail; another class or no talents: n/a', function()
+    T.eq(probe({ level = 40, names = NAMES, talents = { { 1, 3, 1, 7001 } } }).status, 'fallback')
+    T.eq(probe({ level = 40, names = NAMES, talents = { { 4, 3, 5, 20117 } } }).status, 'fail')
+    T.eq(probe({ class = 'WARRIOR', classLoc = 'Warrior', level = 40 }).status, 'n/a')
+    T.eq(probe({ level = 5, talents = false }).status, 'n/a')
+  end)
+end)

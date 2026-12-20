@@ -48,3 +48,8 @@
 - My kit: TRAINER is one line when there is nothing to learn and nothing more on the list.
 - ClassIntelCheck: the mob log starts again on a new version.
 - tools/import_wowsims.py: our WoWSims reader, pinned at 784897e.
+
+## 0.3.1-m3 (2026-12-20)
+- How to play: your talents pick the steps. Retribution: Unsealed Wrath build (swap Seals by Echoes), Seal of Command build, or Seal of Righteousness. Protection: Holy Shock with Consecration when you have Consecrated Ground. The page names your build and says when a talent changed your steps.
+- Exorcism: only when the enemy is Undead or a Demon.
+- ClassIntelCheck: new check E-18 finds the talents that pick the steps.

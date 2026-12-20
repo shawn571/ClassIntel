@@ -74,6 +74,9 @@ function K.Spec(player)
   for _, g in ipairs(t.groups) do shown[groupSpec[g.id].key] = g.name end
   local pts, talents = {}, {}
   for _, sp in ipairs(specs) do pts[sp.key] = 0; talents[sp.key] = {} end
+  -- every bought talent's name, in any tree: what picks the steps' variant (Core/Play.lua, D-014)
+  out.bought = {}
+  for _, n in ipairs(t.nodes) do if n.talent then out.bought[n.talent] = true end end
   for _, n in ipairs(t.nodes) do
     for _, gid in ipairs(n.groups) do
       local sp = groupSpec[gid]
