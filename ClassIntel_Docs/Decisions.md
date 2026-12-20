@@ -535,3 +535,12 @@ The user's words:
 ### Claude, within D-022
 - **Priest:** Priest is not built yet (D-015 order: Hunter, then Priest; D-021 holds Hunter). Its wand steps, its Wand Specialization variant and the Priest test are written into the Priest part from the start. This part builds the wand reader, the note, the variant for Mage and the sim side.
 - **Wand DPS by level:** M5 (the gear estimate) is not built. Its first piece is added here: a typical wand's DPS by level, from the wands in WoWSims' item database (`assets/database/db.json`, MIT; required level and DPS only), labelled sim.
+
+## D-023 (2026-12-20): build the rest of the add-on without waiting for tests
+
+The user's words:
+
+"Correction: building the full add-on is approved. Go on with Hunter, then Priest and Shaman, without waiting for my tests. I'll send in-game results as they come; fix them before the next part you start."
+
+### Claude, within D-023
+- This replaces D-021's "Hold Hunter until I've tested 0.3.8 in game". Each part still gets its package block, compact report, regression tests and code audit. When in-game results arrive, they are fixed before the next part starts.

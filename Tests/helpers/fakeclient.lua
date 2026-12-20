@@ -62,7 +62,7 @@ end
 function F.new(opts)
   opts = opts or {}
   local env, W = {}, nil
-  W = { env = env, frames = {}, chat = {}, timers = {}, calls = {}, combat = false }
+  W = { env = env, frames = {}, chat = {}, timers = {}, calls = {}, combat = false, opts = opts }
   local class, classLoc, level = opts.class or 'PALADIN', opts.classLoc or 'Paladin', opts.level or 24
   local book = {}
   for _, b in ipairs(opts.book or DEFAULT_BOOK) do
@@ -261,10 +261,15 @@ function F.load(W, folder, root, ns)
     if line ~= '' and not line:find('^#') then files[#files + 1] = line end
   end
   toc:close()
+  -- opts.noData = 'HUNTER': load ClassIntel without that class's data files, for the "class with no data" tests
+  local skip = W.opts and W.opts.noData
+  local skipName = skip and (skip:sub(1, 1) .. skip:sub(2):lower()) or nil
   for _, file in ipairs(files) do
-    local chunk, err = loadfile(root .. '/' .. folder .. '/' .. file)
-    if not chunk then error(err) end
-    chunk(folder, ns)
+    if not (skipName and (file == 'Data/' .. skipName .. '.lua' or file == 'Data/' .. skipName .. 'Play.lua')) then
+      local chunk, err = loadfile(root .. '/' .. folder .. '/' .. file)
+      if not chunk then error(err) end
+      chunk(folder, ns)
+    end
   end
   return ns, files
 end

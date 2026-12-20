@@ -65,13 +65,22 @@ FILES = {
     'demonology': ('ui/specs/warlock/dps/builds/demo_shadow_brand.build.json', 'buildapl', False),
     'destruction': ('ui/specs/warlock/dps/builds/destro.build.json', 'buildapl', False),
   },
+  # Hunter (part 7): one ranged list for every spec. The MM and SV builds use turret.apl.siml; the BM build uses
+  # turret_hawk.apl.siml, which is turret.apl.siml with its Summon Hawk toggle on (a variable, not a talent check).
+  # The weave and melee lists are for level 60 melee builds and a two-hander, not leveling (Talent_Branches.md)
+  'HUNTER': {
+    'beastmastery': ('ui/specs/hunter/dps/apls/turret.apl.siml', 'siml', False),
+    'marksmanship': ('ui/specs/hunter/dps/apls/turret.apl.siml', 'siml', False),
+    'survival': ('ui/specs/hunter/dps/apls/turret.apl.siml', 'siml', False),
+  },
 }
-CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE', 'DRUID', 'MAGE', 'WARLOCK')
+CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE', 'DRUID', 'MAGE', 'WARLOCK', 'HUNTER')
 # siml casts that are not class steps: racials (sim/core/racials.go) and Forever's race spells
 SIML_SKIP = {'elunes_light', 'read_leyline', 'blood_fury', 'berserking', 'stoneform', 'eureka', 'war_stomp',
              'shadowmeld', 'perception', 'will_of_the_forsaken', 'cannibalize', 'escape_artist'}
 # siml names that differ from the game's (one spell in two forms)
-SIML_NAMES = {'feral_charge_bear': 'Feral Charge', 'feral_charge_cat': 'Feral Charge'}
+SIML_NAMES = {'feral_charge_bear': 'Feral Charge', 'feral_charge_cat': 'Feral Charge', 'hunters_mark': "Hunter's Mark",
+              'multi_shot': 'Multi-Shot'}
 # the sim reports Sweeping Strikes under its hit's ID (sim/warrior/talents_arms.go sweepingStrikesHitID)
 EXTRA_IDS = {12723: 'Sweeping Strikes'}
 # racial cooldowns in the lists (sim/core/racials.go): not class steps
@@ -113,9 +122,9 @@ def parse_siml(text):
         out = []
         for item in blocks.get(block, []):
             item = re.sub(r'^-?[\d.]+s\s+', '', item)  # prepull time
-            m = re.match(r'^(?:cast|multidot\() *([a-z_.]+)', item)
+            m = re.match(r'^(?:cast|channel|multidot\() *([a-z_.0-9]+)', item)
             if m:
-                n = m.group(1)
+                n = re.sub(r'_rank\d+$', '', m.group(1))     # serpent_sting_rank4: a cheaper rank of the same spell
                 if '.' in n or n in SIML_SKIP:
                     continue                           # item., other. (potions, trinkets) and racials: not steps
                 out.append(SIML_NAMES.get(n) or title(n))

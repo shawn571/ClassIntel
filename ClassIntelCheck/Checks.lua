@@ -399,6 +399,7 @@ C.BRANCH_TALENTS = {
   DRUID = { 'Eclipse', 'Shredding Attacks' },
   MAGE = { 'Arcane Blast', 'Missile Barrage', 'Heating Up', 'Improved Scorch', 'Fingers of Frost', 'Winter\'s Chill' },
   WARLOCK = { 'Nightfall', 'Demonic Brand' },
+  HUNTER = { 'Summon Hawk', 'Bestial Wrath', 'Sniper Shot' },     -- talent spells the Hunter steps show once known
 }
 C.E18_MAX_NODES = 500
 

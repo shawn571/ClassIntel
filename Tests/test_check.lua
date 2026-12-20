@@ -705,7 +705,7 @@ T.describe('ClassIntelCheck: E-18 the talents that pick the steps (D-014)', func
   T.it('a name missing from the tree: fallback; none: fail; another class or no talents: n/a', function()
     T.eq(probe({ level = 40, names = NAMES, talents = { { 1, 3, 1, 7001 } } }).status, 'fallback')
     T.eq(probe({ level = 40, names = NAMES, talents = { { 4, 3, 5, 20117 } } }).status, 'fail')
-    T.eq(probe({ class = 'HUNTER', classLoc = 'Hunter', level = 40 }).status, 'n/a')
+    T.eq(probe({ class = 'NOCLASS', classLoc = 'Noclass', level = 40 }).status, 'n/a')
     T.eq(probe({ class = 'WARRIOR', classLoc = 'Warrior', level = 40, names = { [12862] = 'Improved Slam', [20500] = 'Improved Berserker Rage', [1310222] = 'Spearing Strike' },
       talents = { { 1, 1, 1, 12862 }, { 2, 2, 0, 20500 }, { 3, 1, 1, 1310222 } } }).found, 3)
     T.eq(probe({ level = 5, talents = false }).status, 'n/a')
@@ -816,7 +816,7 @@ T.describe('E-20: Data/Learn.lua against the game (D-019)', function()
     local W2 = F.new({ level = 5, talents = false })
     local NS2 = F.load(W2, 'ClassIntelCheck', root)
     T.eq(NS2.Leveling.E20('PALADIN', {}).status, 'n/a')
-    T.eq(NS2.Leveling.E20('HUNTER', {}).status, 'n/a')
+    T.eq(NS2.Leveling.E20('NOCLASS', {}).status, 'n/a')
   end)
 end)
 

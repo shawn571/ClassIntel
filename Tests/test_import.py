@@ -41,5 +41,8 @@ try:
     fails += 1; print('FAIL an unknown ID must stop the import')
 except SystemExit:
     pass
-print('%d passed, %d failed' % (4 - fails, fails))
+# a siml list (D-023 Hunter): `channel` is a step, a cheaper `_rankN` is the same spell, the game's names win
+siml = 'siml 1\npriority:\n  cast hunters_mark if x\n  channel volley if n >= 4\n  cast serpent_sting_rank4 if not y\n  multidot(serpent_sting, max_dots=3)\n  cast multi_shot\n'
+eq(w.parse_siml(siml)[1], ["Hunter's Mark", 'Volley', 'Serpent Sting', 'Multi-Shot'], 'channel read, _rank4 folded, Hunter names')
+print('%d passed, %d failed' % (5 - fails, fails))
 sys.exit(1 if fails else 0)

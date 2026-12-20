@@ -112,7 +112,7 @@ T.describe('release rules: what a player sees (A-8b, A-8d)', function()
     local book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' } }
     local groups = { { groupID = 501, displayName = 'Beast Mastery', orderIndex = 0 }, { groupID = 502, displayName = 'Marksmanship', orderIndex = 1 },
       { groupID = 503, displayName = 'Survival', orderIndex = 2 } }
-    local all, CI = seen({ class = 'HUNTER', classLoc = 'Hunter', level = 13, book = book, groups = groups,
+    local all, CI = seen({ class = 'HUNTER', classLoc = 'Hunter', noData = 'HUNTER', level = 13, book = book, groups = groups,
       talents = { { 101, { 12835, 503 }, 2, 1 }, { 102, { 503 }, 2, 2 } } })
     for _, s in ipairs(all) do
       T.isnil(banned(s, false), 'Hunter sees: "' .. s .. '"')

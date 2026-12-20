@@ -100,3 +100,8 @@
 - Warlock in a dungeon: a "let the tank pull, slow down if an enemy turns on you" step (Warcraft Tavern's threat guide); its tooltip says plainly that no guide we use covers Fear or Soulstone in a group.
 - Wands: Mage steps finish with the wand when mana is low; with Wand Specialization the wand step moves up, after your opening spells. A Mage or Warlock with no wand in the ranged slot is told: "You don't have a wand yet; your steps would use one to save mana. Get one." The note can recommend Wand Specialization to an Arcane Mage.
 - ClassIntelCheck: new E-22 reads the ranged slot (item ID, item class and subclass).
+
+## 0.3.10-m3 (2026-12-20)
+- Hunter: My kit explains your Hunter abilities, and How to play gives steps for Beast Mastery, Marksmanship and Survival at your level (starter steps below 10): your pet goes in first, Hunter's Mark, Serpent Sting, Arcane Shot and Aimed Shot; Summon Hawk, Sniper Shot and Bestial Wrath once you have them; Multi-Shot and Freezing Trap with several enemies; Mend Pet on a tough enemy; in a dungeon, let the tank pull.
+- ClassIntel now supports Paladin, Warrior, Rogue, Druid, Mage, Warlock and Hunter.
+- ClassIntelCheck: E-18 and E-20 also cover the Hunter talents and spells.

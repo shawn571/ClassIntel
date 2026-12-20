@@ -20,7 +20,7 @@ local function has(list, s) for _, x in ipairs(list) do if x:find(s, 1, true) th
 -- the data, read once from a plain session
 local _, BASE = session()
 local LEARN, SPECS, PLAY = BASE.Data.LEARN, BASE.Data.SPECS, BASE.Data.PLAY
-local LOC = { PALADIN = 'Paladin', WARRIOR = 'Warrior', ROGUE = 'Rogue', DRUID = 'Druid', MAGE = 'Mage', WARLOCK = 'Warlock' }
+local LOC = { PALADIN = 'Paladin', WARRIOR = 'Warrior', ROGUE = 'Rogue', DRUID = 'Druid', MAGE = 'Mage', WARLOCK = 'Warlock', HUNTER = 'Hunter' }
 
 local function groups(class)
   local out = {}
@@ -267,5 +267,33 @@ T.describe('D-022: wands for casters', function()
     W, CI = char('MAGE', 'fire', 20, {}, { 'Wand Specialization' }, { 'Arcane Intellect', 'Fireball', 'Fire Blast', 'Frost Nova' })
     PP = play(W, CI)
     for _, it in ipairs(PP.view.items or {}) do T.falsy(it.name == 'Wand Specialization') end
+  end)
+end)
+
+T.describe('D-019 for the Hunter (no variants: talent spells and trainer spells)', function()
+  local BM = { 'Auto Shot', 'Aspect of the Hawk', 'Call Pet', 'Hunter\'s Mark', 'Serpent Sting', 'Arcane Shot', 'Aimed Shot', 'Concussive Shot', 'Wing Clip', 'Mend Pet', 'Freezing Trap', 'Multi-Shot', 'Rapid Fire' }
+  local function names(v) local o = {}; for _, it in ipairs(v.items or {}) do o[it.name] = it end; return o end
+  T.it('Beast Mastery at 26 without Summon Hawk: the note names it (talent, Beast Mastery tier 4); Marksmanship never does', function()
+    local W, CI = char('HUNTER', 'beastmastery', 26, {}, { 'Summon Hawk' }, BM, 15)
+    local n = names(play(W, CI).view)
+    T.truthy(n['Summon Hawk'] and n['Summon Hawk'].kind == 'talent' and n['Summon Hawk'].tier == 4)
+    W, CI = char('HUNTER', 'marksmanship', 26, {}, { 'Summon Hawk' }, BM, 15)
+    T.falsy(names(play(W, CI).view)['Summon Hawk'])
+  end)
+  T.it('a trainer spell learnable now says "from your class trainer"; one above your level says "at level N"', function()
+    local book = { 'Auto Shot', 'Aspect of the Hawk', 'Call Pet', 'Hunter\'s Mark', 'Serpent Sting', 'Arcane Shot' }
+    local W, CI = char('HUNTER', 'survival', 14, {}, {}, book, 4)
+    local PP = play(W, CI)
+    local txt = PP.ideal.text or ''
+    T.truthy(txt:find('class trainer', 1, true) or txt:find('at level', 1, true), txt)
+    T.truthy(#PP.view.items <= 2)
+  end)
+  T.it('at 60 with every spell and talent: no note', function()
+    local all = {}
+    for _, n in ipairs(BM) do all[#all + 1] = n end
+    for _, n in ipairs({ 'Summon Hawk', 'Bestial Wrath', 'Volley', 'Sniper Shot' }) do all[#all + 1] = n end
+    local W, CI = char('HUNTER', 'beastmastery', 60, { 'Summon Hawk', 'Bestial Wrath' }, {}, all, 31)
+    local PP = play(W, CI)
+    T.eq(#PP.view.items, 0, PP.ideal.text)
   end)
 end)

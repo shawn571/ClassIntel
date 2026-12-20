@@ -86,7 +86,7 @@ T.describe('ClassIntel M2: reading the kit', function()
   end)
   T.it('another class: every ability under Other, and the page says plainly which classes ClassIntel supports', function()
     local book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' } }
-    local W, CI = session({ class = 'HUNTER', classLoc = 'Hunter', book = book, talents = false, level = 5 })
+    local W, CI = session({ class = 'HUNTER', classLoc = 'Hunter', noData = 'HUNTER', book = book, talents = false, level = 5 })
     local m = CI.Kit.Read()
     T.falsy(m.supported); T.eq(#m.abilities, 2); T.eq(m.abilities[1].role, 'other')
     W:slash('/classintel', 'kit')
@@ -675,7 +675,7 @@ T.describe('ClassIntel M2 fix 3: Home and its first-run welcome (D-011)', functi
     T.eq(CI.Home.hint.text, 'Open ClassIntel any time with /classintel.')
   end)
   T.it('a class with no data: says plainly which classes it supports, and lights nothing (D-009 3b, A-8d)', function()
-    local W, CI = session({ class = 'HUNTER', classLoc = 'Hunter', level = 13, book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' } },
+    local W, CI = session({ class = 'HUNTER', classLoc = 'Hunter', noData = 'HUNTER', level = 13, book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' } },
       groups = { { groupID = 501, displayName = 'Beast Mastery', orderIndex = 0 }, { groupID = 502, displayName = 'Marksmanship', orderIndex = 1 }, { groupID = 503, displayName = 'Survival', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } })
     enter(W, true, false)
     local H = CI.Home
@@ -741,7 +741,7 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0 }, { groupID = 502, displayName = 'Fury', orderIndex = 1 },
       { groupID = 503, displayName = 'Protection', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } }
   -- a class with no data (D-014 part 6: Warlock is supported now)
-  local LOCK = { class = 'HUNTER', classLoc = 'Hunter', level = 13,
+  local LOCK = { class = 'HUNTER', classLoc = 'Hunter', noData = 'HUNTER', level = 13,
     book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' },
       { 1978, 'Serpent Sting', 1, false, 'Rank 1', 'Hunter' }, { 13549, 'Serpent Sting', 1, false, 'Rank 2', 'Hunter' } },
     groups = { { groupID = 501, displayName = 'Beast Mastery', orderIndex = 0 }, { groupID = 502, displayName = 'Marksmanship', orderIndex = 1 },
