@@ -84,13 +84,13 @@ T.describe('ClassIntel M2: reading the kit', function()
     W:slash('/classintel', 'kit')
     T.truthy(CI.KitPage.note.text:find('cannot read your spellbook', 1, true))
   end)
-  T.it('another class: every ability under Other, and the page says plainly ClassIntel supports Paladin for now', function()
-    local book = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' } }
-    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', book = book, talents = false, level = 5 })
+  T.it('another class: every ability under Other, and the page says plainly which classes ClassIntel supports', function()
+    local book = { { 133, 'Fireball', 1, false, '', 'Mage' }, { 168, 'Frost Armor', 1, false, '', 'Mage' } }
+    local W, CI = session({ class = 'MAGE', classLoc = 'Mage', book = book, talents = false, level = 5 })
     local m = CI.Kit.Read()
     T.falsy(m.supported); T.eq(#m.abilities, 2); T.eq(m.abilities[1].role, 'other')
     W:slash('/classintel', 'kit')
-    T.truthy(CI.KitPage.head.text:find('ClassIntel supports Paladin for now', 1, true))
+    T.truthy(CI.KitPage.head.text:find('ClassIntel supports Paladin and Warrior for now', 1, true))
   end)
 end)
 
@@ -674,15 +674,14 @@ T.describe('ClassIntel M2 fix 3: Home and its first-run welcome (D-011)', functi
     T.eq(CI.Window.Tab(), 'roles')
     T.eq(CI.Home.hint.text, 'Open ClassIntel any time with /classintel.')
   end)
-  T.it('a class with no data: says plainly it supports Paladin for now, and lights nothing (D-009 3b, A-8d)', function()
-    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = WARRIOR_BOOK_W,
-      groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0 }, { groupID = 502, displayName = 'Fury', orderIndex = 1 },
-        { groupID = 503, displayName = 'Protection', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } })
+  T.it('a class with no data: says plainly which classes it supports, and lights nothing (D-009 3b, A-8d)', function()
+    local W, CI = session({ class = 'MAGE', classLoc = 'Mage', level = 13, book = { { 133, 'Fireball', 1, false, '', 'Mage' }, { 168, 'Frost Armor', 1, false, '', 'Mage' } },
+      groups = { { groupID = 501, displayName = 'Arcane', orderIndex = 0 }, { groupID = 502, displayName = 'Fire', orderIndex = 1 }, { groupID = 503, displayName = 'Frost', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } })
     enter(W, true, false)
     local H = CI.Home
     T.truthy(CI.Welcome.IsShown())
-    T.eq(H.spec.text, 'Your talents point to: Protection (tanking).')
-    T.truthy(H.pageLines.kit.text:find('ClassIntel supports Paladin for now.', 1, true))
+    T.eq(H.spec.text, 'Your talents point to: Frost (damage).')
+    T.truthy(H.pageLines.kit.text:find('ClassIntel supports Paladin and Warrior for now.', 1, true))
     T.falsy(H.pageLines.kit.text:find('Start here', 1, true))
     for _, o in pairs(H.pageButtons) do T.falsy(o.on) end
   end)
@@ -741,6 +740,12 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
       { 772, 'Rend', 1, false, 'Rank 1', 'Warrior' }, { 6546, 'Rend', 1, false, 'Rank 2', 'Warrior' } },
     groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0 }, { groupID = 502, displayName = 'Fury', orderIndex = 1 },
       { groupID = 503, displayName = 'Protection', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } }
+  -- a class with no data (D-014 part 2: Warrior is supported now)
+  local MAGE = { class = 'MAGE', classLoc = 'Mage', level = 13,
+    book = { { 133, 'Fireball', 1, false, '', 'Mage' }, { 168, 'Frost Armor', 1, false, '', 'Mage' },
+      { 116, 'Frostbolt', 1, false, 'Rank 1', 'Mage' }, { 205, 'Frostbolt', 1, false, 'Rank 2', 'Mage' } },
+    groups = { { groupID = 501, displayName = 'Arcane', orderIndex = 0 }, { groupID = 502, displayName = 'Fire', orderIndex = 1 },
+      { groupID = 503, displayName = 'Frost', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } }
   local function visible(o)
     while o do
       if o.shown == false then return false end
@@ -763,7 +768,7 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     T.truthy(n > 5, what .. ': texts checked')
   end
   for _, size in ipairs({ { 640, 440 }, { 520, 320 } }) do
-    for _, who in ipairs({ { 'Paladin', nil }, { 'Warrior', WAR } }) do
+    for _, who in ipairs({ { 'Paladin', nil }, { 'Warrior', WAR }, { 'Mage', MAGE } }) do
       T.it(who[1] .. ' at ' .. size[1] .. 'x' .. size[2] .. ': Home, My kit and How to play, every text wraps or fits', function()
         local W, CI, ui = session(who[2], { version = 1, window = { x = 0, y = 0, w = size[1], h = size[2] } })
         W:slash('/classintel'); checkFonts(ui, who[1] .. ' Home')
@@ -773,10 +778,10 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     end
   end
   T.it('the unsupported intro line wraps inside the page (the bug: it ran off the right edge)', function()
-    local W, CI = session(WAR)
+    local W, CI = session(MAGE)
     W:slash('/classintel', 'kit')
     local head = CI.KitPage.head
-    T.truthy(head.text:find('supports Paladin for now', 1, true))
+    T.truthy(head.text:find('supports Paladin and Warrior for now', 1, true))
     T.truthy(head.wrap); T.eq(head.w, 638 - 24)
   end)
   T.it('role and All tooltips open below the button, not over the title bar (bug 5)', function()
@@ -789,7 +794,7 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     end
   end)
   T.it('a class with no data: the hover line once at the top, empty row lines, footer "Sources: game" (bug 6)', function()
-    local W, CI, ui = session(WAR)
+    local W, CI, ui = session(MAGE)
     W:slash('/classintel', 'kit')
     local KP = CI.KitPage
     T.truthy(KP.head.text:find('hover one to read what the game says it does', 1, true))
@@ -797,7 +802,7 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     for _, r in ipairs(KP.rows) do
       if r.button.shown and r.item.kind == 'spell' then rows = rows + 1; T.eq(r.line.text, ''); T.eq(r.source.text, 'game') end
     end
-    T.eq(rows, 3)                                                  -- Rend once, at Rank 2
+    T.eq(rows, 3)                                                  -- Frostbolt once, at Rank 2
     T.eq(CI.Window.footRight.text, 'Sources: game')
     local r = KP.rows[2]
     r.button.scripts.OnEnter(r.button)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ClassIntel / tools / import_wowsims.py (M3, D-002 Q-12; our own reader, written fresh, MIT)
 
-Reads the pinned WoWSims Forever Paladin rotation files from a local checkout and writes
+Reads the pinned WoWSims Forever rotation files (Paladin, and Warrior from D-014 part 2) from a local checkout and writes
 ClassIntel/Data/Rotations.lua: for each spec, the spells of the level 60 priority list in order (first use kept),
 plus the opener (prepull) spells, the file's path and sha256 and the commit.
 
@@ -14,6 +14,10 @@ are not translated: Data/<Class>Play.lua holds one variant per talent combinatio
 Tests/test_play.lua fails when a list tests something the data does not cover. Items, movement, item swaps,
 sequences and comment lines are skipped in the order. Holy has no .siml list at the pinned commit: its list is the priorityList
 of builds/holy_testing.build.json ("test build", D-002 Q-12), read by spell ID.
+Warrior lists are .apl.json: castSpell spell IDs in order, groups and sequences expanded; entries the file hides
+("hide": true) and entries whose condition is the constant false are not used by the sim and are skipped, as are
+items, potions and racials (RACIALS). Spell IDs are named from the checkout's sim/core/spelldata/spells_auto_gen.go,
+or EXTRA_IDS where the sim reports a spell under another ID.
 """
 import hashlib, json, os, re, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -21,10 +25,24 @@ import wowsims_scan
 
 COMMIT = '784897e1083b0a2cb0cc1bba9c969c92bdd29cf6'
 FILES = {
+  'PALADIN': {
     'retribution': ('ui/specs/paladin/retribution/apls/default.apl.siml', 'siml', False),
     'protection': ('ui/specs/paladin/protection/apls/default.apl.siml', 'siml', False),
     'holy': ('ui/specs/paladin/holy/builds/holy_testing.build.json', 'build', True),
+  },
+  'WARRIOR': {
+    'arms': ('ui/specs/warrior/dps/apls/arms.apl.json', 'apl', False),
+    'fury': ('ui/specs/warrior/dps/apls/fury.apl.json', 'apl', False),
+    'protection': ('ui/specs/warrior/protection/apls/default.apl.json', 'apl', False),
+  },
 }
+CLASSES = ('PALADIN', 'WARRIOR')
+# the sim reports Sweeping Strikes under its hit's ID (sim/warrior/talents_arms.go sweepingStrikesHitID)
+EXTRA_IDS = {12723: 'Sweeping Strikes'}
+# racial cooldowns in the lists (sim/core/racials.go): not class steps
+RACIALS = {20554, 20572, 20594, 1259799, 1259813, 1299026}
+# trinket and item uses in the lists: gear, not class steps (29602 Jom Gabbar)
+ITEM_SPELLS = {29602}
 # spell IDs in the Holy build -> the game's English name (sim/paladin/holy/holy_test.go names the Forever ones)
 HOLY_IDS = {1328548: 'Oath of Light', 1311595: "Light's Vigil", 25903: 'Holy Shock', 20216: 'Divine Favor',
             10329: 'Holy Light', 19943: 'Flash of Light'}
@@ -107,38 +125,95 @@ def parse_build(text):
     return names(pre), names(pri)
 
 
+_NAMES = {}
+def spell_names(root):
+    if root not in _NAMES:
+        src = open(os.path.join(root, 'sim/core/spelldata/spells_auto_gen.go'), encoding='utf-8').read()
+        _NAMES[root] = {int(m.group(1)): m.group(2) for m in re.finditer(r'\{ID: (\d+), Name: "([^"]+)"', src)}
+    return _NAMES[root]
+
+
+def parse_apl(text, root):
+    d = json.loads(text)
+    groups = {g['name']: g.get('actions', []) for g in d.get('groups', [])}
+    names = spell_names(root)
+    def off(entry):
+        return entry.get('hide') is True
+    def ids(action, out, seen):
+        if not isinstance(action, dict):
+            return
+        cond = action.get('condition')
+        if cond == {'const': {'val': 'false'}}:
+            return
+        cs = action.get('castSpell')
+        if cs and 'spellId' in cs.get('spellId', {}):
+            out.append(cs['spellId']['spellId'])
+        g = action.get('groupReference', {}).get('groupName')
+        if g and g not in seen:
+            for e in groups.get(g, []):
+                if not off(e):
+                    ids(e.get('action'), out, seen | {g})
+        for seq in ('strictSequence', 'sequence'):
+            for a in action.get(seq, {}).get('actions', []):
+                ids(a, out, seen)
+        ids(action.get('schedule', {}).get('innerAction'), out, seen)
+    def named(lst):
+        out = []
+        for i in lst:
+            if i in RACIALS or i in ITEM_SPELLS:
+                continue
+            n = EXTRA_IDS.get(i) or names.get(i)
+            if n is None:
+                raise SystemExit('unknown spell ID %s: name it in EXTRA_IDS from the sim source' % i)
+            if n not in out:
+                out.append(n)
+        return out
+    pre, pri = [], []
+    for e in d.get('prepullActions', []):
+        if not off(e): ids(e.get('action'), pre, frozenset())
+    for e in d.get('priorityList', []):
+        if not off(e): ids(e.get('action'), pri, frozenset())
+    return named(pre), named(pri)
+
+
 def lua_list(names):
     return '{ ' + ', '.join(json.dumps(n) for n in names) + ' }'
 
 
 def build(root):
     specs = []
-    for key in ('holy', 'protection', 'retribution'):
-        path, kind, test = FILES[key]
-        data = open(os.path.join(root, path), 'rb').read()
-        sha = hashlib.sha256(data).hexdigest()
-        text = data.decode('utf-8')
-        pre, pri = (parse_siml if kind == 'siml' else parse_build)(text)
-        br = (wowsims_scan.siml if kind == 'siml' else wowsims_scan.js)(text)
-        specs.append((key, path, sha, test, pre, pri, br))
+    for cls in CLASSES:
+        for key in sorted(FILES[cls]):
+            path, kind, test = FILES[cls][key]
+            data = open(os.path.join(root, path), 'rb').read()
+            sha = hashlib.sha256(data).hexdigest()
+            text = data.decode('utf-8')
+            if kind == 'siml': pre, pri = parse_siml(text)
+            elif kind == 'build': pre, pri = parse_build(text)
+            else: pre, pri = parse_apl(text, root)
+            br = (wowsims_scan.siml if kind == 'siml' else wowsims_scan.js)(text)
+            specs.append((cls, key, path, sha, test, pre, pri, br))
     lines = [
         'local ADDON, CI = ...',
         '-- ClassIntel / Data / Rotations.lua: GENERATED by tools/import_wowsims.py, do not edit by hand.',
         '-- From WoWSims Forever (github.com/wowsims/forever, MIT; THIRD_PARTY.md) at commit ' + COMMIT + '.',
-        '-- The level 60 priority list of each Paladin spec: spell names in order (first use kept), and what its',
-        '-- conditions branch on (talents, spells known, mob types, gear); the conditions themselves are not taken.',
+        '-- The level 60 priority list of each spec: spell names in order (first use kept), and what its',
+        '-- conditions branch on (talents, spells known, auras known, mob types, gear); the conditions are not taken.',
         '-- WoWSims sims level 60 only (sim/core/constants.go CharacterLevel = 60). holy: a "test build" list.',
         'CI = CI or {}',
         'CI.Data = CI.Data or {}',
         'CI.Data.ROTATIONS = {',
         '  commit = %s,' % json.dumps(COMMIT),
-        '  PALADIN = {',
     ]
-    for key, path, sha, test, pre, pri, br in specs:
+    last = None
+    for cls, key, path, sha, test, pre, pri, br in specs:
+        if cls != last:
+            if last: lines.append('  },')
+            lines.append('  %s = {' % cls); last = cls
         lines.append('    %s = { file = %s, sha256 = %s, test = %s,' % (key, json.dumps(path), json.dumps(sha), 'true' if test else 'false'))
         lines.append('      opener = %s,' % lua_list(pre))
         lines.append('      priority = %s,' % lua_list(pri))
-        lines.append('      talents = %s, spellsKnown = %s, mobTypes = %s,' % (lua_list(br['talent']), lua_list(br['spell']), lua_list(br['mob'])))
+        lines.append('      talents = %s, spellsKnown = %s, aurasKnown = %s, mobTypes = %s,' % (lua_list(br['talent']), lua_list(br['spell']), lua_list(br['aura']), lua_list(br['mob'])))
         lines.append('      gear = %s },' % lua_list(br['gear']))
     lines += ['  },', '}', '']
     return '\n'.join(lines), specs
@@ -155,8 +230,8 @@ def main(argv):
     if head and head != COMMIT:
         print('warning: the checkout is at %s, the pin is %s' % (head, COMMIT))
     text, specs = build(root)
-    for key, path, sha, test, pre, pri, br in specs:
-        print('%-12s %s %s  opener %d, priority %d%s' % (key, sha[:16], path, len(pre), len(pri), '  (test build)' if test else ''))
+    for cls, key, path, sha, test, pre, pri, br in specs:
+        print('%-8s %-12s %s %s  opener %d, priority %d%s' % (cls, key, sha[:16], path, len(pre), len(pri), '  (test build)' if test else ''))
     if '--check' in argv:
         cur = open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
         if cur != text:

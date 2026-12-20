@@ -66,13 +66,15 @@ CI.Data.SPECS = {
   },
 }
 
---- The classes ClassIntel explains, from the Data/<Class>.lua files (for "ClassIntel supports %s for now").
+--- The classes ClassIntel explains, from the Data/<Class>.lua files, in the order they were added (for
+--- "ClassIntel supports %s for now"): "Paladin and Warrior".
 function CI.Data.Supported()
   local names = { PALADIN = 'Paladin', WARRIOR = 'Warrior', HUNTER = 'Hunter', ROGUE = 'Rogue', PRIEST = 'Priest',
     SHAMAN = 'Shaman', MAGE = 'Mage', WARLOCK = 'Warlock', DRUID = 'Druid' }
   local out = {}
-  for _, class in ipairs({ 'WARRIOR', 'PALADIN', 'HUNTER', 'ROGUE', 'PRIEST', 'SHAMAN', 'MAGE', 'WARLOCK', 'DRUID' }) do
+  for _, class in ipairs({ 'PALADIN', 'WARRIOR', 'ROGUE', 'DRUID', 'MAGE', 'WARLOCK', 'HUNTER', 'PRIEST', 'SHAMAN' }) do
     if CI.Data[class] and CI.Data[class].abilities then out[#out + 1] = names[class] end
   end
-  return table.concat(out, ', ')
+  if #out <= 1 then return out[1] or '' end
+  return table.concat(out, ', ', 1, #out - 1) .. ' and ' .. out[#out]
 end

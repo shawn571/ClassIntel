@@ -1,9 +1,9 @@
 # TODO
 
 ## After the 0.3.1-m3 test (D-014 part 1)
-- Part 2 onwards: the other classes' How to play, one class per part, each needing its My kit data first (only Paladin is supported). Order proposed: Warrior, Rogue, Druid (cat and bear lists branch on talents), then the one-list-per-build classes (Mage, Warlock, Hunter), then Priest and Shaman (test builds or no list; guide steps). Target-type spells per Talent_Branches.md section 3, checked against tooltips.
+- Part 2 (Warrior, 0.3.2-m3) sent. Next parts, order approved (D-015): Rogue, Druid, then Mage, Warlock, Hunter, then Priest, Shaman; each part is its class's My kit data and How to play together. A bug from a part's test is fixed before the next part. Target-type spells per Talent_Branches.md section 3, checked against tooltips.
 - Probe E-19 (leveling kill, rest, death times) in the next probe package.
-- Leveling sim: waits for your Phase 0 run and approval (Leveling_Sim_Phase0.md); no fork code.
+- Leveling sim: grow our own model (D-015), no fork code; waits for the user's run_phase0.ps1 results file.
 
 ## After the M3 test (0.3.0-m3)
 - How to play at several levels (below 10, 10-20, 40+, 60) and on all three specs; Several enemies; Holy Alone / In a group; 60 with and without BiSIntel.

@@ -108,19 +108,36 @@ T.describe('release rules: what a player sees (A-8b, A-8d)', function()
     T.truthy(#all > 30)
     for _, s in ipairs(all) do T.isnil(banned(s, false), 'Paladin sees: "' .. s .. '"') end
   end)
-  T.it('a class with no data (Warrior): no banned word, no other class named but the supported one', function()
-    local book = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' } }
-    local groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0 }, { groupID = 502, displayName = 'Fury', orderIndex = 1 },
-      { groupID = 503, displayName = 'Protection', orderIndex = 2 } }
-    local all, CI = seen({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = book, groups = groups,
+  T.it('a class with no data (Mage): no banned word, no other class named but the supported ones', function()
+    local book = { { 133, 'Fireball', 1, false, '', 'Mage' }, { 168, 'Frost Armor', 1, false, '', 'Mage' } }
+    local groups = { { groupID = 501, displayName = 'Arcane', orderIndex = 0 }, { groupID = 502, displayName = 'Fire', orderIndex = 1 },
+      { groupID = 503, displayName = 'Frost', orderIndex = 2 } }
+    local all, CI = seen({ class = 'MAGE', classLoc = 'Mage', level = 13, book = book, groups = groups,
       talents = { { 101, { 12835, 503 }, 2, 1 }, { 102, { 503 }, 2, 2 } } })
     for _, s in ipairs(all) do
-      T.isnil(banned(s, false), 'Warrior sees: "' .. s .. '"')
-      for _, c in ipairs({ 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid' }) do
-        T.falsy(string.lower(s):find('%f[%a]' .. c .. '%f[%A]'), 'Warrior sees ' .. c .. ': "' .. s .. '"')
+      T.isnil(banned(s, false), 'Mage sees: "' .. s .. '"')
+      for _, c in ipairs({ 'hunter', 'rogue', 'priest', 'shaman', 'warlock', 'druid' }) do
+        T.falsy(string.lower(s):find('%f[%a]' .. c .. '%f[%A]'), 'Mage sees ' .. c .. ': "' .. s .. '"')
       end
     end
     for _, o in pairs(CI.Home.pageButtons) do T.falsy(o.on) end
+  end)
+  T.it('a Warrior session: no banned word, and no Paladin word (Seal, Judgement, Blessing) on any screen', function()
+    local book = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' },
+      { 100, 'Charge', 1, false, '', 'Warrior' }, { 772, 'Rend', 1, false, '', 'Warrior' } }
+    local groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0, skillLineID = 26 }, { groupID = 502, displayName = 'Fury', orderIndex = 1, skillLineID = 256 },
+      { groupID = 503, displayName = 'Protection', orderIndex = 2, skillLineID = 257 } }
+    local all = seen({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = book, groups = groups,
+      talents = { { 101, { 501 }, 4, 1 } } })
+    T.truthy(#all > 20)
+    for _, s in ipairs(all) do
+      T.isnil(banned(s, false), 'Warrior sees: "' .. s .. '"')
+      for _, w in ipairs({ 'seal', 'judgement', 'blessing', 'paladin' }) do
+        if w ~= 'paladin' or not s:find('supports', 1, true) then
+          T.falsy(string.lower(s):find('%f[%a]' .. w .. '%f[%A]'), 'Warrior sees ' .. w .. ': "' .. s .. '"')
+        end
+      end
+    end
   end)
 end)
 

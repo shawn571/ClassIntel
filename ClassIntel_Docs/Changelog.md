@@ -53,3 +53,8 @@
 - How to play: your talents pick the steps. Retribution: Unsealed Wrath build (swap Seals by Echoes), Seal of Command build, or Seal of Righteousness. Protection: Holy Shock with Consecration when you have Consecrated Ground. The page names your build and says when a talent changed your steps.
 - Exorcism: only when the enemy is Undead or a Demon.
 - ClassIntelCheck: new check E-18 finds the talents that pick the steps.
+
+## 0.3.2-m3 (2026-12-20)
+- Warrior: My kit explains your Warrior abilities, and How to play gives steps for Arms, Fury and Protection at your level (starter steps below 10). Arms: Improved Slam changes when to Slam. Fury: Improved Berserker Rage adds Berserker Rage for rage. Spearing Strike: much more damage to Giants and Dragonkin.
+- ClassIntel now supports Paladin and Warrior.
+- ClassIntelCheck: E-18 also finds the Warrior talents.

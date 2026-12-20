@@ -365,3 +365,18 @@ The sims run on my PC, not in your session. Write the run script and instruction
 - **Change line:** the variant is saved per character per spec; on a change the page says "You picked up <talent>: your steps changed." or "You no longer have <talent>: your steps changed." for the rest of the session.
 - **Exorcism:** the user's wording in Retribution and Protection; a test also fails when a step's spell has "Undead" in its My kit line and the step does not say so. Target-type spells of other classes are listed in Talent_Branches.md section 3, to be checked against tooltips when their part is built.
 - **Step length:** the cap a step may have is now 160 characters (was 140), for the twist step.
+
+## D-015 (2026-12-20): class order approved; part 2 (Warrior) started without waiting for the part 1 test; grow our own leveling model
+
+User's words:
+
+"0.3.1-m3 received and verified: zip sha256 matches, 213 tests pass on 5.1 and 5.3. In-game test is in progress; the results come with the next reply. Your class order is approved (Warrior, Rogue, Druid, then Mage, Warlock, Hunter, then Priest, Shaman). Start part 2 (Warrior) now; don't wait for my part 1 results. D-014 said keep going between parts unless a test fails, so build its My kit data and How to play together, as one part. If my part 1 test finds a bug, I'll send it, and you fix it before the next part. I'll run run_phase0.ps1 on my PC and send the results file. Grow our own model as you recommend; no fork code."
+
+### Claude, within D-015
+- **Part 2 = 0.3.2-m3:** Warrior My kit (`Data/Warrior.lua`: 45 abilities, 5 glossary words) and How to play (`Data/WarriorPlay.lua`), on the same branch and PR as part 1.
+- **Lists:** the importer reads `.apl.json` lists too. Arms `dps/apls/arms.apl.json`, Fury `dps/apls/fury.apl.json`, Protection `protection/apls/default.apl.json`. `fury_2h.apl.json` gives the same spell order at the pin, so one Fury list serves both weapons; D-014's "weapon picks the file" is not needed at this pin. Entries the file hides, constant-false entries, racials and trinkets are skipped (`Tests/test_import.py`).
+- **Variants:** Arms "Improved Slam build" (Slam whenever) or base (Slam right after the swing); Fury "Improved Berserker Rage build" (Berserker Rage for rage). Protection has none.
+- **Target type:** Spearing Strike says Giants and Dragonkin (the sim's bonus); a test checks every class's steps for Undead and Giant spells.
+- **Guides:** Method's WoW Forever Warrior guide (updated 14 Nov 2026) read in full, Warcraft Tavern's read in part (no date shown). Our words; the facts used are listed at the top of `Data/WarriorPlay.lua`.
+- **Unsupported text:** "ClassIntel supports Paladin and Warrior for now". Tests that used Warrior as the class with no data now use Mage.
+- **Leveling sim:** grow our own model (D-015); no fork code. It waits for the user's `run_phase0.ps1` file.
