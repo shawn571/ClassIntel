@@ -115,10 +115,10 @@ try:
     check('Thorns kept from the last pull is not cast again', hp_left[2] == k.max_mana, hp_left[2])
     check('no class name in a way\'s words', not any(c.title() in n for c in B.CLASSES for n in names))
     try:
-        B.band_of(10); ok = False
+        B.band_of(20); ok = False
     except SystemExit:
         ok = True
-    check('a level outside the built bands is refused (band 2 comes after band 1 is calibrated)', ok)
+    check('a level outside the built bands (1-19) is refused', ok and B.band_of(10) == 2 and B.band_of(9) == 1)
 
     # ---- the verdict: wins at every gear, depends on gear, or a tie
     v = B.band_dir(os.path.join(tmp, 'v'), 1); os.makedirs(v)
@@ -250,7 +250,7 @@ ClassIntelCheckDB = {
           all(x in code for x in ('[int]$Band', 'ProcessorCount - 2', '[switch]$Resume', '[string]$Out', '[string]$E19')))
     sh = open(os.path.join(ROOT, 'tools', 'levelsim', 'run_band.sh'), encoding='utf-8').read()
     check('sh: the same steps as the ps1', all(x in sh for x in ('selftest', 'fit --band', 'run --band', 'verdict --band', '--resume', 'export --band')))
-    check('ps1: the guide check and export step (D-028), into the results folder', 'export --band $Band --out $Out --lua $lua' in code)
+    check('ps1: the guide check and export step (D-028), into the results folder', 'export --band $b --out $Out --lua $lua' in code)
     # ---- D-028 point 1: food and water from the Drink and Food rows
     src = ('\n\t{ID: 430, Name: "Drink", SpellLevel: 5, DurationMs: 18000,\n\t\tEffects: []Effect{\n\t\t\t{ID: 1, Type: dbcenums.E_APPLY_AURA, Aura: dbcenums.A_MOD_POWER_REGEN, BasePoints: 53},\n\t\t},\n'
            '\n\t{ID: 433, Name: "Food", SpellLevel: 5, DurationMs: 18000,\n\t\tEffects: []Effect{\n\t\t\t{ID: 2, Type: dbcenums.E_APPLY_AURA, Aura: dbcenums.A_MOD_REGEN, BasePoints: 21},\n\t\t},\n')

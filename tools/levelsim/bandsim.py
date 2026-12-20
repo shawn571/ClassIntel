@@ -38,10 +38,12 @@ VERSION = 1
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CLASSES = ('WARRIOR', 'PALADIN', 'ROGUE', 'HUNTER', 'MAGE', 'WARLOCK', 'PRIEST', 'DRUID', 'SHAMAN')
 BANDS = {1: (1, 9)}
-GEAR = {'weak': 0.75, 'typical': 1.0, 'good': 1.3}          # PLACEHOLDER: weapon or wand DPS x (M5 not built)
+# PLACEHOLDER: weapon or wand DPS x (M5 not built). d029: five points, not three (the band 2 overnight run had time to spare)
+GEAR = {'poor': 0.6, 'weak': 0.75, 'typical': 1.0, 'good': 1.3, 'great': 1.6}
 ENEMIES = (1, 2, 3, 4)        # 1 = one enemy; 2-4 = the pull sizes of "several enemies" (D-028 sensitivity range)
 MULTI = (2, 3, 4)
-TRAVEL = {'low': 42.0, 'mid': 84.0, 'high': 168.0}  # PLACEHOLDER range of yards between pulls (D-028 points 2 and 6)
+# PLACEHOLDER range of yards between pulls (D-028 points 2 and 6); d029: five points, not three
+TRAVEL = {'vlow': 21.0, 'low': 42.0, 'mid': 84.0, 'high': 168.0, 'vhigh': 252.0}
 RUN_YPS = 7.0                 # MODEL: base run speed, yards a second (classic); travel = yards / speed
 # Movement (D-028 points 6 and 7). Speeds, durations, cooldowns, casts and costs come from the WoWSims rows (label sim)
 # where they hold them; the rest is labelled here and checked in game by E-23.
@@ -76,6 +78,11 @@ PH = {
     'calib_max_err': 20.0,
     # fights (or rests, or trips) a band needs before a setting counts as calibrated
     'need': {'travel_s': 30, 'mob_dps_mult': 40, 'drink_mult': 20, 'eat_mult': 20, 'class': 30},
+    # band 2 on (D-029 point 1): the one-hand-and-shield set, PLACEHOLDER until the M5 gear estimate exists
+    'onehand_mult': 0.77,              # PLACEHOLDER: a one-hander's DPS against a two-hander's at the same level
+    'shield_armor': lambda L: 20 * L,  # PLACEHOLDER: a leveling shield's armor
+    'shield_block': 5.0,               # game (classic rule): base block chance with a shield, %
+    'block_share': 0.5,                # PLACEHOLDER: the share of a blocked hit the block stops
 }
 RULES = ('rage: 7.5 x damage dealt / c and 2.5 x damage taken / c, c = 0.0091107836 L^2 + 3.225598133 L + 4.2652911 '
          '(classic); energy 10 a second, 100 max; armor: reduction = armor / (armor + 400 + 85 L); melee 5% miss and '
@@ -83,6 +90,28 @@ RULES = ('rage: 7.5 x damage dealt / c and 2.5 x damage taken / c, c = 0.0091107
          'mana base + 15 per Intellect over 20')
 
 # ---------------------------------------------------------------------------------------------- inputs
+class NoFx:
+    """The talent effects of an empty build: every hook is neutral, so band 1 (no talents) is unchanged."""
+    stat_pct = {}; hp_pct = power_pct = armor_pct = wand_pct = ranged_pct = taken_pct = 0.0
+    melee_crit = spell_crit = melee_hit = spell_hit = dodge = parry = block = 0.0
+    def cost(self, k, n, c): return c
+    def cast(self, k, n, c): return c
+    def cd(self, k, n, c): return c
+    def dur(self, k, n, d): return d
+    def dmg(self, k, n, phys, spell): return 1.0
+    def dot(self, k, n): return 1.0
+    def crit(self, k, n): return 0.0
+    def critdmg(self, k, n): return 0.0
+    def hit(self, k, n): return 0.0
+    def row_pct(self, k, flags, op): return 0.0
+NOFX = NoFx()
+FX_READER = None        # band2.Fx: set when band2 is imported (talent effects for band 2 on)
+KEEP_ABS = {'ls_charges', 'thorns_dmg', 'pet_hp', 'pet_dead'}   # carried values that are not timers
+EXTRA_LAND = {}         # {spell: function(fight, row)}: band 2 spells with their own effect
+ON_SWING = []           # functions(fight, damage) called after each main-hand auto attack that lands
+QUEUED = {'Heroic Strike': 'E_WEAPON_DAMAGE_NOSCHOOL'}       # next-swing spells and the effect that adds damage
+BEAR_SPELLS = {'Maul', 'Swipe', 'Demoralizing Roar', 'Growl', 'Enrage'}   # paid with rage in Bear Form
+
 TALENTS = {}   # {CLASS: talent names}: bought with points, never learned by level
 TALENT_ROWS = {}   # {CLASS: {talent: {tree, tier, max, id}}} (WoWSims talent trees, via Learn.lua)
 
@@ -318,15 +347,20 @@ class Kit:
         self.P, self.cls, self.L = P, cls, L
         st = stats_at(levelstats, cls, L)
         g = GEAR[gear]
+        self.talents = dict(P.get('talents') or {})      # {talent: rank} of the build being scored (band 2 on)
+        if self.talents and not build_ok(D, cls, self.talents, L):
+            raise ValueError('%s level %d cannot hold this talent build yet: %r' % (cls, L, self.talents))
+        self.D = D
+        self.fx = FX_READER(D, cls, self.talents, P) if (self.talents and FX_READER) else NOFX
+        for s_, pct in self.fx.stat_pct.items(): st[s_] = st[s_] * (1 + pct / 100.0)
         self.res = RESOURCE.get(cls, 'mana')
         sta, it = st['sta'], st['int']
         self.max_hp = st['basehp'] + min(sta, 20) + max(sta - 20, 0) * 10
         self.max_mana = (st['basemana'] + min(it, 20) + max(it - 20, 0) * 15) if self.res == 'mana' else 0
+        self.max_hp *= 1 + self.fx.hp_pct / 100.0
+        self.max_mana *= 1 + self.fx.power_pct / 100.0
         self.spi = st['spi']
         self.base_mana = st['basemana']
-        self.talents = dict(P.get('talents') or {})      # {talent: rank} of the build being scored (band 2 on)
-        if self.talents and not build_ok(D, cls, self.talents, L):
-            raise ValueError('%s level %d cannot hold this talent build yet: %r' % (cls, L, self.talents))
         melee_cls = cls in ('WARRIOR', 'PALADIN', 'ROGUE', 'SHAMAN')
         self.ap = (2 * st['str'] + 3 * L - 20) if cls in ('WARRIOR', 'PALADIN', 'SHAMAN', 'DRUID') else (st['str'] + st['agi'] + 2 * L - 20)
         self.ap = max(0.0, self.ap)
@@ -335,24 +369,31 @@ class Kit:
         else:
             self.wdps, self.speed = P['caster_melee_dps'](L) * g, P['caster_speed']
         if cls == 'ROGUE': self.wdps *= P['rogue_dual']; self.speed = 2.0
-        self.bow = (P['bow_dps'](L) * g, P['bow_speed']) if cls == 'HUNTER' else None
+        self.style = P.get('weapon', '2h')               # '2h' or '1h_shield' (band 2 on; PLACEHOLDER weapon models)
+        self.block = self.fx.block
+        if self.style == '1h_shield':
+            self.wdps *= P['onehand_mult']; self.block += P['shield_block']
+        self.bow = (P['bow_dps'](L) * g * (1 + self.fx.ranged_pct / 100.0), P['bow_speed']) if cls == 'HUNTER' else None
         self.mob = D['mobs'][min(L, max(D['mobs']))]
         self.mob_arm = self.mob['armor'] / (self.mob['armor'] + 400 + 85 * L)
         a = P['armor'][cls] * L
+        if self.style == '1h_shield': a += P['shield_armor'](L)
+        a *= 1 + self.fx.armor_pct / 100.0
+        self.armor = a
         self.my_arm = a / (a + 400 + 85 * L)
-        self.D = D
         self.sp = {}
         for name in D['learn'].get(cls, {}):
             if name in D.get('talents', {}).get(cls, ()) and not self.talents.get(name): continue   # talents only when bought
             r = rank(D, cls, name, L)
             if r: self.sp[name] = r
-        self.wand = wand_dps(D, L) * g if cls in WAND_CLASSES else 0.0
+        self.wand = wand_dps(D, L) * g * (1 + self.fx.wand_pct / 100.0) if cls in WAND_CLASSES else 0.0
         self.rb_ap = 0.0
         rb = self.sp.get('Rockbiter Weapon')
         if rb and rb['id'] in D.get('rb_passive', {}):
             pr = D['rb_passive'][rb['id']]
             e = next((pr['effects'][i] for i in sorted(pr['effects'])), None)
             self.rb_ap = LS.eff_value(e, L) if e else 0.0
+            if self.fx is not NOFX: self.rb_ap *= 1 + self.fx.row_pct(self, D.get('spell_flags', {}).get(pr.get('id')), 3) / 100.0
     def has(self, n): return n in self.sp
     def move_row(self, name):
         """The highest rank of a movement spell learned by this level, or None (D-028 point 7)."""
@@ -393,6 +434,9 @@ class Fight:
         self.reach = 0.0 if k.cls in ('WARRIOR', 'PALADIN', 'ROGUE', 'SHAMAN') else k.P['reach_s']
         if k.cls == 'SHAMAN': self.reach = 0.0
         self.dealt = 0.0; self.mode = None
+        self.sunders = {}; self.form = None; self.rage = 0.0; self.max_hp = k.max_hp
+        self.pet_hp = self.buffs.get('pet_hp', 0.0) if k.P.get('pet') else 0.0
+        if self.pet_hp > 0: self.reach = 1e9            # the mobs go for the pet; they turn on you if it dies
     @property
     def alive(self): return sum(1 for h in self.mobs if h > 0)
     @property
@@ -404,27 +448,45 @@ class Fight:
     def has(self, n): return self.k.has(n)
     def ready(self, n, group=None):
         return self.k.has(n) and self.cd.get(group or n, 0) <= self.t and self.cost_ok(n)
+    def rage_paid(self, n): return self.k.res == 'rage' or (self.form == 'bear' and n in BEAR_SPELLS)
     def cost(self, n):
-        c = self.k.sp[n]['cost']
-        return c / 10 if self.k.res == 'rage' else c
-    def cost_ok(self, n): return self.res >= self.cost(n)
+        c = self.k.fx.cost(self.k, n, self.k.sp[n]['cost'])
+        return c / 10 if self.rage_paid(n) else c
+    def cost_ok(self, n): return (self.rage if (self.form == 'bear' and n in BEAR_SPELLS) else self.res) >= self.cost(n)
+    def pay(self, n):
+        if self.form == 'bear' and n in BEAR_SPELLS: self.rage -= self.cost(n)
+        else: self.res -= self.cost(n)
+    @property
+    def sunder(self): return self.sunders.get(self.tgt(), 0)
+    def mob_arm(self, i=None):
+        """The mob's armor share after Sunder Armor on it (A_MOD_ARMOR_NO_MODS per stack, label sim)."""
+        n = self.sunders.get(self.tgt() if i is None else i, 0)
+        if not n: return self.k.mob_arm
+        a = max(0.0, self.k.mob['armor'] - n * self.buffs.get('sunder_val', 0.0))
+        return a / (a + 400 + 85 * self.k.L)
     def on(self, n): return self.dots.get((n, self.tgt()), -1) > self.t
     def tgt(self):
         for i, h in enumerate(self.mobs):
             if h > 0: return i
         return 0
-    def hit(self, base, phys, i=None, spell=False):
-        k, rng = self.k, self.rng
-        if rng.random() < (0.04 if spell else 0.10): return 0.0
-        d = base * (1 - k.mob_arm if phys else 1) * k.P['dmg_mult']
-        if rng.random() < 0.05: d *= 1.5 if spell else 2.0
+    def hit(self, base, phys, i=None, spell=False, name=None):
+        k, rng, fx = self.k, self.rng, self.k.fx
+        miss = (0.04 if spell else 0.10) - ((fx.spell_hit if spell else fx.melee_hit) + fx.hit(k, name)) / 100.0
+        if rng.random() < miss: return 0.0
         j = self.tgt() if i is None else i
+        d = base * (1 - self.mob_arm(j) if phys else 1) * k.P['dmg_mult'] * fx.dmg(k, name, phys, spell)
+        crit = 0.05 + ((fx.spell_crit if spell else fx.melee_crit) + fx.crit(k, name)) / 100.0
+        if rng.random() < crit:
+            m = 1.5 if spell else 2.0
+            d *= 1 + (m - 1) * (1 + fx.critdmg(k, name) / 100.0)
         if self.mobs[j] > 0:
             self.mobs[j] -= d; self.dealt += d
         return d
 
 def rage_gain(f, dealt=0.0, taken=0.0):
     k = f.k
+    if f.form == 'bear':
+        f.rage = min(100.0, f.rage + (7.5 * dealt + 2.5 * taken) / k.rage_c()); return
     if k.res != 'rage': return
     f.res = min(100.0, f.res + (7.5 * dealt + 2.5 * taken) / k.rage_c())
 
@@ -550,10 +612,12 @@ def use(f, n):
     if n in ('wand', 'melee'):
         return
     r = k.sp[n]
-    f.res -= f.cost(n); f.casts += 1; f.last_cast = t
+    if n not in QUEUED: f.pay(n)          # a next-swing spell is paid when the swing lands (it was paid twice before d029)
+    f.casts += 1; f.last_cast = t
     group = 'shock' if n.endswith('Shock') and k.cls == 'SHAMAN' else n
-    if r['cd']: f.cd[group] = t + r['cd']
-    cast = max(0.0, r['cast'])
+    cd = k.fx.cd(k, n, r['cd'])
+    if cd > 0: f.cd[group] = t + cd
+    cast = max(0.0, k.fx.cast(k, n, r['cast']))
     f.gcd = t + max(1.5 if k.res != 'energy' else 1.0, cast)
     if cast > 0:
         f.cast_end = t + cast; f.cast = n; return
@@ -565,11 +629,12 @@ def P_of(f): return f.k.P
 def land(f, n):
     k, L, r = f.k, f.k.L, f.k.sp[n]
     t = f.t
-    if n == 'Heroic Strike': f.queued = n; return
+    if n in EXTRA_LAND: return EXTRA_LAND[n](f, r)
+    if n in QUEUED: f.queued = n; return
     if n == 'Seal of Righteousness': f.buffs['seal'] = t + (r['dur'] or 30); return
     if n == 'Judgement':
         jr = k.sp.get('Judgement of Righteousness')
-        if jr: f.hit(direct(jr, L), False, spell=True)
+        if jr: f.hit(direct(jr, L), False, spell=True, name='Judgement of Righteousness')
         f.buffs['seal'] = -1; return
     if n == 'Thorns':
         e = eff(r, 'E_APPLY_AURA'); f.buffs['thorns'] = t + (r['dur'] or 600); f.buffs['thorns_dmg'] = LS.eff_value(e, L) if e else 0
@@ -581,18 +646,18 @@ def land(f, n):
     if n == 'Power Word: Shield':
         e = eff(r, 'E_APPLY_AURA'); f.shield = LS.eff_value(e, L) if e else 0.0; f.buffs['ws'] = t + 15; return
     if n == 'Sinister Strike':
-        e = eff(r, 'E_NORMALIZED_WEAPON_DMG'); f.hit(k.swing() + (LS.eff_value(e, L) if e else 0), True); f.cp = min(5, f.cp + 1); return
+        e = eff(r, 'E_NORMALIZED_WEAPON_DMG'); f.hit(k.swing() + (LS.eff_value(e, L) if e else 0), True, name=n); f.cp = min(5, f.cp + 1); return
     if n == 'Eviscerate':
         e = eff(r, 'E_SCHOOL_DAMAGE'); base = (LS.eff_value(e, L) if e else 0) + r.get('ppr', 0) * f.cp
-        f.hit(base, True); f.cp = 0; return
+        f.hit(base, True, name=n); f.cp = 0; return
     if n == 'Raptor Strike':
-        e = eff(r, 'E_WEAPON_DAMAGE'); f.hit(k.swing() + (LS.eff_value(e, L) if e else 0), True); return
+        e = eff(r, 'E_WEAPON_DAMAGE'); f.hit(k.swing() + (LS.eff_value(e, L) if e else 0), True, name=n); return
     if n == 'Holy Strike':
         e = eff(r, 'E_NORMALIZED_WEAPON_DMG'); pct = eff(r, 'E_WEAPON_PERCENT_DAMAGE')
-        f.hit((k.swing() + (LS.eff_value(e, L) if e else 0)) * (pct['bp'] / 100 if pct else 1), True); return
+        f.hit((k.swing() + (LS.eff_value(e, L) if e else 0)) * (pct['bp'] / 100 if pct else 1), True, name=n); return
     if n == 'Thunder Clap':
         for i in range(f.n):
-            if f.mobs[i] > 0: f.hit(direct(r, L), False, i=i, spell=True)
+            if f.mobs[i] > 0: f.hit(direct(r, L), False, i=i, spell=True, name=n)
         return
     slow = next((e for e in r['effects'].values() if e['type'] == 'E_APPLY_AURA' and e['bp'] < 0 and e['period'] == 0
                  and n in SLOWS), None)
@@ -602,10 +667,12 @@ def land(f, n):
         f.reach += min(r['dur'] or 0, left / (1 - p_)) * p_
     dt = dot(r, L)
     if dt:
-        f.dots[(n, f.tgt())] = t + dt[1] * dt[2]
-        f.dots[(n, f.tgt(), 'tick')] = (dt[0], dt[1], t + dt[1])
+        ticks = dt[2]
+        if k.fx is not NOFX: ticks = max(1, int(round(k.fx.dur(k, n, dt[1] * dt[2]) / dt[1])))
+        f.dots[(n, f.tgt())] = t + dt[1] * ticks
+        f.dots[(n, f.tgt(), 'tick')] = (dt[0] * k.fx.dot(k, n), dt[1], t + dt[1])
     d = direct(r, L)
-    if d: f.hit(d, False, spell=True)
+    if d: f.hit(d, False, spell=True, name=n)
 
 def fight(k, way, enemies, rng, hp, mana, keep=None):
     """One pull: returns (seconds, health left, mana left, died, long buffs left with their seconds to run)."""
@@ -629,15 +696,23 @@ def fight(k, way, enemies, rng, hp, mana, keep=None):
             f.shoot_at = t + k.bow[1]; f.hit((k.bow[0] + k.ap / 14) * k.bow[1], True)
         if choice: f.mode = choice
         caster_idle = k.cls in ('MAGE', 'WARLOCK', 'PRIEST', 'DRUID') and f.mode != 'melee'
-        if f.melee and not busy and not wanding and not caster_idle and t >= f.swing_at:
-            f.swing_at = t + k.speed
-            base = k.swing(k.rb_ap if f.buffs.get('rb', -1) > t else 0.0)
-            if f.queued == 'Heroic Strike':
-                e = eff(k.sp['Heroic Strike'], 'E_WEAPON_DAMAGE_NOSCHOOL'); base += LS.eff_value(e, k.L) if e else 0
-                f.res -= f.cost('Heroic Strike'); f.queued = None
-                f.hit(base, True)
+        if f.form == 'bear': caster_idle = False
+        swing_ok = f.melee or (f.pet_hp > 0 and f.mode == 'melee')      # with a pet tanking you walk in to hit
+        if swing_ok and not busy and not wanding and not caster_idle and t >= f.swing_at:
+            speed = f.buffs.get('form_speed', k.speed) if f.form else k.speed
+            f.swing_at = t + speed
+            extra = (k.rb_ap if f.buffs.get('rb', -1) > t else 0.0) + (f.buffs.get('form_ap', 0.0) if f.form else 0.0)
+            base = (k.wdps + (k.ap + extra) / 14) * speed
+            q = f.queued
+            if q in QUEUED and f.cost_ok(q):
+                e = eff(k.sp[q], QUEUED[q]); base += LS.eff_value(e, k.L) if e else 0
+                f.pay(q); f.queued = None
+                d = f.hit(base, True, name=q)
             else:
+                f.queued = None if q in QUEUED else q
                 d = f.hit(base, True); rage_gain(f, dealt=d)
+            if d > 0:
+                for hook in ON_SWING: hook(f, d)
         # damage over time
         for key, v in list(f.dots.items()):
             if len(key) == 3 and v[2] <= t:
@@ -649,14 +724,26 @@ def fight(k, way, enemies, rng, hp, mana, keep=None):
                     del f.dots[key]
         if imp and t >= f.pet_at:
             f.pet_at = t + max(2.0, imp['cast'] or 2.0)
-            f.hit(direct(imp, k.L), False, spell=True)
+            f.hit(direct(imp, k.L), False, spell=True, name='Firebolt')
         # energy
         if k.res == 'energy': f.res = min(100.0, f.res + 10 * dt)
+        # a pet (Hunter, Warlock Voidwalker: band 2 on) holds the mobs while it lives, and hits them
+        if f.pet_hp > 0:
+            pk = P['pet']
+            d = k.mob['dps'] * pk['dps_mult'] * (1 - f.mob_arm()) * dt
+            j = f.tgt(); f.mobs[j] -= d; f.dealt += d
+            f.pet_hp -= f.alive * k.mob['dps'] * P['mob_dps_mult'] * pk['taken_mult'] * dt
+            if f.pet_hp <= 0:
+                f.pet_hp = 0.0; f.buffs['pet_dead'] = 1; f.reach = t     # the mobs turn on you
         # the mobs hit back once they reach you
-        if f.melee:
+        elif f.melee:
+            arm = f.buffs.get('form_arm', k.my_arm) if f.form else k.my_arm
+            fx = k.fx
+            avoid = (fx.dodge + fx.parry + k.block * P['block_share']) / 100.0
+            taken = (1 - fx.taken_pct / 100.0) * (1 - min(0.9, avoid))
             for i in range(f.n):
                 if f.mobs[i] > 0:
-                    d = k.mob['dps'] * P['mob_dps_mult'] * (1 - k.my_arm) * 0.9 * dt
+                    d = k.mob['dps'] * P['mob_dps_mult'] * (1 - arm) * 0.9 * dt * taken
                     if f.shield > 0:
                         a = min(f.shield, d); f.shield -= a; d -= a
                     f.hp -= d; rage_gain(f, taken=d)
@@ -670,14 +757,16 @@ def fight(k, way, enemies, rng, hp, mana, keep=None):
                         if trig: f.hit(direct(trig, k.L), False, i=i, spell=True)
             # a heal when low, if the class has one and the mana
             heal = next((k.sp[h] for h in ('Lesser Heal', 'Healing Touch', 'Healing Wave', 'Holy Light') if h in k.sp), None)
-            if heal and not busy and t >= f.gcd and f.hp < k.max_hp * P['heal_at_pct'] / 100 and f.res >= heal['cost']:
+            if heal and f.form is None and not busy and t >= f.gcd and f.hp < f.max_hp * P['heal_at_pct'] / 100 and f.res >= heal['cost']:
                 e = eff(heal, 'E_HEAL'); f.res -= heal['cost']; f.gcd = t + max(1.5, heal['cast'])
                 f.cast_end = t + heal['cast']
-                f.hp = min(k.max_hp, f.hp + (LS.eff_value(e, k.L) if e else 0))
+                f.hp = min(f.max_hp, f.hp + (LS.eff_value(e, k.L) if e else 0))
             if f.hp <= 0: return f.t, 0.0, f.res, True, {}
         f.t += dt
-    keep = {b: (v - f.t if b not in ('ls_charges', 'thorns_dmg') else v) for b, v in f.buffs.items() if b in Fight.LONG}
-    return f.t, f.hp, (f.res if k.res == 'mana' else 0.0), f.hp <= 0, keep
+    keep = {b: (v - f.t if b not in KEEP_ABS else v) for b, v in f.buffs.items() if b in Fight.LONG}
+    if P.get('pet'): keep['pet_hp'] = f.pet_hp; keep['pet_dead'] = f.buffs.get('pet_dead', 0)
+    hp = f.hp * k.max_hp / f.max_hp if f.form else f.hp       # leaving a form keeps the health share
+    return f.t, hp, (f.res if k.res == 'mana' else 0.0), f.hp <= 0, keep
 
 def travel(k, mv, yards, clock, cds, mana):
     """Seconds and mana to cover the way to the next pull (D-028 point 6). Speed effects do not stack: the highest
@@ -730,15 +819,23 @@ def series(k, way, enemies, rng, mv='walk'):
     for _ in range(P['pulls']):
         gap = 0.0
         low_m = k.max_mana and mana < k.max_mana * P['rest_mana_pct'] / 100
-        if low_m or hp < k.max_hp * P['rest_hp_pct'] / 100:
+        pet = P.get('pet')
+        pet_low = pet and keep.get('pet_hp', pet['hp']) < pet['hp'] * P['rest_hp_pct'] / 100
+        if low_m or pet_low or hp < k.max_hp * P['rest_hp_pct'] / 100:
             dr, fo = rest_rates(k.D, k.L)
             drink = dr * P['drink_mult'] + P['ooc_regen'](k.spi, k.L); eat = fo * P['eat_mult']
             r = max((k.max_mana - mana) / drink if k.max_mana else 0, (k.max_hp - hp) / eat)
+            if pet:
+                # the pet heals as fast as you eat, scaled to its health (PLACEHOLDER); a dead pet is revived first
+                r = max(r, (pet['hp'] - keep.get('pet_hp', pet['hp'])) / eat * k.max_hp / pet['hp'])
+                if keep.get('pet_dead'): r += pet['revive_s']
+                keep['pet_hp'] = pet['hp']; keep['pet_dead'] = 0
             rest += r; hp, mana = k.max_hp, k.max_mana; gap += r
+        if pet and 'pet_hp' not in keep: keep['pet_hp'] = pet['hp']
         tr, tmana = travel(k, mv, yards, clock + gap, cds, mana)
         if k.max_mana: mana -= tmana
         trav += tr; gap += tr
-        keep = {b: (v - gap if b not in ('ls_charges', 'thorns_dmg') else v) for b, v in keep.items()}
+        keep = {b: (v - gap if b not in KEEP_ABS else v) for b, v in keep.items()}
         if k.max_mana: mana = min(k.max_mana, mana + P['ooc_regen'](k.spi, k.L) * tr)
         hp_before, mana_before = hp, mana
         s, hp, mana, died, keep = fight(k, way, enemies, rng, hp, mana, keep)
@@ -748,6 +845,7 @@ def series(k, way, enemies, rng, mv='walk'):
         if k.max_mana: used += 100 * max(0.0, mana_before - mana) / k.max_mana
         if died:
             deaths += 1; hp, mana = k.max_hp, k.max_mana
+            if pet: keep['pet_hp'] = pet['hp']; keep['pet_dead'] = 0
         else:
             killed += enemies
     total = kill + rest + trav + deaths * P['death_s']
@@ -849,7 +947,7 @@ def fit_band(D, band, obs, levelstats=None, P=None):
     cl = {}
     for cls, rows in obs.items():
         best = None
-        for key, _, _ in WAYS[band][cls]:
+        for key in [w[0] for w in WAYS[band][cls]]:
             pp = dict(P0, **sh)
             kerr = lambda g: sum(math.log(max(model_at(D, cls, L, key, dict(pp, dmg_mult=g), levelstats)['kill'], 0.1)
                                           / max(o['kill'], 0.1)) ** 2 for L, o in rows.items())
@@ -925,7 +1023,7 @@ def params_for(calib, band, cls):
 # ---------------------------------------------------------------------------------------------- runs
 # Saved results are stamped with the model version. A new version runs into its own subfolder, so results of
 # an older model are never resumed or read by a newer one (0.3.17 bug: 0.3.14 results crashed the verdict).
-MODEL_VERSION = 'd028-1'      # raise when a change alters what a result file holds or means
+MODEL_VERSION = 'd029-1'      # d029: Heroic Strike paid once (was twice), 5 gear and 5 travel points, band 2      # raise when a change alters what a result file holds or means
 
 def band_dir(out, band): return os.path.join(out, 'model_' + MODEL_VERSION, 'band_%02d' % band)
 def task_path(out, band, cls, L): return os.path.join(band_dir(out, band), '%s_%02d.json' % (cls, L))
@@ -961,7 +1059,7 @@ def run_task(args):
     P.update(over or {})
     res = {}
     moves = Kit(D, cls, L, 'typical', levelstats, P).moves()
-    for key, _, _ in WAYS[band][cls]:
+    for key in [w[0] for w in WAYS[band][cls]]:
         for g in GEAR:
             for e in ENEMIES:
                 for tk, tv in TRAVEL.items():
@@ -1201,22 +1299,27 @@ WAY_SPELLS = {   # the spells a shown sim step needs (any one known shows it, as
 
 def lua_str(x): return "'" + x.replace('\\', '\\\\').replace("'", "\\'") + "'"
 
-def export_lua(band, checks, pin):
-    """ClassIntel/Data/BandSim.lua: the sim steps that may show (status 'show' only)."""
-    lo, hi = BANDS[band]
+def export_lua(bands, x, y=None):
+    """ClassIntel/Data/BandSim.lua: the sim steps that may show (status 'show' only). export_lua({band: checks}, pin)
+    writes every band given; export_lua(band, checks, pin) one band."""
+    if isinstance(bands, dict): pin = x
+    else: bands, pin = {bands: x}, y
     lines = ['-- ClassIntel / Data / BandSim.lua: GENERATED by tools/levelsim/bandsim.py export (D-028). Do not edit.',
              '-- The leveling model winner per class and situation, shown in How to play as sim only when it wins at',
              '-- every gear level, travel distance and pull size, and agrees with the guides. WoWSims Forever %s.' % pin,
-             'local _, CI = ...', 'CI = CI or {}', 'CI.Data = CI.Data or {}', 'CI.Data.BANDSIM = CI.Data.BANDSIM or {}',
-             'CI.Data.BANDSIM[%d] = { lo = %d, hi = %d, steps = {' % (band, lo, hi)]
-    names = {}
-    for cls in CLASSES: names[cls] = dict((w[0], w[1]) for w in WAYS[band][cls])
-    for cls, sit, status, win, gw, note in checks:
-        if status != 'show': continue
-        sp = ', '.join(lua_str(n) for n in WAY_SPELLS[win])
-        tags = ', '.join(lua_str(t) for t in SIT_TAGS[sit])
-        lines.append('  { class = %s, sits = { %s }, spells = { %s }, way = %s },' % (lua_str(cls), tags, sp, lua_str(names[cls][win])))
-    lines += ['} }', '']
+             'local _, CI = ...', 'CI = CI or {}', 'CI.Data = CI.Data or {}', 'CI.Data.BANDSIM = CI.Data.BANDSIM or {}']
+    for band in sorted(bands):
+        lo, hi = BANDS[band]
+        lines.append('CI.Data.BANDSIM[%d] = { lo = %d, hi = %d, steps = {' % (band, lo, hi))
+        names = {}
+        for cls in CLASSES: names[cls] = dict((w[0], w[1]) for w in WAYS[band][cls])
+        for cls, sit, status, win, gw, note in bands[band]:
+            if status != 'show': continue
+            sp = ', '.join(lua_str(n) for n in WAY_SPELLS[win])
+            tags = ', '.join(lua_str(t) for t in SIT_TAGS[sit])
+            lines.append('  { class = %s, sits = { %s }, spells = { %s }, way = %s },' % (lua_str(cls), tags, sp, lua_str(names[cls][win])))
+        lines.append('} }')
+    lines.append('')
     return '\n'.join(lines)
 
 def cmd_export(a, say=print):
@@ -1231,10 +1334,15 @@ def cmd_export(a, say=print):
             cls, who, names[cls][win], note))
         elif status == 'no view': say('%-8s %-15s sim %s; the guides pick no way: not shown' % (cls, who, names[cls][win]))
         else: say('%-8s %-15s no clear winner across gear, travel and pull size: guide steps stand' % (cls, who))
-    if a.lua:
-        open(a.lua, 'w', encoding='utf-8', newline='\n').write(export_lua(a.band, checks, a.pin or 'pinned'))
-        say('wrote ' + a.lua)
     LS.save_json(os.path.join(a.out, 'guide_check_band_%02d.json' % a.band), checks)
+    if a.lua:
+        allc = {}
+        for b in BANDS:
+            p = os.path.join(a.out, 'guide_check_band_%02d.json' % b)
+            if b == a.band: allc[b] = checks
+            elif os.path.exists(p): allc[b] = [tuple(x) for x in json.load(open(p))]
+        open(a.lua, 'w', encoding='utf-8', newline='\n').write(export_lua(allc, a.pin or 'pinned'))
+        say('wrote %s (bands %s)' % (a.lua, ', '.join(str(b) for b in sorted(allc))))
     return 0
 
 def compare(old, new):
@@ -1319,7 +1427,7 @@ def cmd_estimate(a, say=print):
 def selftest(say=print):
     D = tiny_data(); bad = []
     for cls in CLASSES:
-        for key, _, _ in WAYS[1][cls]:
+        for key in [w[0] for w in WAYS[1][cls]]:
             r = score(D, cls, 6, key, 'typical', 1, P=dict(PH, iterations=2, pulls=4))
             if not (r['per_mob'] > 0 and r['kill'] > 0): bad.append('%s/%s' % (cls, key))
     say('selftest: %s (%d classes, every band-1 way)' % ('ok' if not bad else 'FAIL ' + ', '.join(bad), len(CLASSES)))
@@ -1328,7 +1436,7 @@ def selftest(say=print):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='cmd', required=True)
-    for name in ('run', 'verdict', 'fit', 'estimate', 'selftest', 'export'):
+    for name in ('run', 'verdict', 'fit', 'estimate', 'selftest', 'export', 'search', 'sweep', 'thresholds', 'report'):
         s = sub.add_parser(name)
         s.add_argument('--band', type=int, default=1)
         s.add_argument('--wowsims'); s.add_argument('--learn'); s.add_argument('--levelstats'); s.add_argument('--calib')
@@ -1337,12 +1445,23 @@ def main(argv=None):
         s.add_argument('--iterations', type=int); s.add_argument('--pulls', type=int)
         s.add_argument('--e19'); s.add_argument('--lua'); s.add_argument('--pin'); s.add_argument('--compare')
         s.add_argument('--classes', nargs='*'); s.add_argument('--normal-priority', action='store_true')
+        s.add_argument('--beam', type=int); s.add_argument('--levels', type=int, nargs='*')
     a = p.parse_args(argv)
     if a.cmd == 'selftest': return selftest()
     if a.band not in BANDS: raise SystemExit('band %d is not built yet (D-025: 1 = levels 1-9 first)' % a.band)
-    if a.cmd in ('run', 'fit', 'estimate') and not a.wowsims: raise SystemExit('--wowsims PATH is needed (or :tiny, invented test data)')
-    if a.cmd == 'run' and not a.normal_priority: LS.low_priority()
-    return {'run': cmd_run, 'verdict': cmd_verdict, 'fit': cmd_fit, 'estimate': cmd_estimate, 'export': cmd_export}[a.cmd](a)
+    if a.cmd in ('run', 'fit', 'estimate', 'search', 'sweep', 'thresholds', 'report') and not a.wowsims:
+        raise SystemExit('--wowsims PATH is needed (or :tiny, invented test data)')
+    if a.cmd in ('run', 'search', 'sweep', 'thresholds') and not a.normal_priority: LS.low_priority()
+    if a.cmd in ('search', 'sweep', 'thresholds', 'report') and a.band != 2: a.band = 2
+    cmds = {'run': cmd_run, 'verdict': cmd_verdict, 'fit': cmd_fit, 'estimate': cmd_estimate, 'export': cmd_export,
+            'search': band2.cmd_search, 'sweep': band2.cmd_sweep, 'report': band2.cmd_report,
+            'thresholds': lambda a: (band2.cmd_thresholds(a), 0)[1]}
+    if a.cmd == 'estimate' and a.band == 2:
+        cmd_estimate(a); return band2.cmd_estimate(a)
+    return cmds[a.cmd](a)
+
+import band2  # noqa: E402  band 2 (levels 10-19) adds itself: BANDS, WAYS, talent effects, search, sweep
 
 if __name__ == '__main__':
-    sys.exit(main())
+    import bandsim as _self      # the copy band2 extended (this file run as a script is a second copy)
+    sys.exit(_self.main())

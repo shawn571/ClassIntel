@@ -22,5 +22,6 @@
 ## Later
 - A class-table fallback for "Coming soon" (guide) needs a named source for Forever's levels (D-007).
 
+- D-029 (band 2, tools only, no package): band 2 (10-19) model, talent search, guide comparison, Shaman imbue sweep and guide thresholds built (tools/levelsim/band2.py, Tests/test_band2.py; Reports/Band2_D029_Report.md). Next: the user's overnight `run_band.ps1 -All` results; then the in-game check list in the report (A/B tests). Placeholders waiting on E-19: pets, one-hand and shield, Furor, mob damage.
 - D-028 (0.3.17-m3): band 1 sim-first done (no clear winner). Next: band 2 talent search on one seconds-per-mob score, movement talents included, report per band where a movement talent was picked and by how much. Then fit food, mob damage and travel from E-19/E-23 when the files come.
 - D-025 (0.3.14-m3): band 1 built (every class, 1-9) and E-19 schema 2. Next: the user's 1-9 leveling file -> `bandsim.py fit`, report each class's error; band 1 sim steps only once calibrated. Then band 2 (10-19): talents in the band, Warrior Sunder stacks, Hunter pet, Shaman Rockbiter vs Flametongue at three weapon speeds (Frostbrand at 20, Windfury at 30), the three Enhancement Flame Shock options. Add-on: a "when an enemy reaches you" step per ranged class (Mage, Warlock, Priest, Hunter, caster Druid), guide or sim sourced, gaps flagged.

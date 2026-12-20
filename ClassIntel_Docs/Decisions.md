@@ -673,3 +673,31 @@ Score them through the travel sensitivity range (low, middle, high distance per 
 - **Movement sources:** speed, duration, cooldown, cast and cost from the WoWSims rows (sim). Travel Form's 40% is from its tooltip (game), because its row holds no speed aura. Cat Form gives no speed. Feline Swiftness and Improved Blink are not in Forever's trees. Improved Sprint only removes snares, so it saves no travel. The mount at 40 and 60% is the classic rule, PLACEHOLDER until E-23 sees the first level on a mount and the riding trainer's level.
 - **Not stacking:** speed effects take the highest, as in the game; Pursuit of Justice also adds to a mount.
 - **Talent search (point 8):** the one-score search is band 2 work. Band 1 has no talents, so it has no movement talent to report.
+
+## D-029 (2026-12-20): band 2 (10–19), and guide claims tested at their thresholds
+
+The user's words:
+
+"Bug fix 49eda54 verified (all Python and Lua tests pass). Note: my PC has 0.3.16-m3 installed, not 0.3.17; I'll install 0.3.17 next. Now build band 2 (10–19), sized for an overnight run on my PC: the talent search on seconds per mob with movement talents included (availability by level and tier, competing with every other talent on the one score), the Warrior's Sunder stacks, the Hunter pet, and the Shaman's Rockbiter against Flametongue at three weapon speeds, then the guide comparison per spec. Give me a run estimate (12 cores, 10 workers, low priority), and an -All option that runs every built band in order with pause and resume. If band 2 for all 9 classes takes well under 5 hours, use the spare time for sensitivity (more travel and gear points), and say which. Usual rules: regression tests, code audit, package blocks, compact reports, one-line replies."
+
+"D-029: test guide claims at their thresholds.
+1. Shaman imbues first (from Forever and Classic guides; claims and quotes are in my notes):
+• Icy Veins Forever: Rockbiter before 30, Windfury after (Forever Windfury: 20% chance per swing for two extra hits).
+• Method Forever: Rockbiter with 2H or 1H+shield.
+• Mobalytics Forever: Rockbiter on 2H, Flametongue on 1H+shield.
+• Classic player tests: Rockbiter beats Windfury at 2.9 speed and above; Frostbrand beats Flametongue at 2.7 and under; Flametongue's DPS is about flat across speeds; Windfury overkills on slow 2H while leveling.
+• Sweep weapon speed 1.5–3.8 in 0.1 steps, 1H+shield and 2H, at levels 10, 20, 30, 40, 50 and 60 (each imbue only from its learn level), with and without Elemental Weapons (Forever values from WoWSims data), one enemy and several, scored on seconds per mob (so overkill counts).
+• Report the crossover speeds with ±0.1 detail, and each guide claim as agrees / disagrees / depends, with numbers.
+2. Then every class: search the Forever and Classic guides (Method, Warcraft Tavern, Icy Veins, Mobalytics; our own words, no copied text) for stated thresholds: weapon speed or type, a level where a spell overtakes another, a mana or health point to switch. List them, test each at its stated value ±0.1 (or ±1 level), and sweep where the guides disagree.
+3. Use it to fill the overnight run if band 2 alone is well under 5 hours. Say how long each part takes.
+Results reach How to play only under D-028: wins across gear, travel and pull size, and agrees with the guides; otherwise the disagreement goes on my in-game check list."
+
+### Claude, within D-029
+- **Spare time:** band 2 is about 2 h on the user's PC, well under 5 h. The spare time goes to 5 gear points (poor to great) and 5 travel points (21 to 252 yards), 8 search iterations a build instead of 2, rescoring the 5 finalists of each search over every gear × travel × pull-size point at 16 iterations, the imbue sweep at 16 iterations × 20 pulls, and the threshold checks.
+- **Bug found:** Heroic Strike was paid twice (when queued and when the swing landed). Fixed; band 1 Warrior scores moved about 1–2%, every other class is unchanged (checked score by score against the old code).
+- **Talent effects** are read from WoWSims's talent rows (spell-mod ops, matched by class flags within one spell family). Scripted talents (A_DUMMY and the like) are listed as not modelled, with the reason, and score exactly as if not bought.
+- **PLACEHOLDERs:** pets (Hunter pet and Voidwalker damage, health, revive), the one-hand-and-shield weapon (77% of a two-hander's DPS, shield armor 20 × level, half of blocks counted), and Furor's rage (guide). All wait on E-19.
+- **Frostbrand** uses 9 procs a minute from its top rank for every rank, as WoWSims does (label sim).
+- **Guides:** Icy Veins and Mobalytics refused automated reads (403), so their claims are tested only as the user quoted them; no text from them was read. Method and Warcraft Tavern Forever give no weapon-speed numbers and no mana or health switch point.
+- **No movement talent** is open in 10–19 (Pursuit of Justice tier 3 and Improved Ghost Wolf tier 4 open from 20), so band 2 reports none picked; they are in the search from 20.
+- **Imbue sweep:** every imbue at one level, weapon and pull size shares the same random draws (common random numbers), so a gap is the imbue, not the dice; the first run without that flipped winners every 0.1 s. Speeds within the tie margin are reported as a tie. The sweep now keeps one worker pool for the whole run (it was reloading the WoWSims data, about 13 s a worker, at every chunk).
