@@ -54,6 +54,12 @@
 - Exorcism: only when the enemy is Undead or a Demon.
 - ClassIntelCheck: new check E-18 finds the talents that pick the steps.
 
+## 0.3.4-m3 (2026-12-20)
+- How to play: a gold note says what your steps lack at your level: a talent in your main tree ("Get Seal of Command for the better rotation"), a spell to learn from your class trainer now, or what comes at a later level. At most two, most important first. Hover it for what it does, how to get it and the source.
+- How to play: "Show the ideal rotation" lists the best steps at your level; steps you cannot use yet are marked "not learned yet".
+- A step shows only when you can use its spell now.
+- ClassIntelCheck: E-19 logs your fights and rests while leveling; E-20 checks talent tiers and trainer levels against ClassIntel's data.
+
 ## 0.3.3-m3 (2026-12-20)
 - Rogue: My kit explains your Rogue abilities, and How to play gives steps for Assassination, Combat and Subtlety at your level (starter steps below 10). Mutilate lowers Cold Blood to 4 combo points; Blood Splatter and Hemorrhage bring Rupture; Flawless Execution makes Eviscerate your only finisher; Boot Knife changes when to Shank.
 - ClassIntel now supports Paladin, Warrior and Rogue.

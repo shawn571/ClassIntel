@@ -7,6 +7,8 @@ local ADDON, CI = ...
 --   and a line saying how many spells of the level 60 list come later. At 60 with BiSIntel: a button to open it.
 --   Every line wraps at the page's width and sits below the one before. Hover a step: its source and the glossary
 --   words in it. Frames only through Platform/UI; nothing here acts for the player (NFR-01).
+--   D-019: a gold note on what the steps lack at this level (hover: what it does, how to get it, the source), and
+--   a "Show the ideal rotation" toggle that lists the ideal steps, the ones not learned yet marked.
 --     PP.Build(pane, head)   PP.Draw()   PP.Sources()   PP.view (what Core/Play built; tests)
 
 CI = CI or {}
@@ -59,6 +61,20 @@ function PP.Build(pane, head)
   PP.pane, PP.head = pane, head
   PP.based = text(pane, T.SIZE.small, C.muted)
   PP.variant = text(pane, T.SIZE.small, C.gold)
+  -- D-019: the gold note on what the steps lack, with its tooltip, and the ideal-rotation toggle
+  PP.idealBox = UI.Create('Button', pane)
+  PP.ideal = text(PP.idealBox, T.SIZE.small, C.gold)
+  PP.ideal:SetPoint('TOPLEFT', PP.idealBox, 'TOPLEFT', 0, 0)
+  PP.idealBox:SetScript('OnEnter', function(self)
+    local v, m = PP.view or {}, CI.Kit.Current()
+    UI.Tooltip(self, CI.Ideal.Tip(v.items, m.player and m.player.class), 'below')
+  end)
+  PP.idealBox:SetScript('OnLeave', function() UI.HideTooltip() end)
+  PP.idealToggle = W.TabButton(pane, L.PLAY_IDEAL_SHOW)
+  PP.idealToggle.button:SetSize(16 + string.len(L.PLAY_IDEAL_SHOW) * 7, T.TAB_H)
+  PP.idealToggle.button:SetScript('OnClick', function() Pl.showIdeal = not Pl.showIdeal; PP.Draw() end)
+  PP.idealToggle.button:SetScript('OnEnter', function(self) UI.Tooltip(self, { { text = L.PLAY_IDEAL_SHOW }, { text = L.PLAY_IDEAL_TIP } }, 'below') end)
+  PP.idealToggle.button:SetScript('OnLeave', function() UI.HideTooltip() end)
   PP.modes = {}
   for _, key in ipairs({ 'single', 'multi', 'solo', 'group' }) do
     local o = W.TabButton(pane, L.PLAY_MODE[key])
@@ -98,6 +114,13 @@ function PP.Layout()
   place(PP.head, pad, inner, T.SIZE.text, 6)
   if PP.based:IsShown() then place(PP.based, pad, inner, T.SIZE.small, 8) end
   if PP.variant:IsShown() then place(PP.variant, pad, inner, T.SIZE.small, 8) end
+  if PP.idealBox:IsShown() then
+    PP.idealBox:ClearAllPoints(); PP.idealBox:SetPoint('TOPLEFT', PP.pane, 'TOPLEFT', pad, -y)
+    PP.ideal:SetWidth(inner)
+    local h = UI.TextHeight(PP.ideal, inner, T.SIZE.small)
+    PP.ideal:SetHeight(h); PP.idealBox:SetSize(inner, h)
+    y = y + h + 8
+  end
   local v = PP.view or {}
   local x, any = pad, false
   for _, key in ipairs({ 'single', 'multi', 'solo', 'group' }) do
@@ -106,6 +129,16 @@ function PP.Layout()
       o.button:ClearAllPoints(); o.button:SetPoint('TOPLEFT', PP.pane, 'TOPLEFT', x, -y)
       x = x + (o.button:GetWidth() or 90) + 2
       any = true
+    end
+  end
+  local tg = PP.idealToggle.button
+  if tg:IsShown() then
+    tg:ClearAllPoints()
+    local tw = tg:GetWidth() or 160
+    if any and x + tw <= pad + inner then tg:SetPoint('TOPLEFT', PP.pane, 'TOPLEFT', x + 8, -y)
+    else
+      if any then y = y + T.TAB_H + 4 end
+      tg:SetPoint('TOPLEFT', PP.pane, 'TOPLEFT', pad, -y); any = true
     end
   end
   if any then y = y + T.TAB_H + 10 end
@@ -157,8 +190,16 @@ function PP.Draw()
     local c = string.format(v.change.verb == 'gained' and L.PLAY_CHANGE_GAINED or L.PLAY_CHANGE_LOST, v.change.talent)
     vt = vt and (c .. ' ' .. vt) or c
   end
+  if v.showIdeal then vt = L.PLAY_IDEAL_HEAD end
   PP.variant:SetText(vt or '')
   if vt then PP.variant:Show() else PP.variant:Hide() end
+  local it = v.state == 'list' and not v.showIdeal and CI.Ideal.Text(v.items) or nil
+  PP.ideal:SetText(it or '')
+  if it then PP.idealBox:Show() else PP.idealBox:Hide() end
+  local canIdeal = v.state == 'list' and v.kind == 'spec' and v.ideal ~= nil
+  if canIdeal then PP.idealToggle.button:Show() else PP.idealToggle.button:Hide() end
+  PP.idealToggle.Set(v.showIdeal == true)
+  PP.idealToggle.label:SetText(v.showIdeal and L.PLAY_IDEAL_HIDE or L.PLAY_IDEAL_SHOW)
   local modes = v.state == 'list' and Pl.MODES[v.toggle] or {}
   for key, o in pairs(PP.modes) do
     local on = modes[1] == key or modes[2] == key
@@ -171,7 +212,11 @@ function PP.Draw()
     local line = v.lines[i]
     r.line = line
     if line then
-      r.num:SetText(i .. '.'); r.text:SetText(line.text); r.source:SetText(line.source); r.button:Show()
+      r.num:SetText(i .. '.')
+      r.text:SetText(line.missing and (line.text .. ' ' .. L.PLAY_NOT_LEARNED) or line.text)
+      local c = line.missing and T.C.dim or T.C.text
+      r.text:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+      r.source:SetText(line.source); r.button:Show()
     else r.button:Hide() end
   end
   local note

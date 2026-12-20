@@ -730,3 +730,92 @@ T.describe('E-18: the probe checks every talent that picks a step variant (D-014
     T.truthy(n >= 10)
   end)
 end)
+
+T.describe('E-19: the leveling log (D-018)', function()
+  local function lvl(opts)
+    local W = F.new(opts)
+    local t, xp, hp = 100, 50, 300
+    W.env.GetTime = function() return t end
+    W.env.UnitXP = function() return xp end
+    W.env.UnitXPMax = function() return 400 end
+    W.env.UnitHealth = function() return hp end
+    W.env.UnitHealthMax = function() return 300 end
+    W.env.UnitPower = function() return 400 end
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, function(a, b, c) t = a or t; xp = b or xp; hp = c or hp end
+  end
+  T.it('a fight: its length, the experience it gave, and the rest until health is full', function()
+    local W, NS, set = lvl({ level = 12 })
+    W:fire('PLAYER_REGEN_DISABLED')
+    set(112, 80, 150)
+    W:fire('PLAYER_REGEN_ENABLED')
+    set(130, nil, 300)
+    W:fire('UNIT_HEALTH', 'player')
+    local L = W.env.ClassIntelCheckDB.leveling
+    local r = L.byLevel['12']
+    T.eq(r.fights, 1); T.eq(r.xpFights, 1); T.eq(r.fightSec, 12); T.eq(r.rests, 1); T.eq(r.restSec, 18)
+    T.eq(L.recent[1].xp, 30); T.eq(L.recent[1].rest, 18)
+    T.eq(NS.Leveling.E19().status, 'pass')
+  end)
+  T.it('a rest cut short by the next fight, and a death', function()
+    local W, NS, set = lvl({ level = 12 })
+    W:fire('PLAYER_REGEN_DISABLED'); set(110, 60, 100); W:fire('PLAYER_REGEN_ENABLED')
+    set(115); W:fire('PLAYER_REGEN_DISABLED')
+    set(120, nil, 0); W:fire('PLAYER_DEAD'); W:fire('PLAYER_REGEN_ENABLED')
+    local r = W.env.ClassIntelCheckDB.leveling.byLevel['12']
+    T.eq(r.restsCut, 1); T.eq(r.restSec, 5); T.eq(r.deaths, 1); T.eq(r.fights, 2)
+    T.truthy(W.env.ClassIntelCheckDB.leveling.recent[2].died)
+  end)
+  T.it('no fight yet: not yet; a secret health is never used', function()
+    local W, NS = lvl({ level = 12 })
+    T.truthy(NS.Leveling.E19().status:find('not yet', 1, true))
+    W.env.issecretvalue = function(v) return v == 300 end
+    W:fire('PLAYER_REGEN_DISABLED'); W:fire('PLAYER_REGEN_ENABLED')
+    T.truthy(W.env.ClassIntelCheckDB.leveling.secret.health)
+  end)
+end)
+
+T.describe('E-20: Data/Learn.lua against the game (D-019)', function()
+  local function learn()
+    local W = F.new()
+    return F.load(W, 'ClassIntel', root).Data.LEARN
+  end
+  T.it('the probe\'s expected tiers, max ranks and learn levels equal Data/Learn.lua, for every talent E-18 checks', function()
+    local W = F.new()
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local L, Lv = learn(), NS.Leveling
+    for cls, names in pairs(NS.Checks.BRANCH_TALENTS) do
+      for _, n in ipairs(names) do
+        local exp, t = Lv.TIERS[cls] and Lv.TIERS[cls][n], L[cls].talents[n]
+        T.truthy(exp, cls .. ': E-20 has no tier for ' .. n)
+        T.eq(exp[1], t.tier, cls .. ' ' .. n .. ' tier'); T.eq(exp[2], t.max, cls .. ' ' .. n .. ' max')
+      end
+    end
+    for cls, list in pairs(Lv.LEARN_LEVELS) do
+      for n, lv in pairs(list) do T.eq(lv, L[cls].spells[n][1][2], cls .. ' ' .. n) end
+    end
+  end)
+  T.it('tiers from posY per group, max ranks and the trainer: pass; a wrong tier: fallback; below 10: n/a', function()
+    local names = { [1311001] = 'Unsealed Wrath', [20375] = 'Seal of Command', [1311002] = 'Consecrated Ground' }
+    -- tree 3 rows by posY 0..3600 (7 rows): Seal of Command on row 3, Unsealed Wrath on row 7; tree 1: Consecrated Ground on row 5
+    local tal = { { 1, 3, 1, 7, 0, 5 }, { 2, 3, 0, 9, 600, 5 }, { 3, 3, 0, 20375, 1200, 1 }, { 4, 3, 0, 10, 1800, 5 }, { 5, 3, 0, 11, 2400, 5 },
+      { 6, 3, 0, 12, 3000, 5 }, { 7, 3, 0, 1311001, 3600, 1 }, { 8, 1, 0, 13, 0, 5 }, { 9, 1, 0, 14, 600, 5 }, { 10, 1, 0, 15, 1200, 5 },
+      { 11, 1, 0, 16, 1800, 5 }, { 12, 1, 0, 1311002, 2400, 2 } }
+    local W = F.new({ level = 40, talents = tal, names = names })
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local rows = { { n = 'Exorcism', l = 20 }, { n = 'Hammer of Wrath', l = 44 }, { n = 'Seal of Fury', l = 10 }, { n = 'Holy Strike', l = 6 } }
+    local e = NS.Leveling.E20('PALADIN', rows)
+    T.eq(e.talents['Seal of Command'].tier, 3); T.eq(e.talents['Unsealed Wrath'].tier, 7); T.eq(e.talents['Consecrated Ground'].tier, 5)
+    T.eq(e.status, 'pass', e.why)
+    rows[2].l = 40
+    T.eq(NS.Leveling.E20('PALADIN', rows).status, 'fallback')
+    rows[2].l = 44
+    tal[7][6] = 2                                                    -- a max rank that differs
+    T.eq(NS.Leveling.E20('PALADIN', rows).status, 'fallback')
+    local W2 = F.new({ level = 5, talents = false })
+    local NS2 = F.load(W2, 'ClassIntelCheck', root)
+    T.eq(NS2.Leveling.E20('PALADIN', {}).status, 'n/a')
+    T.eq(NS2.Leveling.E20('MAGE', {}).status, 'n/a')
+  end)
+end)

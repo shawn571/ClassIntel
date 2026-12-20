@@ -2,8 +2,8 @@
 
 ## After the 0.3.1-m3 test (D-014 part 1)
 - Part 2 (Warrior, 0.3.2-m3) and part 3 (Rogue, 0.3.3-m3) sent. Next parts, order approved (D-015): Druid, then Mage, Warlock, Hunter, then Priest, Shaman; each part is its class's My kit data and How to play together. A bug from a part's test is fixed before the next part. Target-type spells per Talent_Branches.md section 3, checked against tooltips.
-- Next, per D-018: close the Ret level 60 gap, recheck Deflection first, then E-19 below; then part 4 (Druid).
-- Probe E-19 (leveling kill, rest, death times) in the next probe package.
+- D-019 (0.3.4-m3) sent with probe E-19 and E-20. Next: part 4 (Druid), then Mage, Warlock, Hunter, Priest, Shaman, each with D-019 tests; fix the user's 0.3.1-0.3.3 results before the next part when they come.
+- Waiting on the user's word (D-018 items not in D-019): close the Ret level 60 gap, then recheck Deflection first.
 - Leveling sim (D-016): next, close the level 60 gap (check60: 41.5% low; missing parts listed in Reports/LevelSim_Fix1_Report.md); calibrate mob damage from E-19; then models for the other classes. Gate (D-017): no full run until check60 is within 10% and E-19 has calibrated mob damage; then recheck Deflection x5 first (likely a survival artifact). No fork code.
 
 ## After the M3 test (0.3.0-m3)

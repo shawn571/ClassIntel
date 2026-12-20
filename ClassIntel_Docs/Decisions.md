@@ -456,3 +456,31 @@ Usual rules: regression tests, code audit, package blocks, compact reports, one-
 - **Part 3 (Rogue) is 0.3.3-m3**, on PR #4 with parts 1 and 2. WoWSims has one Rogue list for all three specs; each spec keeps its order and picks a variant from the talents the list tests (Talent_Branches.md). A talent the list tests may now be covered three ways: it picks a variant, it teaches a step's spell (that step shows only once it is known), or it has a reason it changes no step in that spec; a spell known may be covered by a step or a reason. The test still fails on any talent or spell the data doesn't cover.
 - **The list's settings** switch off Slice and Dice, Backstab, the Ambush opener and Expose Armor (raid choices at 60). The leveling guides use them, so Slice and Dice, Backstab and the opener come back as guide steps; Expose Armor, Vanish (for damage) and Preparation are skipped with reasons.
 - **Order after Rogue:** the level 60 gap, then the Deflection recheck, then E-19, as listed. The D-017 gate stands.
+
+## D-019 (2026-12-20): every remaining class; "your rotation now, and the ideal one"
+
+User's words:
+
+"Approved: build every remaining class and spec, in your order: Druid, then Mage, Warlock, Hunter, then Priest, Shaman. One part per class, each with My kit and How to play, package blocks and compact reports, without waiting for me between parts. Fix my in-game test results for 0.3.1–0.3.3 as they come in, before the next part.
+New feature (D-019), for every class including the three done: "your rotation now, and the ideal one".
+1. Availability check: a step is shown only if its spell is known (spellbook or IsPlayerSpell) and, for a talent, the point is bought. Check the right rank where it matters. Never recommend something the player can't use yet.
+2. The ideal for the level: work out the best variant the player could have at their current level: trainer spells available at their level, plus talents reachable with their points (tier gates and points by level, in their current spec's tree).
+3. When the current steps differ from that ideal, show a short gold note above the steps, in our words. For example:
+"Your best rotation at this level uses Seal of Command (talent, Retribution tier 3). You don't have it yet, so these steps use Seal of Righteousness. Get Seal of Command for the better rotation."
+• For a trainer spell: "Learn Y from your class trainer (available now)."
+• For one not yet available: "Y comes at level N; until then, use these steps."
+• Name at most the 2 most important missing pieces. Rank them by how much they change the rotation: earlier in the sim order, or what picks a variant.
+• Tooltip on the note: what Y does, how to get it, the source (game, sim or guide).
+4. Optional view: a "Show the ideal rotation" toggle that lists the ideal steps, with the missing ones marked "not learned yet".
+5. Data: each spell's learn level by rank (trainer data and WoWSims spell rows), and each talent's tier, max rank and tree position (the WoWSims talent trees at 784897e). Record unproven ones as probe checks.
+6. Respect the build: recommend only talents in the player's current main tree, unless no tree has points yet. Never say a build is wrong; say what the steps would gain.
+7. Tests: for each class, a level-15 character without the key talent gets the note, the right fallback steps and the level text; a level-60 character with everything gets no note; a spell learnable now says "from your class trainer"; one above the player's level says "at level N"; a talent in another tree isn't recommended; at most 2 items are named.
+Usual rules: our own words, sources labelled, regression tests, code audit, compact reports, one-line replies."
+
+### Claude, within D-019
+- **Order:** D-019 is built first (0.3.4-m3), because every later class part uses it; then Druid, Mage, Warlock, Hunter, Priest, Shaman. D-018's other items (the Ret level 60 gap, the Deflection recheck) are not in this message; they wait until the user says when. E-19, which D-018 put in "the next probe package", is in 0.3.4-m3 with E-20.
+- **The ideal:** a spec's variants are already in best-first order (Data/<Class>Play.lua). The ideal for the level is the first variant whose talents are all in the main tree and bought or open now (tier t opens at level 10 + 5 x (t - 1): a point a level from 10, 5 per tier). A variant from another tree is never recommended; a build that already beats the ideal is left alone and gets no note.
+- **The note's items, most important first:** the ideal variant's missing talents (now), the next better variant's talents (at level N), then the ideal steps' spells not known: a trainer spell learnable now (or a talent spell of the main tree), and last the soonest one to come. At most 2. The note's words do not name the fallback spell (the user's example "so these steps use Seal of Righteousness") because a variant can fall back to several steps; it says "so these steps go without it".
+- **"Unless no tree has points yet":** below 10, or with no spec found, the page shows the starter steps; no note is shown there (there is no tree to recommend in yet).
+- **Availability:** the spellbook lists a talent's spell only once bought, so a name there is enough; IsPlayerSpell (on any rank from Data/Learn.lua) is asked only for a spell not in the book, and for a talent's spell only with the point bought. A step may carry `minRank`, shown only from that rank (no step needs it yet).
+- **Data:** Data/Learn.lua (generated by tools/import_learn.py, all nine classes, label sim); the trainer's saved levels (game) win.

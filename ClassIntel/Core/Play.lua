@@ -10,7 +10,9 @@ local ADDON, CI = ...
 --     Pl.Build(model, mode) -> { state = 'list' | 'bis' | 'unsupported', kind = 'spec' | 'starter' | 'nospec',
 --       specName, level, test, toggle = 'enemies' | 'party', mode, lines = { { text, source, guide } },
 --       missing = number of level 60 list spells not known yet,
---       variant = 'base' | a variant key, variantLabel, change = { verb = 'gained' | 'lost', talent } | nil }
+--       variant = 'base' | a variant key, variantLabel, change = { verb = 'gained' | 'lost', talent } | nil,
+--       ideal = the best variant at this level, items = what the steps lack (Core/Ideal.lua, D-019),
+--       showIdeal = true when the lines are the ideal steps (a line then has missing = true when not learned) }
 --   The variant (D-014): the spec's `variants` (Data/<Class>Play.lua) in order, the first whose talents are all
 --   bought (Core/Kit.lua spec.bought); else 'base'. A step with `vs` shows only in those variants. The variant is
 --   saved per character (Store); when it differs from the saved one, `change` names the talent that made it.
@@ -31,18 +33,32 @@ local MODES = { enemies = { 'single', 'multi' }, party = { 'solo', 'group' } }
 Pl.MODES = MODES
 
 local function knownNames(m)
-  local out = {}
-  for _, a in ipairs(m.abilities or {}) do out[a.name] = true end
-  return out
+  local out, ranks = {}, {}
+  for _, a in ipairs(m.abilities or {}) do out[a.name] = true; ranks[a.name] = a.rank end
+  return out, ranks
 end
 
-local function fits(step, known, mode, variant)
+--- A step shows only when one of its spells can be used now (D-019 point 1): known by name in the spellbook or by
+--- IsPlayerSpell on a rank (Core/Ideal.lua), a talent's spell only with the point bought, and a step with minRank
+--- only from that rank of its first spell.
+local function fits(step, known, mode, variant, ctx)
   if step.when and step.when ~= mode then return false end
   if step.vs and not step.vs[variant] then return false end
   if not step.spells then return true end
-  for _, n in ipairs(step.spells) do if known[n] then return true end end
+  local Id = CI.Ideal
+  for i, n in ipairs(step.spells) do
+    local ok = known[n] == true
+    if Id and ctx then ok = Id.Known(ctx.class, n, known, ctx.bought) end
+    if ok and i == 1 and step.minRank then
+      local r = ctx and ctx.ranks[n] or nil
+      if Id and ctx then r = math.max(r or 0, Id.KnownRank(ctx.class, n) or 0) end
+      ok = (r or 0) >= step.minRank
+    end
+    if ok then return true end
+  end
   return false
 end
+Pl.Fits = fits
 
 --- The level 60 list's spells the player does not know yet (skipped ones not counted).
 local function missing(rot, skip, known)
@@ -107,8 +123,9 @@ function Pl.Build(m, mode)
   local data = CI.Data.PLAY and CI.Data.PLAY[p.class]
   local out = { level = level, lines = {}, missing = 0 }
   if not data then out.state = 'unsupported'; return out end
-  local known = knownNames(m)
+  local known, ranks = knownNames(m)
   local sp = m.spec or {}
+  local ctx = { class = p.class, bought = sp.state == 'found' and sp.bought or nil, ranks = ranks }
   local def = sp.state == 'found' and data.specs[sp.key] or nil
   if def then
     out.kind, out.specName = 'spec', sp.name
@@ -130,14 +147,30 @@ function Pl.Build(m, mode)
   if mode ~= modes[1] and mode ~= modes[2] then mode = modes[1] end
   out.mode = mode
   local steps = def and def.steps or data.starter
-  for _, st in ipairs(steps) do
-    if #out.lines >= Pl.MAX then break end
-    if fits(st, known, mode, out.variant or 'base') then
-      out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide] }
+  local Id = CI.Ideal
+  if def and Id then                                               -- D-019: the ideal for the level
+    local r = Id.Compute(m, def, p.class, sp.key, mode, out.variant)
+    out.ideal, out.items = r.ideal, r.items
+  end
+  if def and Id and Pl.showIdeal then
+    out.showIdeal = true
+    for _, e in ipairs(Id.Steps(m, def, p.class, sp.key, mode, out.ideal)) do
+      if #out.lines >= Pl.MAX then break end
+      local st = e.step
+      out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide], missing = e.missing }
+    end
+  else
+    for _, st in ipairs(steps) do
+      if #out.lines >= Pl.MAX then break end
+      if fits(st, known, mode, out.variant or 'base', ctx) then
+        out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide] }
+      end
     end
   end
   out.state = 'list'
   return out
 end
 
-function Pl.Reset() Pl.mode = nil; Pl.change = nil end
+Pl.showIdeal = false        -- D-019 point 4: the page's "Show the ideal rotation" toggle
+
+function Pl.Reset() Pl.mode = nil; Pl.change = nil; Pl.showIdeal = false end

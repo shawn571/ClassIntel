@@ -120,6 +120,21 @@ function R.RunAll(reason)
   cb.status = (R.combat.blocked + R.combat.forbidden == 0) and (R.combat.starts > 0 and 'pass' or 'not yet (no combat seen)') or 'fail'
   res.E14 = cb
   safe('E15', C.E15, reason)
+  local Lv = NS.Leveling
+  if Lv then
+    safe('E19', Lv.E19)
+    -- the trainer's levels: this run's visit, else the latest saved run with one (E-15 services)
+    local tr, src = {}, res.E15 and res.E15.services
+    local d0 = NS.env.ClassIntelCheckDB
+    if not src and type(d0) == 'table' and type(d0.runs) == 'table' then
+      for i = #d0.runs, 1, -1 do
+        local e = d0.runs[i].results and d0.runs[i].results.E15
+        if e and type(e.services) == 'table' and #e.services > 0 then src = e.services; break end
+      end
+    end
+    for _, svc in ipairs(src or {}) do if svc.name and svc.level then tr[#tr + 1] = { n = svc.name, l = svc.level } end end
+    safe('E20', Lv.E20, class, tr)
+  end
   local e17 = safe('E17', C.E17)
   R.RecordStats(e17, class, raceFile, raceID, level, reason)
   -- the visit's run: also when the list was still empty 1.5 s after TRAINER_SHOW (a TRAINER_UPDATE then fills it)
@@ -389,6 +404,15 @@ function R.OnEvent(_, event, a1, a2)
   elseif event == 'PLAYER_REGEN_ENABLED' then
     R.combat.ends = R.combat.ends + 1
     local lock = NS.val('InCombatLockdown'); R.combat.lockdownAtEnd = lock
+  elseif event == 'PLAYER_DEAD' then
+    if NS.Leveling then pcall(NS.Leveling.Died) end
+  elseif event == 'UNIT_HEALTH' or event == 'UNIT_POWER_UPDATE' then
+    if a1 == 'player' and NS.Leveling then pcall(NS.Leveling.Changed) end
+  end
+  -- E-19: the leveling log (Leveling.lua) times each fight and the rest after it
+  if NS.Leveling and R.loggedIn then
+    if event == 'PLAYER_REGEN_DISABLED' then pcall(NS.Leveling.FightStart)
+    elseif event == 'PLAYER_REGEN_ENABLED' then pcall(NS.Leveling.FightEnd) end
   end
   if event == 'PLAYER_LOGIN' then R.loggedIn = true end
 end
@@ -413,7 +437,7 @@ function R.Start()
   R.frame = f
   for _, e in ipairs(R.EVENTS) do R.counts[e] = 0; pcall(f.RegisterEvent, f, e) end
   for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'TRAINER_SHOW', 'TRAINER_UPDATE', 'TRAINER_CLOSED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED',
-    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM' }) do
+    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM', 'PLAYER_DEAD', 'UNIT_HEALTH', 'UNIT_POWER_UPDATE' }) do
     pcall(f.RegisterEvent, f, e)
   end
   pcall(f.SetScript, f, 'OnEvent', R.OnEvent)
