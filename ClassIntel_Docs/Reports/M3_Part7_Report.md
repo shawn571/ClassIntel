@@ -3,7 +3,7 @@
 **Status:** built and tested here. Nothing has been tried in game, and no Hunter line is checked against the tooltips yet. This part was built without waiting for your tests (D-023, recorded with your words).
 
 ## What's in it
-- **My kit** (`Data/Hunter.lua`): 66 Hunter abilities, each with a role and our own line, plus five terms: Pet, Aspect, Sting, Dead zone, Trap.
+- **My kit** (`Data/Hunter.lua`): 62 Hunter abilities, each with a role and our own line, plus five terms: Pet, Aspect, Sting, Dead zone, Trap.
   - Labelled sim, from WoWSims' Hunter code: Sniper Shot (4 s cast, 8–45 yards, every 15 s), Summon Hawk (a hawk fights for 18 s), Strider Kick (3 s faster run) and the Hawk and Beast aspects' procs.
   - Aspect of the Viper, Aspect of the Falcon and Trickster's Dance are Forever spells that no source explains. Their line only says to hover for the game's text (label game).
   - Pet spells are in the pet's own spellbook, so My kit doesn't list them.
