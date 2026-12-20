@@ -494,6 +494,23 @@ T.describe('D-014 part 2: Warrior My kit and How to play', function()
     T.eq(s[1], 'Before you pull: Battle Shout, then Charge in.'); T.truthy(has(s, 'Rend on enemies')); T.truthy(has(s, 'eat food'))
     for _, r in ipairs(PP.steps) do if r.button.shown then T.eq(r.source.text, 'guide') end end
   end)
+  T.it('D-028: a leveling model winner the guides agree with goes first, as sim, in its situation and band only', function()
+    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', level = 6, talents = false, book = wbook({ 'Battle Shout', 'Charge', 'Rend', 'Heroic Strike' }) })
+    T.eq(#CI.Data.BANDSIM[1].steps, 0, 'shipped: band 1 found no clear winner, so no sim step (D-028)')
+    CI.Data.BANDSIM[1].steps = { { class = 'WARRIOR', sits = { 'quest' }, spells = { 'Rend', 'Heroic Strike' }, way = 'Rend, then melee' },
+      { class = 'MAGE', sits = { 'quest' }, spells = { 'Rend' }, way = 'a way for another class' } }   -- a spell the Warrior knows
+    W:slash('/classintel', 'play')
+    local s = steps(CI)
+    T.eq(s[1], string.format(CI.L.PLAY_BAND_SIM, 'Rend, then melee')); T.eq(CI.PlayPage.steps[1].source.text, 'sim')
+    T.falsy(has(s, 'a way for another class'), 'another class\'s step never shows')
+    local Pl = CI.Play
+    local function texts(list) local o = {}; for _, x in ipairs(list) do o[#o + 1] = x.text end return o end
+    T.falsy(has(texts(Pl.WithBand({}, 'WARRIOR', 10)), 'Rend, then melee'), 'band 1 only: not at level 10')
+    local ws = Pl.WithBand({}, 'WARRIOR', 6)
+    T.falsy(Pl.Fits(ws[1], { Rend = true }, 'multi'), 'tagged One enemy: not in Several enemies')
+    T.truthy(Pl.Fits(ws[1], { Rend = true }, 'quest'))
+    T.falsy(Pl.Fits(ws[1], {}, 'quest'), 'none of its spells known: not shown')
+  end)
   T.it('hover a Warrior step: the Warrior guide is named, and Warrior glossary words, no Paladin words', function()
     local W, CI, ui = war(30, { { 1, 501, 20, 12290 } })
     W:slash('/classintel', 'play')

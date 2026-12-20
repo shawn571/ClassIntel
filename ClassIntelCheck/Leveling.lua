@@ -1,5 +1,5 @@
 local ADDON, NS = ...
--- ClassIntelCheck / Leveling.lua                                         (E-19 D-018; E-20 D-019; E-21 D-020)
+-- ClassIntelCheck / Leveling.lua                         (E-19 D-018; E-20 D-019; E-21 D-020; E-23 D-028)
 --
 -- PURPOSE
 --   E-19, the leveling log, to calibrate the leveling sim's mob damage (D-017, D-018): each fight's length (combat
@@ -172,6 +172,7 @@ function Lv.FightStart()
     r.travels = r.travels + 1; r.travelSec = r.travelSec + math.min(Lv.TRAVEL_CAP, t - Lv.idle.t)
   end
   Lv.idle = nil
+  pcall(Lv.TripEnd)                                    -- E-23: the trip since the last fight
   local _, h, hm, mp = full()
   local ok, isTough = pcall(tough)
   Lv.fight = { tough = ok and isTough or nil, t = t, level = num(NS.val('UnitLevel', 'player')), xp = num(NS.val('UnitXP', 'player')),
@@ -216,6 +217,7 @@ function Lv.FightEnd()
     r.manaFights = r.manaFights + 1; r.manaUsed = r.manaUsed + d
     br.manaFights = br.manaFights + 1; br.manaUsed = br.manaUsed + d
   end
+  pcall(Lv.TripStart)                                  -- E-23: rest and walking to the next pull both count
   if isFull == false and not f.died then Lv.rest = { t = t, level = f.level, entry = e, build = f.build }
   elseif isFull and not f.died then Lv.idle = { t = t, level = f.level } end
 end
@@ -496,6 +498,135 @@ function Lv.E22()
   out.path = paths['C_Item.GetItemInfoInstant'] and 'C_Item.GetItemInfoInstant' or 'GetItemInfoInstant'
   out.isWand = p.classID == Lv.WAND_CLASS and p.subclassID == Lv.WAND_SUBCLASS
   out.status = 'pass'
+  return out
+end
+
+---------------------------------------------------------------------------
+-- E-23: movement out of combat (D-028 point 6), to calibrate the leveling sim's yards between pulls
+---------------------------------------------------------------------------
+-- Once a second out of combat: GetUnitSpeed's current speed (yards a second; 0 = standing). Per class and level:
+-- seconds out of combat, seconds moving, yards moved, seconds mounted (IsMounted), and each trip from the end of a
+-- fight to the next pull (yards and seconds, capped at TRIP_CAP_YD so a break is not counted). The speed buffs:
+-- seconds moving at each run speed in % of 7 yards a second (GetUnitSpeed's second value, so Pursuit of Justice,
+-- Travel Form and mounts show as their real %), and seconds moving with each speed spell of SPEED_SPELLS on.
+-- firstMounted: the first level seen on a mount. riding: the riding trainer's level, when a trainer row says
+-- "Riding" (E-15). Bounded: at most SPEED_KEYS_MAX speeds. No names, no GUIDs; a secret value is never used.
+Lv.MOVE_TICK, Lv.SPEED_KEYS_MAX, Lv.TRIP_CAP_YD, Lv.BASE_YPS = 1, 20, 400, 7
+Lv.SPEED_SPELLS = { [2983] = 'Sprint', [8696] = 'Sprint', [11305] = 'Sprint', [1850] = 'Dash', [9821] = 'Dash',
+  [5118] = 'Aspect of the Cheetah', [2645] = 'Ghost Wolf', [783] = 'Travel Form', [1953] = 'Blink' }
+Lv.gap = nil                                  -- the trip so far: { level, yd, sec } since the last fight ended
+
+local function moveDB(L)
+  local C = classDB(L)
+  C.move = C.move or { byLevel = {}, speeds = {}, buffs = {} }
+  return C.move
+end
+
+local function mvRow(M, level)
+  local k = tostring(level or '?')
+  local r = M.byLevel[k]
+  if not r then r = { sec = 0, movingSec = 0, yards = 0, mountedSec = 0, trips = 0, tripYd = 0, tripSec = 0 }; M.byLevel[k] = r end
+  return r
+end
+
+--- A speed spell on the player now (C_UnitAuras.GetPlayerAuraBySpellID, else UnitBuff's spell ID), or nil.
+local function speedBuff()
+  for id, name in pairs(Lv.SPEED_SPELLS) do
+    local ok, a = NS.callIn('C_UnitAuras', 'GetPlayerAuraBySpellID', id)
+    if ok and a ~= nil and not NS.isSecret(a) then return name end
+  end
+  if type(NS.env.UnitBuff) ~= 'function' then return nil end
+  for i = 1, 40 do
+    local r = { NS.call('UnitBuff', 'player', i) }
+    if not r[1] or r[2] == nil then break end
+    local id = NS.plain(r[11])
+    if type(id) == 'number' and Lv.SPEED_SPELLS[id] then return Lv.SPEED_SPELLS[id] end
+  end
+  return nil
+end
+
+--- One sample. dt: seconds since the last (MOVE_TICK). Returns why nothing was counted, else 'ok'.
+function Lv.MoveTick(dt)
+  dt = dt or Lv.MOVE_TICK
+  if Lv.fight then return 'fight' end
+  if NS.plain(NS.val('InCombatLockdown')) or NS.plain(NS.val('UnitAffectingCombat', 'player')) then return 'combat' end
+  if type(NS.env.GetUnitSpeed) ~= 'function' then Lv.moveMissing = 'GetUnitSpeed'; return 'missing' end
+  local L = db(); if not L then return 'no table' end
+  local M = moveDB(L)
+  local cur, run = NS.val('GetUnitSpeed', 'player')
+  cur, run = num(cur), num(run)
+  if cur == nil then M.secret = true; return 'secret' end
+  local level = num(NS.val('UnitLevel', 'player'))
+  local r = mvRow(M, level)
+  r.sec = r.sec + dt
+  local mounted = NS.plain(NS.val('IsMounted')) and true or false
+  if mounted then
+    r.mountedSec = r.mountedSec + dt
+    if level and (not M.firstMounted or level < M.firstMounted) then M.firstMounted = level end
+  end
+  if cur > 0 then
+    r.movingSec = r.movingSec + dt; r.yards = r.yards + cur * dt
+    local key = tostring(math.floor(100 * (run or cur) / Lv.BASE_YPS + 0.5)) .. (mounted and 'm' or '')
+    local n = 0; for _ in pairs(M.speeds) do n = n + 1 end
+    if M.speeds[key] or n < Lv.SPEED_KEYS_MAX then M.speeds[key] = (M.speeds[key] or 0) + dt end
+    local okB, b = pcall(speedBuff)
+    if okB and b then M.buffs[b] = (M.buffs[b] or 0) + dt end
+    if Lv.gap and Lv.gap.level == level then Lv.gap.yd = Lv.gap.yd + cur * dt end
+  end
+  if Lv.gap then Lv.gap.sec = Lv.gap.sec + dt end
+  return 'ok'
+end
+
+--- A fight began: the trip since the last fight ended is counted (same level only).
+function Lv.TripEnd()
+  local g = Lv.gap; Lv.gap = nil
+  local L = db()
+  if not (L and g) then return end
+  if g.level ~= num(NS.val('UnitLevel', 'player')) then return end
+  local r = mvRow(moveDB(L), g.level)
+  r.trips = r.trips + 1; r.tripYd = r.tripYd + math.min(Lv.TRIP_CAP_YD, g.yd); r.tripSec = r.tripSec + g.sec
+end
+
+function Lv.TripStart() Lv.gap = { level = num(NS.val('UnitLevel', 'player')), yd = 0, sec = 0 } end
+
+--- The ticker: C_Timer.After every MOVE_TICK s (never two at once).
+function Lv.StartMoveTicker()
+  if Lv.ticking or type(NS.env.GetUnitSpeed) ~= 'function' then return false end   -- no speed call: no ticker
+  local function go()
+    Lv.ticking = nil
+    pcall(Lv.MoveTick, Lv.MOVE_TICK)
+    Lv.StartMoveTicker()
+  end
+  local ok = NS.callIn('C_Timer', 'After', Lv.MOVE_TICK, go)
+  Lv.ticking = ok or nil
+  return ok
+end
+
+--- E-23's result. trainerRows: { {n = name, l = level} } from E-15, for the riding trainer's level.
+function Lv.E23(trainerRows)
+  local out = { api = { GetUnitSpeed = type(NS.env.GetUnitSpeed) == 'function', IsMounted = type(NS.env.IsMounted) == 'function',
+    GetPlayerAuraBySpellID = NS.has('C_UnitAuras', 'GetPlayerAuraBySpellID'), UnitBuff = type(NS.env.UnitBuff) == 'function' } }
+  for _, row in ipairs(trainerRows or {}) do
+    if type(row.n) == 'string' and row.n:find('Riding', 1, true) and type(row.l) == 'number' then
+      if not out.riding or row.l < out.riding then out.riding = row.l end
+    end
+  end
+  if not out.api.GetUnitSpeed then out.status, out.why = 'fail', 'missing: GetUnitSpeed'; return out end
+  local L = db()
+  local moving, trips = 0, 0
+  if L then
+    for _, C in pairs(L.byClass) do
+      local M = C.move
+      if M then
+        for _, r in pairs(M.byLevel) do moving = moving + r.movingSec; trips = trips + r.trips end
+        if M.firstMounted and (not out.firstMounted or M.firstMounted < out.firstMounted) then out.firstMounted = M.firstMounted end
+        if M.secret then out.secretSpeed = true end
+      end
+    end
+  end
+  out.movingSec, out.trips = moving, trips
+  if trips > 0 then out.status = 'pass' elseif moving > 0 then out.status = 'not yet (moved, but no trip between two fights)'
+  else out.status = 'not yet (no movement seen out of combat)' end
   return out
 end
 

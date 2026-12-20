@@ -136,6 +136,7 @@ function R.RunAll(reason)
     safe('E20', Lv.E20, class, tr)
     safe('E21', Lv.E21)
     safe('E22', Lv.E22)
+    safe('E23', Lv.E23, tr)
   end
   local e17 = safe('E17', C.E17)
   R.RecordStats(e17, class, raceFile, raceID, level, reason)
@@ -418,7 +419,10 @@ function R.OnEvent(_, event, a1, a2, a3)      -- a2 of UNIT_SPELLCAST_SUCCEEDED 
     elseif event == 'PLAYER_REGEN_ENABLED' then pcall(NS.Leveling.FightEnd)
     elseif event == 'UNIT_SPELLCAST_SUCCEEDED' and a1 == 'player' then pcall(NS.Leveling.Cast, a3) end
   end
-  if event == 'PLAYER_LOGIN' then R.loggedIn = true end
+  if event == 'PLAYER_LOGIN' then
+    R.loggedIn = true
+    if NS.Leveling then pcall(NS.Leveling.StartMoveTicker) end   -- E-23 (D-028)
+  end
   -- E-19 (D-026): the talent build is read here, out of combat, never at a fight's start or end
   if NS.Leveling and (event == 'PLAYER_LOGIN' or R.TALENT_EVENTS[event] or event == 'PLAYER_LEVEL_UP') then
     if not NS.plain(NS.val('InCombatLockdown')) then pcall(NS.Leveling.ReadBuild) end

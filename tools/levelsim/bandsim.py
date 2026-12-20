@@ -6,8 +6,9 @@ Runs on the user's PC with the pause and resume script (D-025 point 6). Python 3
 
 What it does: for each class, the ways of playing a band allows (WAYS), each scored by seconds per mob (kill +
 rest + travel + deaths) for 1 and 3 mobs at every level of the band, with gear as an input (weak, typical, good
-weapon or wand). A way goes into the add-on's steps only if it wins at every gear level, and only for a band that
-is calibrated against E-19 (point 3); `verdict` says which and `fit` calibrates. Until then nothing is exported.
+weapon or wand), at three travel distances and pull sizes 1-4, for each way to travel. D-028: sim first, play
+data later. A way goes into the add-on's steps (`export`, label sim) only if it wins at every gear level, distance
+and pull size, and the guides agree; E-19 and E-23 refine the settings later (`fit`).
 
 Labels on every input:
   sim          WoWSims rows: creature health, armor and damage by level (CreatureStatsByLevel); every spell
@@ -38,7 +39,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 CLASSES = ('WARRIOR', 'PALADIN', 'ROGUE', 'HUNTER', 'MAGE', 'WARLOCK', 'PRIEST', 'DRUID', 'SHAMAN')
 BANDS = {1: (1, 9)}
 GEAR = {'weak': 0.75, 'typical': 1.0, 'good': 1.3}          # PLACEHOLDER: weapon or wand DPS x (M5 not built)
-ENEMIES = (1, 3)
+ENEMIES = (1, 2, 3, 4)        # 1 = one enemy; 2-4 = the pull sizes of "several enemies" (D-028 sensitivity range)
+MULTI = (2, 3, 4)
+TRAVEL = {'low': 42.0, 'mid': 84.0, 'high': 168.0}  # PLACEHOLDER range of yards between pulls (D-028 points 2 and 6)
+RUN_YPS = 7.0                 # MODEL: base run speed, yards a second (classic); travel = yards / speed
+# Movement (D-028 points 6 and 7). Speeds, durations, cooldowns, casts and costs come from the WoWSims rows (label sim)
+# where they hold them; the rest is labelled here and checked in game by E-23.
+MOVE_SPELLS = {'ROGUE': {'sprint': 'Sprint'}, 'DRUID': {'dash': 'Dash', 'travel': 'Travel Form'},
+               'MAGE': {'blink': 'Blink'}, 'HUNTER': {'cheetah': 'Aspect of the Cheetah'}, 'SHAMAN': {'wolf': 'Ghost Wolf'}}
+TRAVEL_FORM_PCT = 40          # game: the Travel Form tooltip (classic); its WoWSims row holds no speed aura. E-23 proves it
+MOUNT = {'level': 40, 'pct': 60, 'cast': 3.0}   # PLACEHOLDER: the classic 1.12 riding rule; Forever's level unproven (E-23)
+SPEED_TALENTS = {'PALADIN': 'Pursuit of Justice'}   # passive speed talents on Forever (Feline Swiftness is not in Learn.lua)
+MOVE_TALENTS = {'Pursuit of Justice', 'Improved Ghost Wolf', 'Improved Sprint'}
 WAND_CLASSES = ('MAGE', 'WARLOCK', 'PRIEST')                # D-022
 CLOTH, LEATHER, MAIL = 10, 20, 30                           # PLACEHOLDER armor per level
 
@@ -54,6 +66,8 @@ PH = {
     'mob_swing_s': 2.0,                # a mob's swing time, for Thorns and Lightning Shield charges
     'ooc_regen': lambda spi, L: spi / 5 + 2,  # mana a second out of combat, before drinking
     'rest_mana_pct': 40, 'rest_hp_pct': 50, 'heal_at_pct': 35,
+    'daze_share': 0.3,                 # PLACEHOLDER: share of the way walked near enemies, where Cheetah goes off (daze)
+    'aspect_back_cost': 20,            # PLACEHOLDER: mana of the combat aspect cast again before each pull
     'travel_s': 12.0, 'death_s': 150.0, 'pulls': 10, 'iterations': 8, 'dt': 0.1, 'max_fight': 120.0,
     # fitted by `fit` (D-025): shared by every class in a band: mob_dps_mult (on CreatureStatsByLevel's damage by
     # level), drink_mult, eat_mult, travel_s; per class: dmg_mult (that class's spell and weapon math)
@@ -70,6 +84,7 @@ RULES = ('rage: 7.5 x damage dealt / c and 2.5 x damage taken / c, c = 0.0091107
 
 # ---------------------------------------------------------------------------------------------- inputs
 TALENTS = {}   # {CLASS: talent names}: bought with points, never learned by level
+TALENT_ROWS = {}   # {CLASS: {talent: {tree, tier, max, id}}} (WoWSims talent trees, via Learn.lua)
 
 def read_learn(path=None):
     """{CLASS: {spell: [(id, level), ...]}} from ClassIntel/Data/Learn.lua (generated from WoWSims, label sim)."""
@@ -78,7 +93,11 @@ def read_learn(path=None):
     for cls in CLASSES:
         m = re.search(r'\n  %s = \{(.*?)\n  \},' % cls, txt, re.S)
         if not m: continue
-        talents = set(re.findall(r'\["([^"]+)"\] = \{ tree = ', m.group(1).split('spells = {', 1)[0]))
+        head = m.group(1).split('spells = {', 1)[0]
+        talents = set(re.findall(r'\["([^"]+)"\] = \{ tree = ', head))
+        for tm in re.finditer(r'\["([^"]+)"\] = \{ tree = (\d+), tier = (\d+), col = \d+, max = (\d+), id = (\d+)', head):
+            TALENT_ROWS.setdefault(cls, {})[tm.group(1)] = {'tree': int(tm.group(2)), 'tier': int(tm.group(3)),
+                                                           'max': int(tm.group(4)), 'id': int(tm.group(5))}
         body = m.group(1).split('spells = {', 1)[-1].split('long = {', 1)[0]
         out[cls] = {}
         TALENTS[cls] = talents
@@ -112,7 +131,15 @@ def read_data(root, learn_path=None):
         if m: refs[i] = int(m.group(1))
     prow = LS.parse_spells(src, set(refs.values()))
     rb = {i: prow[j] for i, j in refs.items() if j in prow}
-    d = {'mobs': mobs, 'rb_passive': rb, 'learn': learn, 'talents': {c: set(v) for c, v in TALENTS.items()}, 'rows': rows, 'ls_trig': ls_trig, 'wands': FL.wands(root)}
+    # Food and water (D-028 point 1, label sim): WoWSims's Drink and Food spell rows (A_MOD_POWER_REGEN and A_MOD_REGEN
+    # base points), restoring their base points every 5 seconds (how CMaNGOS handles both auras). The vendor
+    # tiers pair by duration (18, 21, 24, 27, 30, 30 s); a tier is usable from its Drink row's SpellLevel.
+    d0 = {'mobs': mobs, 'rb_passive': rb}
+    d0['rest_tiers'] = rest_tiers(src)
+    d0['moves'] = move_rows(src, learn)
+    d0['curves'] = curves(src, {t['id'] for c in TALENT_ROWS.values() for n, t in c.items() if n in MOVE_TALENTS})
+    d0['talent_rows'] = {c: dict(v) for c, v in TALENT_ROWS.items()}
+    d = {**d0, 'learn': learn, 'talents': {c: set(v) for c, v in TALENTS.items()}, 'rows': rows, 'ls_trig': ls_trig, 'wands': FL.wands(root)}
     return d
 
 def tiny_data():
@@ -152,10 +179,95 @@ def tiny_data():
             elif n == 'Power Word: Shield': add(cls, n, 30, dur=30, effects=[E('E_APPLY_AURA', 40, ppl=4)])
             else: add(cls, n, 20, dur=600)
     mobs = {L: {'hp': 40 + 12 * L, 'armor': 20 * L, 'dps': 2 + 0.6 * L} for L in range(1, 64)}
-    return {'mobs': mobs, 'rows': rows, 'learn': learn, 'talents': {}, 'ls_trig': [], 'wands': [(20, 2, 10.0)], 'rb_passive': {}}
+    return {'mobs': mobs, 'rows': rows, 'learn': learn, 'talents': {}, 'ls_trig': [], 'wands': [(20, 2, 10.0)], 'rb_passive': {},
+            'rest_tiers': [(5, 10.6, 4.2), (15, 26.0, 14.6)]}
+
+def move_rows(src, learn):
+    """{spell id: {pct, dur, cd, cast, cost, cost_pct, leap}} for every rank of the movement spells (label sim)."""
+    out = {}
+    names = {n for c in MOVE_SPELLS.values() for n in c.values()} | {'Cat Form'}
+    for cls, spells in learn.items():
+        for n, ranks in spells.items():
+            if n not in names: continue
+            for i, _ in ranks:
+                m = re.search(r'\n\t\{ID: %d, Name: "[^"]+"([^\n]*)\n\t\tEffects: \[\]Effect\{\n((?:\t\t\t[^\n]*\n)+)\t\t\},?\n?(\t\t[^\n]*)?' % i, src)
+                if not m: continue
+                head, effs, tail = m.group(1), m.group(2), m.group(3) or ''
+                num = lambda pat, txt: float(re.search(pat, txt).group(1)) if re.search(pat, txt) else 0.0
+                sp = re.search(r'Aura: dbcenums\.A_MOD_INCREASE_SPEED, BasePoints: (\d+)', effs)
+                out[i] = {'name': n, 'pct': float(sp.group(1)) if sp else (TRAVEL_FORM_PCT if n == 'Travel Form' else 0.0),
+                          'pct_src': 'sim' if sp else ('game' if n == 'Travel Form' else 'none'),
+                          'dur': max(0.0, num(r'DurationMs: (-?\d+)', head) / 1000.0),
+                          'cd': max(num(r' CooldownMs: (\d+)', head), num(r'CategoryCooldownMs: (\d+)', head)) / 1000.0,
+                          'cast': num(r'CastTimeMs: (\d+)', head) / 1000.0,
+                          'cost': num(r'Cost: (\d+)', tail), 'cost_pct': num(r'CostPct: (\d+)', tail),
+                          'leap': num(r'E_LEAP[^\n]*RadiusMax: (\d+)', effs)}
+    return out
+
+def curves(src, ids):
+    """{talent id: [[value per rank], ...]} from WoWSims's talent curve table (one list per effect)."""
+    out = {}
+    for i in ids:
+        m = re.search(r'\n\t%d:\s+\{(\{[^\n]*\})\},' % i, src)
+        if m: out[i] = [[float(x) for x in g.split(',')] for g in re.findall(r'\{([-\d, ]+)\}', m.group(1))]
+    return out
+
+def talent_ok(D, cls, name, L, spent_in_tree):
+    """A talent can be held at level L only if its tier is open: points = L - 9 in all, and 5 points in its tree
+    for each tier above the first before it (D-028 point 7)."""
+    t = (D.get('talent_rows') or {}).get(cls, {}).get(name)
+    if not t or L < 10: return False
+    return spent_in_tree >= 5 * (t['tier'] - 1) and spent_in_tree + 1 <= L - 9
+
+def build_ok(D, cls, talents, L):
+    """A build fits level L: points = L - 9 in all, no talent past its max rank, and every talent's tier open by the
+    points in its own tree at lower tiers (5 a tier). A talent with no tree row is refused."""
+    rows = (D.get('talent_rows') or {}).get(cls, {})
+    if any(n not in rows or r < 0 or r > rows[n]['max'] for n, r in talents.items()): return False
+    if sum(talents.values()) > max(0, L - 9): return False
+    for n, r in talents.items():
+        if r <= 0: continue
+        t = rows[n]
+        below = sum(rr for m, rr in talents.items() if rows[m]['tree'] == t['tree'] and rows[m]['tier'] < t['tier'])
+        if below < 5 * (t['tier'] - 1): return False
+    return True
+
+def talent_val(D, cls, name, rank, eff_i=0):
+    t = (D.get('talent_rows') or {}).get(cls, {}).get(name)
+    c = (D.get('curves') or {}).get(t['id']) if t else None
+    if not c or rank <= 0: return 0.0
+    row = c[min(eff_i, len(c) - 1)]
+    return row[min(rank, len(row)) - 1]
 
 def load(root, learn=None):
     return tiny_data() if root == ':tiny' else read_data(root, learn)
+
+DRINKS = (430, 431, 432, 1133, 1135, 1137)
+FOODS = (433, 434, 435, 1127, 1129, 1131)
+
+def rest_tiers(src):
+    """[(level, drink a second, food a second)] from the Drink and Food rows, tier by tier."""
+    def row(i, aura):
+        m = re.search(r'\{ID: %d, Name: "(?:Drink|Food)"([^\n]*)\n\t\tEffects: \[\]Effect\{\n((?:\t\t\t[^\n]*\n)+)' % i, src)
+        if not m: return None, None
+        lv = re.search(r'SpellLevel: (\d+)', m.group(1))
+        bp = re.search(r'Aura: dbcenums\.%s, BasePoints: (\d+)' % aura, m.group(2))
+        return (int(lv.group(1)) if lv else None), (int(bp.group(1)) if bp else None)
+    out = []
+    for dr, fo in zip(DRINKS, FOODS):
+        lv, dbp = row(dr, 'A_MOD_POWER_REGEN')
+        _, fbp = row(fo, 'A_MOD_REGEN')
+        if lv and dbp and fbp: out.append((lv, dbp / 5.0, fbp / 5.0))
+    return out
+
+def rest_rates(D, L):
+    """(drink, food) per second at level L: the best tier usable at L (the first tier below its level)."""
+    tiers = D.get('rest_tiers') or []
+    if not tiers: return LS.PH['drink_per_sec'](L), LS.PH['eat_per_sec'](L)     # no rows (old data): placeholder
+    best = tiers[0]
+    for t in tiers:
+        if t[0] <= L: best = t
+    return best[1], best[2]
 
 def rank(D, cls, name, L):
     """The highest rank of a spell learned by level L, or None (label sim)."""
@@ -211,6 +323,10 @@ class Kit:
         self.max_hp = st['basehp'] + min(sta, 20) + max(sta - 20, 0) * 10
         self.max_mana = (st['basemana'] + min(it, 20) + max(it - 20, 0) * 15) if self.res == 'mana' else 0
         self.spi = st['spi']
+        self.base_mana = st['basemana']
+        self.talents = dict(P.get('talents') or {})      # {talent: rank} of the build being scored (band 2 on)
+        if self.talents and not build_ok(D, cls, self.talents, L):
+            raise ValueError('%s level %d cannot hold this talent build yet: %r' % (cls, L, self.talents))
         melee_cls = cls in ('WARRIOR', 'PALADIN', 'ROGUE', 'SHAMAN')
         self.ap = (2 * st['str'] + 3 * L - 20) if cls in ('WARRIOR', 'PALADIN', 'SHAMAN', 'DRUID') else (st['str'] + st['agi'] + 2 * L - 20)
         self.ap = max(0.0, self.ap)
@@ -227,7 +343,7 @@ class Kit:
         self.D = D
         self.sp = {}
         for name in D['learn'].get(cls, {}):
-            if name in D.get('talents', {}).get(cls, ()) and band_of(L) == 1: continue   # band 1: no talents
+            if name in D.get('talents', {}).get(cls, ()) and not self.talents.get(name): continue   # talents only when bought
             r = rank(D, cls, name, L)
             if r: self.sp[name] = r
         self.wand = wand_dps(D, L) * g if cls in WAND_CLASSES else 0.0
@@ -238,6 +354,25 @@ class Kit:
             e = next((pr['effects'][i] for i in sorted(pr['effects'])), None)
             self.rb_ap = LS.eff_value(e, L) if e else 0.0
     def has(self, n): return n in self.sp
+    def move_row(self, name):
+        """The highest rank of a movement spell learned by this level, or None (D-028 point 7)."""
+        best = None
+        for i, lv in self.D['learn'].get(self.cls, {}).get(name, []):
+            r = self.D.get('moves', {}).get(i)
+            if r and lv <= self.L and (best is None or lv >= best[1]): best = (r, lv)
+        return best[0] if best else None
+    def moves(self):
+        """The ways to travel this character has at this level: walk, its class's speed spells, a mount."""
+        out = ['walk']
+        for key, name in MOVE_SPELLS.get(self.cls, {}).items():
+            r = self.move_row(name)
+            if r and (r['pct'] or r['leap']) and (key != 'dash' or self.move_row('Cat Form')): out.append(key)
+        if self.L >= self.P.get('mount_level', MOUNT['level']): out.append('mount')
+        return out
+    def passive_pct(self, mounted=False):
+        """Speed from talents (Pursuit of Justice: movement, then mounted), label sim."""
+        n = SPEED_TALENTS.get(self.cls)
+        return talent_val(self.D, self.cls, n, self.talents.get(n, 0), 1 if mounted else 0) if n else 0.0
     def swing(self, extra_ap=0.0): return (self.wdps + (self.ap + extra_ap) / 14) * self.speed
     def rage_c(self): L = self.L; return 0.0091107836 * L * L + 3.225598133 * L + 4.2652911
 
@@ -544,23 +679,70 @@ def fight(k, way, enemies, rng, hp, mana, keep=None):
     keep = {b: (v - f.t if b not in ('ls_charges', 'thorns_dmg') else v) for b, v in f.buffs.items() if b in Fight.LONG}
     return f.t, f.hp, (f.res if k.res == 'mana' else 0.0), f.hp <= 0, keep
 
-def series(k, way, enemies, rng):
+def travel(k, mv, yards, clock, cds, mana):
+    """Seconds and mana to cover the way to the next pull (D-028 point 6). Speed effects do not stack: the highest
+    counts, as A_MOD_INCREASE_SPEED does; a mount adds Pursuit of Justice's mounted part. cds holds cooldowns."""
+    P = k.P
+    walk_v = RUN_YPS * (1 + k.passive_pct() / 100)
+    walk = yards / walk_v
+    if mv == 'walk': return walk, 0.0
+    if mv == 'mount':
+        v = RUN_YPS * (1 + (MOUNT['pct'] + k.passive_pct(True)) / 100)
+        return P.get('mount_cast', MOUNT['cast']) + yards / v, 0.0
+    r = k.move_row(MOVE_SPELLS[k.cls][mv])
+    cost = r['cost'] + r['cost_pct'] / 100 * k.base_mana
+    if mv == 'dash':
+        cat = k.move_row('Cat Form'); cost += cat['cost_pct'] / 100 * k.base_mana if cat else 0
+    if mv == 'cheetah': cost += P['aspect_back_cost']
+    if k.max_mana and cost > mana: return walk, 0.0              # not the mana for it: walk
+    fast_v = RUN_YPS * (1 + max(k.passive_pct(), r['pct']) / 100)
+    if mv == 'cheetah':                                          # off near enemies, so a hit does not daze
+        near = P['daze_share']
+        return near * yards / walk_v + (1 - near) * yards / fast_v, cost
+    if mv in ('wolf', 'travel'):
+        cast = r['cast']
+        if mv == 'wolf': cast = max(0.0, cast + talent_val(k.D, k.cls, 'Improved Ghost Wolf', k.talents.get('Improved Ghost Wolf', 0)) / 1000)
+        return cast + yards / fast_v, cost
+    if mv in ('sprint', 'dash'):                                 # 15 s of speed, then the cooldown
+        if clock < cds.get(mv, -1e9): return walk, 0.0
+        cds[mv] = clock + r['cd']
+        burst = fast_v * r['dur']
+        t = yards / fast_v if yards <= burst else r['dur'] + (yards - burst) / walk_v
+        return t, cost
+    if mv == 'blink':                                            # a leap each time the cooldown allows
+        t, left, spent = 0.0, yards, 0.0
+        while left > 0:
+            ready = cds.get(mv, -1e9) - clock
+            if ready <= t and (not k.max_mana or spent + cost <= mana):
+                left -= r['leap']; spent += cost; cds[mv] = clock + t + r['cd']
+                continue
+            step = min(left, max(0.0, ready - t) * walk_v) if ready > t and (not k.max_mana or spent + cost <= mana) else left
+            t += step / walk_v; left -= step
+        return t, spent
+    return walk, 0.0
+
+def series(k, way, enemies, rng, mv='walk'):
     """A string of pulls, scored by seconds per mob (kill + rest + travel + deaths)."""
     P = k.P
     hp, mana = k.max_hp, k.max_mana
-    kill = rest = travel = lost = used = 0.0; deaths = killed = 0; keep = {}
+    kill = rest = trav = lost = used = 0.0; deaths = killed = 0; keep = {}; clock = 0.0; cds = {}
+    yards = P.get('travel_yd', TRAVEL['mid'])
     for _ in range(P['pulls']):
         gap = 0.0
         low_m = k.max_mana and mana < k.max_mana * P['rest_mana_pct'] / 100
         if low_m or hp < k.max_hp * P['rest_hp_pct'] / 100:
-            drink = LS.PH['drink_per_sec'](k.L) * P['drink_mult']; eat = LS.PH['eat_per_sec'](k.L) * P['eat_mult']
+            dr, fo = rest_rates(k.D, k.L)
+            drink = dr * P['drink_mult'] + P['ooc_regen'](k.spi, k.L); eat = fo * P['eat_mult']
             r = max((k.max_mana - mana) / drink if k.max_mana else 0, (k.max_hp - hp) / eat)
             rest += r; hp, mana = k.max_hp, k.max_mana; gap += r
-        tr = P['travel_s']; travel += tr; gap += tr
+        tr, tmana = travel(k, mv, yards, clock + gap, cds, mana)
+        if k.max_mana: mana -= tmana
+        trav += tr; gap += tr
         keep = {b: (v - gap if b not in ('ls_charges', 'thorns_dmg') else v) for b, v in keep.items()}
         if k.max_mana: mana = min(k.max_mana, mana + P['ooc_regen'](k.spi, k.L) * tr)
         hp_before, mana_before = hp, mana
         s, hp, mana, died, keep = fight(k, way, enemies, rng, hp, mana, keep)
+        clock += gap + s
         kill += s
         lost += 100 * (hp_before - (0 if died else hp)) / k.max_hp
         if k.max_mana: used += 100 * max(0.0, mana_before - mana) / k.max_mana
@@ -568,21 +750,21 @@ def series(k, way, enemies, rng):
             deaths += 1; hp, mana = k.max_hp, k.max_mana
         else:
             killed += enemies
-    total = kill + rest + travel + deaths * P['death_s']
-    return {'per_mob': total / max(1, killed), 'kill': kill / P['pulls'], 'rest': rest / P['pulls'], 'travel': travel / P['pulls'],
+    total = kill + rest + trav + deaths * P['death_s']
+    return {'per_mob': total / max(1, killed), 'kill': kill / P['pulls'], 'rest': rest / P['pulls'], 'travel': trav / P['pulls'],
             'deaths': deaths / P['pulls'], 'hp_lost': lost / P['pulls'], 'mana_used': used / P['pulls']}
 
 def seed_of(*parts):
     return zlib.crc32('|'.join(str(p) for p in parts).encode())
 
-def score(D, cls, L, key, gear, enemies, levelstats=None, P=None, seed=1):
+def score(D, cls, L, key, gear, enemies, levelstats=None, P=None, seed=1, mv='walk'):
     P = P or PH
     way = dict((w[0], w[2]) for w in WAYS[band_of(L)][cls])[key]
     k = Kit(D, cls, L, gear, levelstats, P)
     keys = ('per_mob', 'kill', 'rest', 'travel', 'deaths', 'hp_lost', 'mana_used')
     acc = dict.fromkeys(keys, 0.0)
     for it in range(P['iterations']):
-        r = series(k, way, enemies, random.Random(seed_of(seed, cls, L, key, gear, enemies, it)))
+        r = series(k, way, enemies, random.Random(seed_of(seed, cls, L, key, gear, enemies, it)), mv)
         for x in keys: acc[x] += r[x] / P['iterations']
     return acc
 
@@ -646,6 +828,7 @@ def e19_rows(path, cls, band):
 def model_at(D, cls, L, key, P, levelstats):
     """The model's kill and rest seconds a pull for one mob (the way the character was most likely played)."""
     P1 = dict(P); P1['pulls'] = 8; P1['iterations'] = 3
+    P1['travel_yd'] = P1['travel_s'] * RUN_YPS        # E-19 trips are seconds walked: the same seconds here
     return score(D, cls, L, key, 'typical', 1, levelstats, P1)
 
 MANA_FREE = ('WARRIOR', 'ROGUE')
@@ -734,6 +917,7 @@ def params_for(calib, band, cls):
     P = dict(PH)
     b = (calib or {}).get(str(band)) or {}
     P.update(b.get('shared') or {})
+    P['travel_scale'] = P['travel_s'] * RUN_YPS / TRAVEL['mid']   # a fitted trip time moves the whole distance range
     c = (b.get('classes') or {}).get(cls)
     if c: P['dmg_mult'] = c['dmg_mult']
     return P, bool(c and c.get('calibrated'))
@@ -749,10 +933,14 @@ def run_task(args):
     P, _ = params_for(calib, band, cls)
     P.update(over or {})
     res = {}
+    moves = Kit(D, cls, L, 'typical', levelstats, P).moves()
     for key, _, _ in WAYS[band][cls]:
         for g in GEAR:
             for e in ENEMIES:
-                res['%s|%s|%d' % (key, g, e)] = score(D, cls, L, key, g, e, levelstats, P, seed)
+                for tk, tv in TRAVEL.items():
+                    for mv in moves:
+                        res['%s|%s|%d|%s|%s' % (key, g, e, tk, mv)] = score(
+                            D, cls, L, key, g, e, levelstats, dict(P, travel_yd=tv * P.get('travel_scale', 1.0)), seed, mv)
     return cls, L, res
 DATA_CACHE = {}
 
@@ -802,9 +990,12 @@ def cmd_run(a, say=print):
     say('band %d done in %.1f s' % (a.band, time.time() - t0))
     return 0
 
+SITS = {'1': (1,), 'multi': MULTI}     # one enemy; several enemies over the pull sizes
+
 def verdict(out, band, calib=None):
-    """Per class and number of mobs: the way that wins at every gear level (and by tie_pct), or 'depends on gear'
-    with each gear's winner, or a tie. Averages seconds per mob over the band's levels."""
+    """Per class and situation (one enemy; several enemies): for each gear level, the way that wins at every
+    travel time and pull size by tie_pct, else no winner for that gear (D-028 point 2). kind 'wins' only when one
+    way wins at every gear level. Seconds per mob are averaged over the band's levels."""
     lo, hi = BANDS[band]
     res = {}
     for cls in CLASSES:
@@ -816,22 +1007,90 @@ def verdict(out, band, calib=None):
         if rows is None: res[cls] = {'missing': True}; continue
         _, cal = params_for(calib, band, cls)
         res[cls] = {'calibrated': cal}
-        for e in ENEMIES:
+        keys = [w[0] for w in WAYS[band][cls]]
+        for sit, sizes in SITS.items():
             per_gear = {}
             for g in GEAR:
-                means = {}
-                for key, _, _ in WAYS[band][cls]:
-                    means[key] = sum(rows[L]['%s|%s|%d' % (key, g, e)]['per_mob'] for L in rows) / len(rows)
-                order = sorted(means, key=means.get)
-                win = order[0]
-                margin = (means[order[1]] - means[win]) / means[order[1]] * 100 if len(order) > 1 else 100
-                per_gear[g] = {'winner': win if margin >= PH['tie_pct'] else None, 'means': means, 'margin_pct': margin}
+                winners, broke, worst = set(), [], 100.0
+                for e in sizes:
+                    for tk in TRAVEL:
+                        means = {key: sum(cell(rows[L], '%s|%s|%d|%s' % (key, g, e, tk))['per_mob'] for L in rows) / len(rows) for key in keys}
+                        order = sorted(means, key=means.get)
+                        margin = (means[order[1]] - means[order[0]]) / means[order[1]] * 100 if len(order) > 1 else 100
+                        w = order[0] if margin >= PH['tie_pct'] else None
+                        winners.add(w); worst = min(worst, margin)
+                        if w is None: broke.append('%d enemies, %s travel: within %.0f%%' % (e, tk, PH['tie_pct']))
+                win = next(iter(winners)) if len(winners) == 1 else None
+                if win is None and len(winners) > 1:
+                    broke.append('the winner changes with travel time or pull size')
+                per_gear[g] = {'winner': win, 'margin_pct': worst, 'broke': broke}
             wins = {v['winner'] for v in per_gear.values()}
             if len(wins) == 1 and None not in wins: kind = 'wins'
-            elif None in wins and len(wins) == 1: kind = 'tie'
+            elif wins == {None}: kind = 'tie'
             else: kind = 'depends on gear'
-            res[cls]['%d' % e] = {'kind': kind, 'winner': next(iter(wins)) if kind == 'wins' else None, 'by_gear': per_gear}
+            res[cls][sit] = {'kind': kind, 'winner': next(iter(wins)) if kind == 'wins' else None, 'by_gear': per_gear}
     return res
+
+def cell(r, k, mv='walk'):
+    """One result: ways are compared walking (D-028 point 6 compares the moves on their own)."""
+    return r[k + '|' + mv] if (k + '|' + mv) in r else r[k]
+
+def load_rows(out, band, cls):
+    lo, hi = BANDS[band]
+    rows = {}
+    for L in range(lo, hi + 1):
+        p = task_path(out, band, cls, L)
+        if not os.path.exists(p): return None
+        rows[L] = json.load(open(p))
+    return rows
+
+def move_verdict(out, band):
+    """Per class and situation: the way to travel that wins against walking and every other move, at every level of
+    the band where it is learned, every fighting way, gear level, pull size and travel distance, by tie_pct. A move
+    that wins at short distances and loses at long ones (or the reverse) 'depends on how far you travel'."""
+    res = {}
+    for cls in CLASSES:
+        rows = load_rows(out, band, cls)
+        if rows is None: res[cls] = {'missing': True}; continue
+        res[cls] = {}
+        for sit, sizes in SITS.items():
+            by_tk, other, have = {}, set(), set()
+            for tk in TRAVEL:
+                wins = set()
+                for L, r in rows.items():
+                    mvs = sorted({k.rsplit('|', 1)[1] for k in r if k.count('|') == 4})
+                    if len(mvs) < 2: continue
+                    have.update(m for m in mvs if m != 'walk')
+                    for key in {k.split('|')[0] for k in r}:
+                        for g in GEAR:
+                            for e in sizes:
+                                pm = {m: r['%s|%s|%d|%s|%s' % (key, g, e, tk, m)]['per_mob'] for m in mvs}
+                                order = sorted(pm, key=pm.get)
+                                margin = (pm[order[1]] - pm[order[0]]) / pm[order[1]] * 100
+                                wins.add(order[0] if margin >= PH['tie_pct'] else None)
+                by_tk[tk] = next(iter(wins)) if len(wins) == 1 else None
+                other |= wins
+            if not have: kind, win = 'none', None
+            elif len(set(by_tk.values())) == 1 and None not in by_tk.values(): kind, win = 'wins', by_tk['low']
+            elif len({w for w in by_tk.values() if w}) > 1 or (any(by_tk.values()) and None in by_tk.values()):
+                kind, win = 'depends on distance', None
+            else: kind, win = 'tie', None
+            res[cls][sit] = {'kind': kind, 'winner': win, 'by_travel': by_tk, 'moves': sorted(have)}
+    return res
+
+MOVE_NAMES = {'walk': 'just walking', 'mount': 'riding a mount', 'sprint': 'Sprint between pulls', 'dash': 'Dash between pulls',
+              'blink': 'Blink on the way', 'cheetah': 'Aspect of the Cheetah (off near enemies)', 'wolf': 'Ghost Wolf between pulls',
+              'travel': 'Travel Form between pulls'}
+
+def move_plain(cls, mv):
+    lines = []
+    for sit, who in (('1', 'one enemy'), ('multi', 'several enemies')):
+        v = mv.get(sit) or {}
+        if v.get('kind') in (None, 'none'): continue
+        if v['kind'] == 'wins': lines.append('%s, %s: %s, at every distance' % (cls, who, MOVE_NAMES[v['winner']]))
+        elif v['kind'] == 'depends on distance': lines.append('%s, %s: depends on how far you travel between pulls' % (cls, who))
+        else: lines.append('%s, %s: no clear winner among %s' % (cls, who, ', '.join(MOVE_NAMES[m] for m in ['walk'] + v['moves'])))
+    return lines
 
 def plain(cls, band, v):
     """One plain line per class and number of mobs, for the report (and later the step). A winner shared by every
@@ -839,10 +1098,10 @@ def plain(cls, band, v):
     names = dict((w[0], w[1]) for w in WAYS[band][cls])
     say_ = lambda w: names[w] if w else 'no clear winner'
     lines = []
-    for e in ENEMIES:
-        x = v.get('%d' % e)
+    for sit in SITS:
+        x = v.get(sit)
         if not x: continue
-        who = 'one enemy' if e == 1 else '%d enemies' % e
+        who = 'one enemy' if sit == '1' else 'several enemies'
         wins = [(g, x['by_gear'][g]['winner']) for g in GEAR if g in x['by_gear']]
         ws = [w for _, w in wins]
         common = max(set(ws), key=ws.count)
@@ -855,15 +1114,124 @@ def plain(cls, band, v):
             lines.append('%s: it depends on your weapon: %s' % (who, '; '.join('with a %s weapon, %s' % (g, say_(w)) for g, w in wins)))
     return lines
 
+# The guides' view per band, class and situation (D-028 point 3): the way of playing that ClassIntel's own starter
+# steps describe, which cite Method or Warcraft Tavern (Data/<Class>Play.lua, starter). Our reading of our own steps,
+# with the step it comes from; None = the guides say nothing that picks one of the ways.
+GUIDE_VIEW = {1: {
+    'WARRIOR': {'1': ('rend', 'tavern', 'Rend on enemies that will live a while; Heroic Strike with rage to spare'),
+                'multi': ('tc', 'tavern', 'Thunder Clap when two or more enemies are on you')},
+    'PALADIN': {'1': ('strike', 'method, tavern', 'Seal on, Judgement, Holy Strike whenever ready'),
+                'multi': ('strike', 'method, tavern', 'the same steps')},
+    'ROGUE': {'1': ('evis3', 'tavern', 'Eviscerate at 3 or more combo points'), 'multi': ('evis3', 'tavern', 'the same steps')},
+    'HUNTER': {'1': ('kite', 'tavern, method', 'Serpent Sting, Arcane Shot, Concussive Shot and step back'),
+               'multi': ('kite', 'tavern, method', 'the same steps')},
+    'MAGE': {'1': ('blast', 'tavern', 'Frostbolt (Fireball before 4), Fire Blast when ready, wand when mana is low'),
+             'multi': ('blast', 'tavern', 'the same steps')},
+    'WARLOCK': {'1': ('dots_wand', 'method, tavern', 'Immolate, Corruption, then Shadow Bolt or your wand'),
+                'multi': ('dots_wand', 'method, tavern', 'the same steps')},
+    'PRIEST': {'1': ('pain_wand', 'method', 'Smite to pull, Shadow Word: Pain, then the wand'),
+               'multi': ('pain_wand', 'method', 'the same steps')},
+    'DRUID': {'1': ('moon', 'tavern, method', 'Wrath to pull, Moonfire, Wrath, melee when mana is low'),
+              'multi': ('moon', 'tavern, method', 'the same steps')},
+    'SHAMAN': {'1': ('bolt', 'tavern', 'Lightning Bolt to pull, Earth Shock, then melee'),
+               'multi': ('bolt', 'tavern', 'the same steps')},
+}}
+
+def guide_check(band, v):
+    """[(class, situation, status, sim way, guide way, guide note)]: status 'show' (sim wins and the guides agree),
+    'disagree' (sim wins, the guides pick another way: the guide step stays, listed for the user's check),
+    'no view' (sim wins, no guide view: not shown), 'no winner' (nothing to show)."""
+    out = []
+    for cls in CLASSES:
+        for sit in SITS:
+            x = (v.get(cls) or {}).get(sit)
+            if not x: continue
+            g = (GUIDE_VIEW.get(band, {}).get(cls) or {}).get(sit)
+            if x['kind'] != 'wins': status = 'no winner'
+            elif not g: status = 'no view'
+            elif g[0] == x['winner']: status = 'show'
+            else: status = 'disagree'
+            out.append((cls, sit, status, x.get('winner'), g and g[0], g and '%s (%s)' % (g[2], g[1])))
+    return out
+
+SIT_TAGS = {'1': ('quest',), 'multi': ('multi',)}
+WAY_SPELLS = {   # the spells a shown sim step needs (any one known shows it, as every step)
+    'rend': ('Rend', 'Heroic Strike'), 'hs': ('Heroic Strike',), 'tc': ('Thunder Clap', 'Rend', 'Heroic Strike'),
+    'seal': ('Seal of Righteousness',), 'judge': ('Judgement',), 'strike': ('Holy Strike', 'Judgement', 'Seal of Righteousness'),
+    'evis5': ('Eviscerate',), 'evis3': ('Eviscerate',), 'auto': ('Auto Shot',), 'arcane': ('Arcane Shot',),
+    'sting': ('Serpent Sting', 'Arcane Shot'), 'kite': ('Concussive Shot', 'Serpent Sting', 'Arcane Shot'),
+    'fireball': ('Fireball',), 'frostbolt': ('Frostbolt',), 'bolt_wand': ('Frostbolt', 'Fireball'), 'blast': ('Fire Blast',),
+    'dots_wand': ('Immolate', 'Corruption'), 'dots_bolt': ('Immolate', 'Corruption'), 'smite': ('Smite',),
+    'pain_wand': ('Shadow Word: Pain',), 'smite_pain': ('Smite', 'Shadow Word: Pain'), 'wrath': ('Wrath',),
+    'moon': ('Moonfire', 'Wrath'), 'wrath_melee': ('Wrath',), 'thorns_melee': ('Thorns',),
+    'melee': ('Rockbiter Weapon', 'Lightning Shield'), 'shock': ('Earth Shock',), 'bolt': ('Lightning Bolt', 'Earth Shock'),
+}
+
+def lua_str(x): return "'" + x.replace('\\', '\\\\').replace("'", "\\'") + "'"
+
+def export_lua(band, checks, pin):
+    """ClassIntel/Data/BandSim.lua: the sim steps that may show (status 'show' only)."""
+    lo, hi = BANDS[band]
+    lines = ['-- ClassIntel / Data / BandSim.lua: GENERATED by tools/levelsim/bandsim.py export (D-028). Do not edit.',
+             '-- The leveling model winner per class and situation, shown in How to play as sim only when it wins at',
+             '-- every gear level, travel distance and pull size, and agrees with the guides. WoWSims Forever %s.' % pin,
+             'local _, CI = ...', 'CI = CI or {}', 'CI.Data = CI.Data or {}', 'CI.Data.BANDSIM = CI.Data.BANDSIM or {}',
+             'CI.Data.BANDSIM[%d] = { lo = %d, hi = %d, steps = {' % (band, lo, hi)]
+    names = {}
+    for cls in CLASSES: names[cls] = dict((w[0], w[1]) for w in WAYS[band][cls])
+    for cls, sit, status, win, gw, note in checks:
+        if status != 'show': continue
+        sp = ', '.join(lua_str(n) for n in WAY_SPELLS[win])
+        tags = ', '.join(lua_str(t) for t in SIT_TAGS[sit])
+        lines.append('  { class = %s, sits = { %s }, spells = { %s }, way = %s },' % (lua_str(cls), tags, sp, lua_str(names[cls][win])))
+    lines += ['} }', '']
+    return '\n'.join(lines)
+
+def cmd_export(a, say=print):
+    calib = json.load(open(a.calib)) if a.calib else None
+    v = verdict(a.out, a.band, calib)
+    checks = guide_check(a.band, v)
+    names = {c: dict((w[0], w[1]) for w in WAYS[a.band][c]) for c in CLASSES}
+    for cls, sit, status, win, gw, note in checks:
+        who = 'one enemy' if sit == '1' else 'several enemies'
+        if status == 'show': say('%-8s %-15s show as sim: %s' % (cls, who, names[cls][win]))
+        elif status == 'disagree': say('%-8s %-15s DISAGREE: sim %s; guides %s -> guide step stays, for your in-game check' % (
+            cls, who, names[cls][win], note))
+        elif status == 'no view': say('%-8s %-15s sim %s; the guides pick no way: not shown' % (cls, who, names[cls][win]))
+        else: say('%-8s %-15s no clear winner across gear, travel and pull size: guide steps stand' % (cls, who))
+    if a.lua:
+        open(a.lua, 'w', encoding='utf-8', newline='\n').write(export_lua(a.band, checks, a.pin or 'pinned'))
+        say('wrote ' + a.lua)
+    LS.save_json(os.path.join(a.out, 'guide_check_band_%02d.json' % a.band), checks)
+    return 0
+
+def compare(old, new):
+    """[(class, situation, old winner or kind, new winner or kind)] for every situation whose result moved (point 4)."""
+    out = []
+    for cls in CLASSES:
+        for sit in SITS:
+            o = ((old.get(cls) or {}).get(sit) or {}); n = ((new.get(cls) or {}).get(sit) or {})
+            ov = o.get('winner') or o.get('kind'); nv = n.get('winner') or n.get('kind')
+            if ov != nv: out.append((cls, sit, ov, nv))
+    return out
+
 def cmd_verdict(a, say=print):
     calib = json.load(open(a.calib)) if a.calib else None
     v = verdict(a.out, a.band, calib)
-    LS.save_json(os.path.join(a.out, 'verdict_band_%02d.json' % a.band), v)
+    vp = os.path.join(a.out, 'verdict_band_%02d.json' % a.band)
+    if a.compare:
+        old = json.load(open(a.compare))
+        moved = compare(old, v)
+        say('moved since %s: %s' % (a.compare, '; '.join('%s %s: %s -> %s' % m for m in moved) or 'nothing'))
+    LS.save_json(vp, v)
+    mv = move_verdict(a.out, a.band)
+    LS.save_json(os.path.join(a.out, 'moves_band_%02d.json' % a.band), mv)
     for cls in CLASSES:
         if v[cls].get('missing'): say('%-8s not run yet' % cls); continue
-        tag = 'calibrated' if v[cls]['calibrated'] else 'NOT calibrated: no sim step (D-025 point 3)'
+        tag = 'calibrated' if v[cls]['calibrated'] else 'not calibrated yet: sim first, play data later (D-028)'
         say('%-8s %s' % (cls, tag))
         for line in plain(cls, a.band, v[cls]): say('    ' + line)
+        for line in move_plain(cls, mv.get(cls, {})): say('    travel: ' + line)
     return 0
 
 NAMES = {'travel_s': 'travel between fights (trips, any class)', 'mob_dps_mult': 'enemy damage by level (fights, any class)',
@@ -908,8 +1276,8 @@ def cmd_estimate(a, say=print):
     t0 = time.time()
     _ = run_task((a.wowsims, a.learn, 'MAGE', hi, a.band, None, None, 1, {}))
     one = time.time() - t0
-    n = sum(len(WAYS[a.band][c]) for c in CLASSES) * len(GEAR) * len(ENEMIES) * (hi - lo + 1)
-    per = one / (len(WAYS[a.band]['MAGE']) * len(GEAR) * len(ENEMIES))
+    n = sum(len(WAYS[a.band][c]) for c in CLASSES) * len(GEAR) * len(ENEMIES) * len(TRAVEL) * (hi - lo + 1)
+    per = one / (len(WAYS[a.band]['MAGE']) * len(GEAR) * len(ENEMIES) * len(TRAVEL))
     total = per * n
     say('band %d: %d scores (%d iterations of %d pulls each); %.2f s a score here' % (a.band, n, PH['iterations'], PH['pulls'], per))
     say('one core: about %.0f s; on %d workers: about %.0f s here; on a Windows PC at low priority about %.0f s'
@@ -928,20 +1296,21 @@ def selftest(say=print):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='cmd', required=True)
-    for name in ('run', 'verdict', 'fit', 'estimate', 'selftest'):
+    for name in ('run', 'verdict', 'fit', 'estimate', 'selftest', 'export'):
         s = sub.add_parser(name)
         s.add_argument('--band', type=int, default=1)
         s.add_argument('--wowsims'); s.add_argument('--learn'); s.add_argument('--levelstats'); s.add_argument('--calib')
         s.add_argument('--out', default='ClassIntel_levelsim'); s.add_argument('--resume', action='store_true')
         s.add_argument('--workers', type=int, default=LS.default_workers()); s.add_argument('--seed', type=int, default=1)
         s.add_argument('--iterations', type=int); s.add_argument('--pulls', type=int)
-        s.add_argument('--e19'); s.add_argument('--classes', nargs='*'); s.add_argument('--normal-priority', action='store_true')
+        s.add_argument('--e19'); s.add_argument('--lua'); s.add_argument('--pin'); s.add_argument('--compare')
+        s.add_argument('--classes', nargs='*'); s.add_argument('--normal-priority', action='store_true')
     a = p.parse_args(argv)
     if a.cmd == 'selftest': return selftest()
     if a.band not in BANDS: raise SystemExit('band %d is not built yet (D-025: 1 = levels 1-9 first)' % a.band)
     if a.cmd in ('run', 'fit', 'estimate') and not a.wowsims: raise SystemExit('--wowsims PATH is needed (or :tiny, invented test data)')
     if a.cmd == 'run' and not a.normal_priority: LS.low_priority()
-    return {'run': cmd_run, 'verdict': cmd_verdict, 'fit': cmd_fit, 'estimate': cmd_estimate}[a.cmd](a)
+    return {'run': cmd_run, 'verdict': cmd_verdict, 'fit': cmd_fit, 'estimate': cmd_estimate, 'export': cmd_export}[a.cmd](a)
 
 if __name__ == '__main__':
     sys.exit(main())

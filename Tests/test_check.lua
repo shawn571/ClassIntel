@@ -1031,3 +1031,93 @@ T.describe('E-22: the ranged slot, for "you don\'t have a wand yet" (D-022)', fu
     T.eq(e.status, 'fail'); T.truthy(e.why:find('GetInventoryItemID', 1, true))
   end)
 end)
+
+T.describe('E-23: movement out of combat (D-028)', function()
+  local function probe(opts)
+    local W = F.new(opts or { level = 20 })
+    local t, speed, run, mounted, buff = 100, 0, 7, false, nil
+    W.env.GetTime = function() return t end
+    W.env.GetUnitSpeed = function() return speed, run end
+    W.env.IsMounted = function() return mounted end
+    W.env.UnitHealth = function() return 300 end
+    W.env.UnitHealthMax = function() return 300 end
+    W.env.UnitPower = function() return 400 end
+    W.env.UnitPowerMax = function() return 400 end
+    W.env.C_UnitAuras = { GetPlayerAuraBySpellID = function(id) if id == buff then return { spellId = id } end return nil end }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    W:fire('PLAYER_LOGIN'); W:flush()                       -- the login run makes the saved table
+    W.env.ClassIntelCheckDB.leveling.byClass.PALADIN = nil   -- forget the ticks the flush ran
+    return W, NS, function(o) speed = o.speed or speed; run = o.run or run; if o.mounted ~= nil then mounted = o.mounted end
+      if o.buff ~= nil then buff = o.buff or nil end; t = o.t or t end
+  end
+  local function row(W, lv) return W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.move.byLevel[tostring(lv or 20)] end
+  T.it('a ticker starts at login only when GetUnitSpeed exists, and never twice', function()
+    local W, NS = probe()
+    T.truthy(NS.Leveling.ticking); T.eq(NS.Leveling.StartMoveTicker(), false)
+    local W2 = F.new({ level = 20 }); local NS2 = F.load(W2, 'ClassIntelCheck', root); W2:fire('PLAYER_LOGIN')
+    T.isnil(NS2.Leveling.ticking); T.eq(NS2.Leveling.E23().status, 'fail'); T.truthy(NS2.Leveling.E23().why:find('GetUnitSpeed', 1, true))
+  end)
+  T.it('out of combat: seconds, seconds moving and yards; standing still adds no yards', function()
+    local W, NS, set = probe()
+    set({ speed = 7 }); NS.Leveling.MoveTick(1); NS.Leveling.MoveTick(1)
+    set({ speed = 0 }); NS.Leveling.MoveTick(1)
+    local r = row(W)
+    T.eq(r.sec, 3); T.eq(r.movingSec, 2); T.eq(r.yards, 14)
+  end)
+  T.it('nothing is counted in a fight', function()
+    local W, NS, set = probe()
+    set({ speed = 7 }); W:fire('PLAYER_REGEN_DISABLED')
+    T.eq(NS.Leveling.MoveTick(1), 'fight')
+    W.env.UnitAffectingCombat = function() return true end
+    W:fire('PLAYER_REGEN_ENABLED')
+    T.eq(NS.Leveling.MoveTick(1), 'combat')
+  end)
+  T.it('a trip: yards and seconds from one fight\'s end to the next pull, capped', function()
+    local W, NS, set = probe()
+    W:fire('PLAYER_REGEN_DISABLED'); W:fire('PLAYER_REGEN_ENABLED')
+    set({ speed = 7 }); for _ = 1, 12 do NS.Leveling.MoveTick(1) end
+    set({ speed = 0 }); for _ = 1, 3 do NS.Leveling.MoveTick(1) end
+    W:fire('PLAYER_REGEN_DISABLED')
+    local r = row(W)
+    T.eq(r.trips, 1); T.eq(r.tripYd, 84); T.eq(r.tripSec, 15)
+    W:fire('PLAYER_REGEN_ENABLED')
+    set({ speed = 7 }); for _ = 1, 100 do NS.Leveling.MoveTick(1) end
+    W:fire('PLAYER_REGEN_DISABLED')
+    T.eq(r.trips, 2); T.eq(r.tripYd, 84 + NS.Leveling.TRIP_CAP_YD, 'a long break is capped')
+    T.eq(NS.Leveling.E23().status, 'pass')
+  end)
+  T.it('speed buffs: the run speed in %, Sprint by its spell ID, and the first level on a mount', function()
+    local W, NS, set = probe()
+    set({ speed = 10.5, run = 10.5, buff = 2983 }); NS.Leveling.MoveTick(1)
+    set({ speed = 11.2, run = 11.2, mounted = true, buff = false }); NS.Leveling.MoveTick(1)
+    local M = W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.move
+    T.eq(M.speeds['150'], 1); T.eq(M.speeds['160m'], 1); T.eq(M.buffs.Sprint, 1); T.eq(M.firstMounted, 20)
+    T.eq(row(W).mountedSec, 1)
+    T.eq(NS.Leveling.E23().firstMounted, 20)
+  end)
+  T.it('bounded: at most SPEED_KEYS_MAX run speeds', function()
+    local W, NS, set = probe()
+    for i = 1, NS.Leveling.SPEED_KEYS_MAX + 10 do set({ speed = 7 + i / 10, run = 7 + i / 10 }); NS.Leveling.MoveTick(1) end
+    local n = 0; for _ in pairs(W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.move.speeds) do n = n + 1 end
+    T.eq(n, NS.Leveling.SPEED_KEYS_MAX)
+  end)
+  T.it('a secret speed is never used', function()
+    local W, NS, set = probe()
+    W.env.issecretvalue = function(v) return v == 9 end
+    set({ speed = 9 }); T.eq(NS.Leveling.MoveTick(1), 'secret')
+    T.eq(NS.Leveling.E23().secretSpeed, true)
+  end)
+  T.it('the riding trainer\'s level from a trainer row, the lowest one', function()
+    local _, NS = probe()
+    local e = NS.Leveling.E23({ { n = 'Apprentice Riding', l = 40 }, { n = 'Journeyman Riding', l = 60 }, { n = 'Sprint', l = 10 } })
+    T.eq(e.riding, 40)
+  end)
+  T.it('cost: a tick stays small in the test client', function()
+    local _, NS, set = probe()
+    set({ speed = 7 })
+    local t0 = os.clock()
+    for _ = 1, 5000 do NS.Leveling.MoveTick(1) end
+    local per = (os.clock() - t0) / 5000
+    T.truthy(per < 0.001, string.format('%.4f ms a tick', per * 1000))
+  end)
+end)

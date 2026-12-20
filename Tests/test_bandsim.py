@@ -128,11 +128,13 @@ try:
             res = {}
             for i, key in enumerate(keys):
                 for g in B.GEAR:
-                    for n in (1, 3):
-                        base = 20.0 + i * 5                                   # the first way wins by default
-                        if cls == 'SHAMAN' and n == 1 and g == 'good' and i == 1: base = 10.0   # gear changes it
-                        if cls == 'MAGE' and n == 3: base = 20.0 + i * 0.1     # under tie_pct
-                        res['%s|%s|%d' % (key, g, n)] = {'per_mob': base}
+                    for n in B.ENEMIES:
+                        for tk in B.TRAVEL:
+                            base = 20.0 + i * 5                                   # the first way wins by default
+                            if cls == 'SHAMAN' and n == 1 and g == 'good' and i == 1: base = 10.0   # gear changes it
+                            if cls == 'MAGE' and n == 3: base = 20.0 + i * 0.1     # under tie_pct at one pull size
+                            if cls == 'PRIEST' and n == 1 and tk == 'high' and i == 1: base = 10.0   # travel flips it
+                            res['%s|%s|%d|%s|walk' % (key, g, n, tk)] = {'per_mob': base}
             json.dump(res, open(os.path.join(v, '%s_%02d.json' % (cls, L)), 'w'))
     V = B.verdict(os.path.dirname(v), 1)
     check('verdict: a way that wins at every gear level wins', V['WARRIOR']['1']['kind'] == 'wins' and V['WARRIOR']['1']['winner'] == 'hs', V['WARRIOR']['1']['kind'])
@@ -148,8 +150,11 @@ try:
     two_tie = {'1': {'kind': 'depends on gear', 'by_gear': {'weak': {'winner': None}, 'typical': {'winner': None}, 'good': {'winner': 'tc'}}}}
     check('mostly no clear winner, one gear level with one', B.plain('WARRIOR', 1, two_tie)[0]
           == 'one enemy: no clear winner, except with a good weapon: Thunder Clap with several enemies, Rend, Heroic Strike')
-    check('verdict: closer than tie_pct is no clear winner', V['MAGE']['3']['kind'] == 'tie' and 'no clear winner' in B.plain('MAGE', 1, V['MAGE'])[1])
-    check('verdict: uncalibrated without a calib file (no sim step, D-025 point 3)', not any(V[c]['calibrated'] for c in B.CLASSES))
+    check('verdict: closer than tie_pct at one pull size is no clear winner for several enemies', V['MAGE']['multi']['kind'] == 'tie'
+          and 'no clear winner' in B.plain('MAGE', 1, V['MAGE'])[1] and V['MAGE']['1']['kind'] == 'wins')
+    check('D-028: a winner that flips at one travel distance is no clear winner', V['PRIEST']['1']['kind'] == 'tie'
+          and any('changes with travel' in b for b in V['PRIEST']['1']['by_gear']['typical']['broke']), V['PRIEST']['1'])
+    check('verdict: uncalibrated without a calib file (D-028: sim first)', not any(V[c]['calibrated'] for c in B.CLASSES))
     cal = {'1': {'shared': {'travel_s': 12}, 'classes': {'WARRIOR': {'dmg_mult': 1, 'calibrated': True}}}}
     check('verdict: calibrated only for the class the fit passed', B.verdict(os.path.dirname(v), 1, cal)['WARRIOR']['calibrated']
           and not B.verdict(os.path.dirname(v), 1, cal)['ROGUE']['calibrated'])
@@ -181,7 +186,7 @@ ClassIntelCheckDB = {
           and rows[4]['travel'] == 15 and rows[4]['deaths'] == 0.05 and rows[4]['hp_lost'] == 30 and rows[4]['hp_fights'] == 18, rows[4])
     check('E-19 rows: none for a class with no data', B.e19_rows(p, 'ROGUE', 1) == {})
     # invented E-19 data from known settings: shared enemy damage x1.5 and drinking x0.6; Mage damage x0.6, Warrior x1.3
-    truth = dict(B.PH, mob_dps_mult=1.5, drink_mult=0.6, eat_mult=0.6, travel_s=20.0)
+    truth = dict(B.PH, mob_dps_mult=1.5, drink_mult=0.6, eat_mult=2.4, travel_s=20.0)   # food fast enough that mana sets the Mage's rests
     def obs_for(cls, key, g, levels=(3, 5, 7), fights=20):
         out = {}
         for L in levels:
@@ -242,7 +247,126 @@ ClassIntelCheckDB = {
     check('ps1: -Band, -Workers (cores - 2), -Resume, -Out, -E19',
           all(x in code for x in ('[int]$Band', 'ProcessorCount - 2', '[switch]$Resume', '[string]$Out', '[string]$E19')))
     sh = open(os.path.join(ROOT, 'tools', 'levelsim', 'run_band.sh'), encoding='utf-8').read()
-    check('sh: the same steps as the ps1', all(x in sh for x in ('selftest', 'fit --band', 'run --band', 'verdict --band', '--resume')))
+    check('sh: the same steps as the ps1', all(x in sh for x in ('selftest', 'fit --band', 'run --band', 'verdict --band', '--resume', 'export --band')))
+    check('ps1: the guide check and export step (D-028), into the results folder', 'export --band $Band --out $Out --lua $lua' in code)
+    # ---- D-028 point 1: food and water from the Drink and Food rows
+    src = ('\n\t{ID: 430, Name: "Drink", SpellLevel: 5, DurationMs: 18000,\n\t\tEffects: []Effect{\n\t\t\t{ID: 1, Type: dbcenums.E_APPLY_AURA, Aura: dbcenums.A_MOD_POWER_REGEN, BasePoints: 53},\n\t\t},\n'
+           '\n\t{ID: 433, Name: "Food", SpellLevel: 5, DurationMs: 18000,\n\t\tEffects: []Effect{\n\t\t\t{ID: 2, Type: dbcenums.E_APPLY_AURA, Aura: dbcenums.A_MOD_REGEN, BasePoints: 21},\n\t\t},\n')
+    check('rest tiers: base points restored every 5 s, from the Drink and Food rows', B.rest_tiers(src) == [(5, 10.6, 4.2)], B.rest_tiers(src))
+    check('rest rates: the first tier below its own level, then the best tier usable',
+          B.rest_rates(D, 3) == (10.6, 4.2) and B.rest_rates(D, 14) == (10.6, 4.2) and B.rest_rates(D, 15) == (26.0, 14.6))
+    check('rest rates: the placeholder only when the data has no tiers', B.rest_rates(dict(D, rest_tiers=[]), 5) == (B.LS.PH['drink_per_sec'](5), B.LS.PH['eat_per_sec'](5)))
+
+    # ---- D-028 point 3: the guide check, export and point 4's compare
+    fake = {c: {'1': {'kind': 'tie', 'winner': None}, 'multi': {'kind': 'tie', 'winner': None}} for c in B.CLASSES}
+    fake['WARRIOR']['1'] = {'kind': 'wins', 'winner': 'rend'}          # the guides pick Rend: shown
+    fake['PALADIN']['1'] = {'kind': 'wins', 'winner': 'judge'}         # the guides pick Holy Strike: kept, listed
+    gc = {(c, s_): st for c, s_, st, *_ in B.guide_check(1, fake)}
+    check('guide check: a sim winner the guides agree with is shown', gc[('WARRIOR', '1')] == 'show')
+    check('guide check: a disagreement keeps the guide step and is listed', gc[('PALADIN', '1')] == 'disagree')
+    check('guide check: no winner shows nothing', gc[('ROGUE', '1')] == 'no winner')
+    lua = B.export_lua(1, B.guide_check(1, fake), 'abc1234')
+    check('export: only shown steps, labelled with the pin', "class = 'WARRIOR'" in lua and "'PALADIN'" not in lua and 'abc1234' in lua
+          and "sits = { 'quest' }" in lua)
+    moved = B.compare(fake, dict(fake, WARRIOR={'1': {'kind': 'tie', 'winner': None}, 'multi': fake['WARRIOR']['multi']}))
+    check('compare: what moved since the last run is listed', moved == [('WARRIOR', '1', 'rend', 'tie')], moved)
+
+    # ---- D-028 points 6-8: movement
+    M = B.tiny_data()
+    def mv_row(name, pct=0, dur=0, cd=0, cast=0, cost=0, cost_pct=0, leap=0):
+        return {'name': name, 'pct': pct, 'pct_src': 'sim', 'dur': dur, 'cd': cd, 'cast': cast, 'cost': cost, 'cost_pct': cost_pct, 'leap': leap}
+    M['moves'] = {9001: mv_row('Sprint', 50, 15, 300), 9011: mv_row('Sprint', 60, 15, 300), 9002: mv_row('Aspect of the Cheetah', 30, cost=40),
+                  9003: mv_row('Blink', cd=15, cost_pct=35, leap=20), 9004: mv_row('Ghost Wolf', 40, cast=3, cost=100),
+                  9005: mv_row('Travel Form', 40, cost_pct=20), 9006: mv_row('Dash', 50, 15, 300), 9007: mv_row('Cat Form', cost_pct=55)}
+    M['learn']['ROGUE']['Sprint'] = [(9001, 10), (9011, 34)]
+    M['learn']['HUNTER']['Aspect of the Cheetah'] = [(9002, 20)]
+    M['learn']['MAGE']['Blink'] = [(9003, 20)]
+    M['learn']['SHAMAN']['Ghost Wolf'] = [(9004, 20)]
+    M['learn']['DRUID'].update({'Travel Form': [(9005, 30)], 'Dash': [(9006, 26)], 'Cat Form': [(9007, 20)]})
+    M['talent_rows'] = {'PALADIN': {'A': {'tree': 3, 'tier': 1, 'max': 5, 'id': 1}, 'B': {'tree': 3, 'tier': 2, 'max': 5, 'id': 2},
+                                    'Pursuit of Justice': {'tree': 3, 'tier': 3, 'max': 2, 'id': 26022}},
+                        'SHAMAN': {'Improved Ghost Wolf': {'tree': 2, 'tier': 1, 'max': 2, 'id': 16262}}}
+    M['curves'] = {26022: [[8.0, 15.0], [8.0, 15.0]], 16262: [[-1000.0, -3000.0]]}
+    poj = {'A': 5, 'B': 5, 'Pursuit of Justice': 1}
+    Pp = lambda **kw: dict(B.PH, **kw)
+    # availability (point 7)
+    check('Sprint is not there a level before its learn level', 'sprint' not in B.Kit(M, 'ROGUE', 9).moves() and 'sprint' in B.Kit(M, 'ROGUE', 10).moves())
+    check('rank by rank: Sprint is 50% at 33 and 60% at 34', B.Kit(M, 'ROGUE', 33).move_row('Sprint')['pct'] == 50 and B.Kit(M, 'ROGUE', 34).move_row('Sprint')['pct'] == 60)
+    check('Blink, Cheetah, Ghost Wolf from 20; Travel Form from 30; Dash only with Cat Form',
+          'blink' not in B.Kit(M, 'MAGE', 19).moves() and 'blink' in B.Kit(M, 'MAGE', 20).moves()
+          and 'cheetah' in B.Kit(M, 'HUNTER', 20).moves() and 'wolf' in B.Kit(M, 'SHAMAN', 20).moves()
+          and 'travel' not in B.Kit(M, 'DRUID', 29).moves() and 'dash' in B.Kit(M, 'DRUID', 26).moves()
+          and 'dash' not in B.Kit(dict(M, learn=dict(M['learn'], DRUID={k: v for k, v in M['learn']['DRUID'].items() if k != 'Cat Form'})), 'DRUID', 26).moves())
+    check('a talent tier opens with 5 points a tier in its tree, and points = level - 9',
+          B.build_ok(M, 'PALADIN', poj, 20) and not B.build_ok(M, 'PALADIN', poj, 19)
+          and not B.build_ok(M, 'PALADIN', {'A': 5, 'B': 4, 'Pursuit of Justice': 1}, 40)
+          and not B.build_ok(M, 'PALADIN', {'Pursuit of Justice': 3, 'A': 5, 'B': 5}, 40))
+    try:
+        B.Kit(M, 'PALADIN', 19, P=Pp(talents=poj)); held = True
+    except ValueError:
+        held = False
+    check('Pursuit of Justice cannot be scored a level before its tier opens', not held)
+    for cls in B.CLASSES:
+        if 'mount' in B.Kit(M, cls, 39).moves() or 'mount' not in B.Kit(M, cls, 40).moves(): check('mount at the riding level: ' + cls, False)
+    check('the mount level is one switch for every class', all('mount' in B.Kit(M, c, 30, P=Pp(mount_level=30)).moves()
+          and 'mount' not in B.Kit(M, c, 29, P=Pp(mount_level=30)).moves() for c in B.CLASSES))
+    # what each move does (point 6)
+    k = B.Kit(M, 'ROGUE', 20)
+    check('walking: yards / 7 yards a second', abs(B.travel(k, 'walk', 84, 0, {}, 0)[0] - 12.0) < 1e-9)
+    cds = {}
+    t1 = B.travel(k, 'sprint', 84, 0, cds, 0)[0]; t2 = B.travel(k, 'sprint', 84, 100, cds, 0)[0]; t3 = B.travel(k, 'sprint', 84, 301, cds, 0)[0]
+    check('Sprint: 50% faster for 15 s, then not again until the cooldown is up', abs(t1 - 8.0) < 1e-9 and abs(t2 - 12.0) < 1e-9 and abs(t3 - 8.0) < 1e-9, (t1, t2, t3))
+    check('Sprint past its 15 s: the rest of the way is walked', abs(B.travel(k, 'sprint', 210, 0, {}, 0)[0] - (15 + (210 - 157.5) / 7)) < 1e-9)
+    kh = B.Kit(M, 'HUNTER', 20)
+    near = B.travel(kh, 'cheetah', 84, 0, {}, kh.max_mana)
+    all_near = B.travel(B.Kit(M, 'HUNTER', 20, P=Pp(daze_share=1.0)), 'cheetah', 84, 0, {}, kh.max_mana)
+    check('Cheetah: off near enemies (daze), faster elsewhere, and costs mana', abs(near[0] - (0.3 * 12 + 0.7 * 84 / 9.1)) < 1e-9 and near[1] == 40 + B.PH['aspect_back_cost'])
+    check('Cheetah\'s daze case: all the way near enemies saves nothing and still costs mana', abs(all_near[0] - 12.0) < 1e-9 and all_near[1] > 0)
+    check('not the mana for a speed spell: walk', B.travel(kh, 'cheetah', 84, 0, {}, 10) == (12.0, 0.0))
+    ks = B.Kit(M, 'SHAMAN', 20)
+    w0 = B.travel(ks, 'wolf', 84, 0, {}, ks.max_mana)[0]
+    w2 = B.travel(B.Kit(M, 'SHAMAN', 20, P=Pp(talents={'Improved Ghost Wolf': 2})), 'wolf', 84, 0, {}, ks.max_mana)[0]
+    check('Ghost Wolf: the 3 s cast stands still; Improved Ghost Wolf takes it off', abs(w0 - (3 + 84 / 9.8)) < 1e-9 and abs(w2 - 84 / 9.8) < 1e-9, (w0, w2))
+    km = B.Kit(M, 'MAGE', 20)
+    b1 = B.travel(km, 'blink', 84, 0, {}, km.max_mana)
+    check('Blink: 20 yards a leap, 35% of base mana each', abs(b1[0] - 64 / 7) < 1e-9 and abs(b1[1] - 0.35 * km.base_mana) < 1e-9, b1)
+    b2 = B.travel(km, 'blink', 210, 0, {}, 10 * km.base_mana)
+    check('Blink again each time its 15 s cooldown is up on a long way', abs(b2[1] - 2 * 0.35 * km.base_mana) < 1e-9, b2)
+    kp = B.Kit(M, 'PALADIN', 20, P=Pp(talents=poj))
+    check('Pursuit of Justice rank 1: 8% faster walking', abs(B.travel(kp, 'walk', 84, 0, {}, 0)[0] - 84 / 7.56) < 1e-9)
+    kp40 = B.Kit(M, 'PALADIN', 40, P=Pp(talents=poj)); k40 = B.Kit(M, 'PALADIN', 40)
+    check('a mount: its cast, then 60% faster, plus Pursuit of Justice\'s mounted part',
+          abs(B.travel(k40, 'mount', 84, 0, {}, 0)[0] - (3 + 84 / 11.2)) < 1e-9 and abs(B.travel(kp40, 'mount', 84, 0, {}, 0)[0] - (3 + 84 / 11.76)) < 1e-9)
+    kr = B.Kit(M, 'ROGUE', 20)
+    a_ = B.series(kr, B.w_rogue(3), 1, random.Random(5), 'walk'); b_ = B.series(kr, B.w_rogue(3), 1, random.Random(5), 'sprint')
+    check('a speed effect lowers seconds per mob only through travel', a_['kill'] == b_['kill'] and a_['rest'] == b_['rest']
+          and a_['deaths'] == b_['deaths'] and b_['travel'] < a_['travel'] and b_['per_mob'] < a_['per_mob'], (a_, b_))
+    k20 = B.Kit(M, 'PALADIN', 20)
+    a_ = B.series(k20, B.w_paladin_strike, 1, random.Random(5)); b_ = B.series(kp, B.w_paladin_strike, 1, random.Random(5))
+    check('Pursuit of Justice changes the kill time not at all, and the travel time down', a_['kill'] == b_['kill'] and b_['travel'] < a_['travel'], (a_, b_))
+    check('a fitted trip time scales the whole distance range', abs(B.params_for({'1': {'shared': {'travel_s': 24.0}}}, 1, 'ROGUE')[0]['travel_scale'] - 2.0) < 1e-9)
+    # the move verdict (point 6: across the distance range)
+    mvdir = os.path.join(tmp, 'mv', 'band_01'); os.makedirs(mvdir)
+    for cls in B.CLASSES:
+        for L in range(1, 10):
+            res = {}
+            for key in [x[0] for x in B.WAYS[1][cls]]:
+                for g in B.GEAR:
+                    for n in B.ENEMIES:
+                        for tk in B.TRAVEL:
+                            res['%s|%s|%d|%s|walk' % (key, g, n, tk)] = {'per_mob': 30.0}
+                            if cls == 'ROGUE': res['%s|%s|%d|%s|sprint' % (key, g, n, tk)] = {'per_mob': 25.0}
+                            if cls == 'DRUID': res['%s|%s|%d|%s|travel' % (key, g, n, tk)] = {'per_mob': 25.0 if tk == 'high' else 31.0}
+                            if cls == 'MAGE' and L >= 5: res['%s|%s|%d|%s|blink' % (key, g, n, tk)] = {'per_mob': 29.5}
+            json.dump(res, open(os.path.join(mvdir, '%s_%02d.json' % (cls, L)), 'w'))
+    MV = B.move_verdict(os.path.dirname(mvdir), 1)
+    check('move verdict: a move that wins at every distance wins', MV['ROGUE']['1']['kind'] == 'wins' and MV['ROGUE']['1']['winner'] == 'sprint')
+    check('move verdict: a move that wins far but loses near "depends on how far you travel between pulls"',
+          MV['DRUID']['1']['kind'] == 'depends on distance' and 'depends on how far you travel between pulls' in B.move_plain('DRUID', MV['DRUID'])[0])
+    check('move verdict: within tie_pct of walking is no clear winner, and only levels that have the move count',
+          MV['MAGE']['1']['kind'] == 'tie' and MV['MAGE']['1']['moves'] == ['blink'])
+    check('move verdict: a class with nothing but walking says nothing', MV['WARRIOR']['1']['kind'] == 'none' and B.move_plain('WARRIOR', MV['WARRIOR']) == [])
+    check('the fighting-way verdict reads the walking rows', B.verdict(os.path.dirname(mvdir), 1)['ROGUE']['1']['kind'] == 'tie')
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

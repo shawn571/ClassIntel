@@ -194,7 +194,7 @@ function Pl.Build(m, mode)
     out.kind = (sp.state == 'below10' or level < 10) and 'starter' or 'nospec'
   end
   local stepMode = sit
-  local steps = def and def.steps or data.starter
+  local steps = Pl.WithBand(def and def.steps or data.starter, p.class, level)
   local Id = CI.Ideal
   if def and Id then                                               -- D-019: the ideal for the level
     local r = Id.Compute(m, def, p.class, sp.key, stepMode, out.variant, ctx.extras)
@@ -230,6 +230,29 @@ function Pl.Build(m, mode)
     if uses and G.HasWand() == false then out.noWand = true end
   end
   out.state = 'list'
+  return out
+end
+
+--- D-028: the leveling model's winner (Data/BandSim.lua, made by tools/levelsim/bandsim.py export) goes first, as a
+--- sim step for its situations, only for the level band it was run for. bandsim exports only a winner that held
+--- at every gear level, travel distance and pull size, and that the guides agree with; the rest stays guide steps.
+function Pl.WithBand(steps, class, level)
+  local B = CI.Data.BANDSIM
+  if type(B) ~= 'table' or not level then return steps end
+  local L = CI.L
+  local out
+  for _, b in pairs(B) do
+    if type(b) == 'table' and level >= (b.lo or 99) and level <= (b.hi or 0) then
+      for _, st in ipairs(b.steps or {}) do
+        if st.class == class then
+          out = out or {}
+          out[#out + 1] = { sits = st.sits, spells = st.spells, text = string.format(L.PLAY_BAND_SIM, st.way), source = 'sim', band = true }
+        end
+      end
+    end
+  end
+  if not out then return steps end
+  for _, st in ipairs(steps or {}) do out[#out + 1] = st end
   return out
 end
 

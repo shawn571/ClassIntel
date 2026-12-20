@@ -49,10 +49,14 @@ if ($E19) {
 }
 $cal = @(); if (Test-Path $calib) { $cal = @("--calib", $calib) }
 $extra = @(); if ($Resume) { $extra = @("--resume") }
-Step "4. band $Band run (every class, every way, 3 gear levels, 1 and 3 enemies)" {
+Step "4. band $Band run (every class and way, 3 gear levels, 1-4 enemies, 3 travel distances, each way to travel)" {
   python -I tools\levelsim\bandsim.py run --band $Band --wowsims $ws --levelstats $csv --workers $Workers --out $Out @cal @extra
 }
 Step "5. band $Band verdict" { python -I tools\levelsim\bandsim.py verdict --band $Band --out $Out @cal }
+$lua = Join-Path $Out "BandSim.lua"
+Step "6. band $Band guide check and export (D-028)" {
+  python -I tools\levelsim\bandsim.py export --band $Band --out $Out --lua $lua --pin 784897e @cal
+}
 Write-Host ""
 Write-Host "done ($failed step(s) failed): send $results"
 Read-Host "Press Enter to close this window"

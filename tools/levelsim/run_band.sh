@@ -27,4 +27,5 @@ step "2. selftest" python3 -I tools/levelsim/bandsim.py selftest
 [ -n "$E19" ] && step "3. fit band $BAND to your leveling data (E-19)" python3 -I tools/levelsim/bandsim.py fit --band "$BAND" --wowsims "$WS" --levelstats "$CSV" --e19 "$E19" --out "$OUTDIR"
 step "4. band $BAND run" python3 -I tools/levelsim/bandsim.py run --band "$BAND" --wowsims "$WS" --levelstats "$CSV" --workers "$WK" --out "$OUTDIR" $(cal) $RESUME
 step "5. band $BAND verdict" python3 -I tools/levelsim/bandsim.py verdict --band "$BAND" --out "$OUTDIR" $(cal)
+step "6. band $BAND guide check and export (D-028)" python3 -I tools/levelsim/bandsim.py export --band "$BAND" --out "$OUTDIR" --lua "$OUTDIR/BandSim.lua" --pin 784897e $(cal)
 echo "done ($FAILED step(s) failed): send $RES"

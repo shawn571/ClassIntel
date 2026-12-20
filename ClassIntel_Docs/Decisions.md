@@ -632,3 +632,44 @@ Usual rules: regression tests, code audit, package blocks, compact reports, one-
 - **Bounds:** at most 8 builds per class and band; the build used longest ago goes, with its rows. Level rows are fixed counters, the recent-fights log is capped at 30, and spells cast are capped at 60 IDs per level.
 - **Cost:** in the test client, a fight costs about 0.05 ms, and 3,000 more fights at one level and build add nothing to the saved data. Both are tests. A test client is not the game, so the in-game cost is not measured.
 - **Order:** part 1 is this probe change (0.3.16-m3). Part 2 is the band 2 model and the comparison steps.
+
+## D-028 (2026-12-20): sim first, play data later; movement in the leveling model
+
+The user's words:
+
+"Change to D-025 point 3: sim first, play data later. Band results may reach How to play now, labelled "sim", under these rules:
+
+1. Source what the game data gives: water and food restore rates by level from item data (the WoWSims item DB or CMaNGOS item and spell rows), replacing the placeholder `drink_per_sec` and `eat_per_sec`. Mob damage stays on CreatureStatsByLevel with multiplier 1.0 until E-19 says otherwise.
+2. Assumptions get a sensitivity check: travel time per mob and pull size. Run each band at low, middle and high values. A winner counts only if it wins across that range and at every gear level; otherwise "no clear winner", and the guide steps stand.
+3. Guide check before showing: per D-026, compare each sim winner with Method and Warcraft Tavern for that band. Agree: show it as sim. Disagree: keep the guide step, and list the disagreement for my in-game check.
+4. E-19 stays the refinement: when play data arrives for a band, fit the multipliers, re-run, and report what moved.
+5. Run band 1 this way now and give me the run command. Then band 2 with talents (search within the band).
+
+Usual rules: regression tests, code audit, package blocks, compact reports, one-line replies.
+Your steps when Code is done"
+
+Then, in the same turn:
+
+"6. Movement (travel time per mob): travel = distance between pulls ÷ run speed, so movement effects lower seconds per mob. Model, from WoWSims spell and talent data (or game data where WoWSims has none; record the source):
+
+* Passive speed: Pursuit of Justice, Feline Swiftness, and any Forever speed talents.
+* Forms and aspects used between pulls: Aspect of the Cheetah (count the daze risk, e.g. off when travelling near mobs), Ghost Wolf, Travel Form, Cat Form, with the cast's mana and global cooldown.
+* Cooldowns: Sprint, Dash, Blink, and their improving talents, as distance saved spread over the pulls between uses.
+* Mount level on Forever: check it (game data, or a probe check of the riding trainer), and apply mount speed from that level for every class.
+
+Score them through the travel sensitivity range (low, middle, high distance per pull); a speed talent is recommended only if it wins across the range. The talent search must include movement talents so they no longer score zero. Add a probe check (E-23): record time spent moving out of combat and the speed buffs active, to calibrate distance per pull from play later. Tests: a speed talent lowers seconds per mob only through travel; Cheetah's daze case; mount level switches travel for all classes.
+7. Availability: a movement effect counts only from the level the player can actually have it:
+
+* Trainer spells (Sprint, Dash, Blink, Aspect of the Cheetah, Ghost Wolf, Travel Form) from their learn level in Learn.lua, rank by rank.
+* Talents (Pursuit of Justice, Feline Swiftness, the improved-cooldown talents) only once the tier is reachable with the points available at that level (points = level − 9, tier gates).
+* Mounts from the Forever riding level only.
+* Test: none of them lowers seconds per mob a level before it's available.
+
+8. Talents compete on one score: a movement talent costs a point that could go into damage, survival or regen. The talent search scores every build on the same total, seconds per mob (kill + rest + travel + deaths), so Pursuit of Justice wins only if its travel saving beats what that point would save elsewhere at that level. It must also hold across the low, middle and high travel range. Report per band: where a movement talent was picked, what it beat, and by how many seconds per mob. If the pick flips within the travel range, say "depends on how far you travel between pulls", and don't recommend either."
+
+### Claude, within D-028
+- **Food and water:** from WoWSims's Drink and Food spell rows (base points restored every 5 s). A tier counts from its Drink row's SpellLevel, which may run behind the item's own level; that is flagged in the report.
+- **Ranges:** travel 42 / 84 / 168 yards between pulls (6 / 12 / 24 s at 7 yards a second), pull sizes 2, 3 and 4 for several enemies. Both PLACEHOLDER until E-19 and E-23.
+- **Movement sources:** speed, duration, cooldown, cast and cost from the WoWSims rows (sim). Travel Form's 40% is from its tooltip (game), because its row holds no speed aura. Cat Form gives no speed. Feline Swiftness and Improved Blink are not in Forever's trees. Improved Sprint only removes snares, so it saves no travel. The mount at 40 and 60% is the classic rule, PLACEHOLDER until E-23 sees the first level on a mount and the riding trainer's level.
+- **Not stacking:** speed effects take the highest, as in the game; Pursuit of Justice also adds to a mount.
+- **Talent search (point 8):** the one-score search is band 2 work. Band 1 has no talents, so it has no movement talent to report.

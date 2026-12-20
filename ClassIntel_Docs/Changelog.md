@@ -101,6 +101,10 @@
 - Wands: Mage steps finish with the wand when mana is low; with Wand Specialization the wand step moves up, after your opening spells. A Mage or Warlock with no wand in the ranged slot is told: "You don't have a wand yet; your steps would use one to save mana. Get one." The note can recommend Wand Specialization to an Arcane Mage.
 - ClassIntelCheck: new E-22 reads the ranged slot (item ID, item class and subclass).
 
+## 0.3.17-m3 (2026-12-20)
+- How to play can now show a step from our leveling model (labelled sim), but only when it wins at every gear level, travel distance and pull size, and agrees with the guides. Levels 1-9: no step passed, so your steps are unchanged.
+- ClassIntelCheck: new E-23 records time spent moving out of combat, the yards between fights, your speed buffs, and the first level you ride a mount.
+
 ## 0.3.16-m3 (2026-12-20)
 - ClassIntelCheck: the leveling log also notes which talents you had for each fight, keeping up to 8 builds per class for each 10 levels.
 - No change to ClassIntel's pages.
