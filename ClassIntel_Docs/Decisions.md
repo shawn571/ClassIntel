@@ -701,3 +701,22 @@ Results reach How to play only under D-028: wins across gear, travel and pull si
 - **Guides:** Icy Veins and Mobalytics refused automated reads (403), so their claims are tested only as the user quoted them; no text from them was read. Method and Warcraft Tavern Forever give no weapon-speed numbers and no mana or health switch point.
 - **No movement talent** is open in 10–19 (Pursuit of Justice tier 3 and Improved Ghost Wolf tier 4 open from 20), so band 2 reports none picked; they are in the search from 20.
 - **Imbue sweep:** every imbue at one level, weapon and pull size shares the same random draws (common random numbers), so a gap is the imbue, not the dice; the first run without that flipped winners every 0.1 s. Speeds within the tie margin are reported as a tie. The sweep now keeps one worker pool for the whole run (it was reloading the WoWSims data, about 13 s a worker, at every chunk).
+
+## D-030 (2026-12-20): the fight model's missing pieces, and Windfury against Rockbiter
+
+The user's words:
+
+"Band 2 verified (`47345e9`; all Python and Lua tests pass). Before more overnight runs:
+1. The three-enemy deaths look like a model gap, not calibration. Mob damage is game data (CreatureStatsByLevel, multiplier 1.0). Check the model has, from game data: player armor reducing melee, mob miss and the player's dodge, parry and block by level, self-heals (Paladin, Shaman, Druid, Priest) and their mana, crowd control and slows (Frost Nova, Fear, Hamstring, Earthbind), staggered mob arrival, and health or mana potions as an option.
+   * Sanity check: a level 15 Warrior, Paladin and Mage against 2 and 3 same-level mobs. The guides treat 2-mob pulls as normal for several classes. Report health over the fight and what kills them.
+   * Report which of these were missing.
+2. Shaman Rockbiter beating Windfury at 40–60: list what the model's Windfury lacks against WoWSims' Forever implementation (proc chance, extra attacks, Elemental Weapons +40%, attack power per weapon speed) and fix it before it goes on my in-game list.
+3. Keep the three in-game A/B tests (Hunter pet, Druid Bear Form, Warrior Deflection first). I'll do them as I level.
+Usual rules: regression tests, code audit, compact reports, one-line replies."
+
+### Claude, within D-030
+- **Missing:** the enemy's hit table (miss, crit, your dodge, parry and block), cast heals with their cast time, crowd control, enemy debuffs, staggered arrival and potions. Armor was there, with placeholder values per level. Hamstring, Earthbind, Wing Clip and Entangling Roots stay unmodelled, because the model's enemies stand and fight; each has its reason listed.
+- **PLACEHOLDERs:** base dodge 5%; the parry levels (Warrior 6, Paladin and Hunter 8, Rogue 12); the share of a blocked hit stopped (half); the root and fear caps (5 s and 8 s); enemies arriving 3 s apart; gear Strength. All wait on E-17 and E-19, or on M5 for gear.
+- **Potions** are an option, off by default, so scores stay comparable until the user says leveling should count them.
+- **Windfury:** no bug in the imbue math; it matches WoWSims. What was missing: procs from melee abilities, Stormstrike, Flurry, and gear Strength. With those, Windfury overtakes Rockbiter at about 900–1,300 attack power at 50–60, so the guide claim reads "depends on gear". The sweep's Enhancement build is our own order (MODEL), not a guide build.
+- **Old quirk kept:** after the last kill the old loop could start one wasted cast. It is kept so band 1 still matches the d028 scores exactly with the d030 options off, and is noted for its own fix.

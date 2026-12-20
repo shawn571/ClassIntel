@@ -83,7 +83,27 @@ PH = {
     'shield_armor': lambda L: 20 * L,  # PLACEHOLDER: a leveling shield's armor
     'shield_block': 5.0,               # game (classic rule): base block chance with a shield, %
     'block_share': 0.5,                # PLACEHOLDER: the share of a blocked hit the block stops
+    # d030: the enemies' side of the fight (Reports/D030_Report.md)
+    'mob_miss': 5.0,                   # game (classic rule): a same-level mob misses a same-level player 5%
+    'dodge_base': 5.0,                 # PLACEHOLDER: the player's dodge, % (E-17 records the real one by level)
+    'parry_base': 5.0,                 # game (classic rule): 5% parry once the class has the Parry skill
+    'mob_crit': 5.0,                   # game (classic rule): a same-level mob crits 5%, for double damage
+    'hit_table': 'd030',               # 'd029': the old flat 0.9 (5% miss + 5% dodge, no parry, block or crits)
+    'heal_cast': True,                 # False: the old instant heal (no cast time, nothing else done meanwhile)
+    'use_cc': True,                    # crowd control and enemy debuffs when more than one enemy is up (CC_RULES)
+    'root_hold_s': 5.0,                # PLACEHOLDER: seconds Frost Nova keeps the enemies off (damage may break it)
+    'fear_hold_s': 8.0,                # PLACEHOLDER: seconds a fear keeps an enemy off (damage breaks it)
+    'arrive_gap_s': 3.0,               # PLACEHOLDER: seconds between one enemy of a pull reaching you and the next
+    'potions': False,                  # True: a healing or mana potion when low, one per 2 minutes (WoWSims db)
 }
+# classes with the Parry skill, and from which level. PLACEHOLDER (classic trainer levels as remembered, not read from
+# any file here): proposed probe addition reads GetParryChance() by level
+PARRY_FROM = {'WARRIOR': 6, 'PALADIN': 8, 'ROGUE': 12, 'HUNTER': 8}
+HEALS = ('Holy Light', 'Flash of Light', 'Healing Wave', 'Lesser Healing Wave', 'Lesser Heal', 'Heal', 'Flash Heal',
+         'Healing Touch')
+# Healing and mana potions: item id, the level the WoWSims item db gives ("lvl"), the spell row it casts (sim)
+POTIONS = {'hp': ((118, 5, 439), (858, 3, 440), (929, 12, 441), (1710, 21, 2024), (3928, 35, 4042), (13446, 45, 17534)),
+           'mana': ((2455, 5, 437), (3385, 14, 438), (3827, 22, 2023), (6149, 31, 11903), (13443, 41, 17530), (13444, 49, 17531))}
 RULES = ('rage: 7.5 x damage dealt / c and 2.5 x damage taken / c, c = 0.0091107836 L^2 + 3.225598133 L + 4.2652911 '
          '(classic); energy 10 a second, 100 max; armor: reduction = armor / (armor + 400 + 85 L); melee 5% miss and '
          '5% dodge, spells 4% miss (D-001); crits 5%, x2 melee, x1.5 spells; health base + 10 per Stamina over 20; '
@@ -109,6 +129,8 @@ FX_READER = None        # band2.Fx: set when band2 is imported (talent effects f
 KEEP_ABS = {'ls_charges', 'thorns_dmg', 'pet_hp', 'pet_dead'}   # carried values that are not timers
 EXTRA_LAND = {}         # {spell: function(fight, row)}: band 2 spells with their own effect
 ON_SWING = []           # functions(fight, damage) called after each main-hand auto attack that lands
+ON_HIT = []             # d030: functions(fight, damage, phys, crit) called after every hit that lands (Flurry)
+SWING_SPEED = []        # d030: functions(fight, seconds) -> seconds, the next white swing's time (Flurry)
 QUEUED = {'Heroic Strike': 'E_WEAPON_DAMAGE_NOSCHOOL'}       # next-swing spells and the effect that adds damage
 BEAR_SPELLS = {'Maul', 'Swipe', 'Demoralizing Roar', 'Growl', 'Enrage'}   # paid with rage in Bear Form
 
@@ -146,6 +168,7 @@ def read_data(root, learn_path=None):
     m = re.search(r'LightningShieldTriggered:\s*spelldata\.Ranked\(([\d, ]+)\)', sham)
     ls_trig = [int(x) for x in m.group(1).split(',')] if m else []
     ids = {i for c in learn.values() for v in c.values() for i, _ in v} | set(ls_trig)
+    ids |= {sid for kind in POTIONS.values() for _, _, sid in kind}     # d030: healing and mana potions (sim)
     src = rd('sim/core/spelldata/spells_auto_gen.go')
     rows = LS.parse_spells(src, ids)
     for r in rows.values():                                # points per combo point (Eviscerate): not in parse_spells
@@ -352,6 +375,8 @@ class Kit:
             raise ValueError('%s level %d cannot hold this talent build yet: %r' % (cls, L, self.talents))
         self.D = D
         self.fx = FX_READER(D, cls, self.talents, P) if (self.talents and FX_READER) else NOFX
+        # d030: Strength from gear, per level (PLACEHOLDER until the M5 gear estimate; the imbue sweep varies it)
+        st['str'] = st['str'] + P.get('gear_str_pl', 0) * L
         for s_, pct in self.fx.stat_pct.items(): st[s_] = st[s_] * (1 + pct / 100.0)
         self.res = RESOURCE.get(cls, 'mana')
         sta, it = st['sta'], st['int']
@@ -381,6 +406,8 @@ class Kit:
         a *= 1 + self.fx.armor_pct / 100.0
         self.armor = a
         self.my_arm = a / (a + 400 + 85 * L)
+        self.can_parry = L >= PARRY_FROM.get(cls, 999)
+        self.can_block = self.style == '1h_shield' and cls in ('WARRIOR', 'PALADIN', 'SHAMAN')
         self.sp = {}
         for name in D['learn'].get(cls, {}):
             if name in D.get('talents', {}).get(cls, ()) and not self.talents.get(name): continue   # talents only when bought
@@ -421,7 +448,7 @@ class Kit:
 class Fight:
     """The state a way of playing reads: s.t, s.res (mana, rage or energy), s.cp, s.mana_pct, s.alive, s.melee,
     s.ready(spell), s.on(dot), s.pull (the first GCD), s.has(spell)."""
-    LONG = ('ls', 'ls_charges', 'rb', 'thorns', 'thorns_dmg')     # buffs that last minutes: carried from one pull to the next
+    LONG = ('ls', 'ls_charges', 'rb', 'thorns', 'thorns_dmg', 'pot_cd')     # buffs that last minutes: carried from one pull to the next
 
     def __init__(self, k, enemies, rng, hp, mana, keep=None):
         self.k, self.rng, self.n = k, rng, enemies
@@ -437,8 +464,25 @@ class Fight:
         self.sunders = {}; self.form = None; self.rage = 0.0; self.max_hp = k.max_hp
         self.pet_hp = self.buffs.get('pet_hp', 0.0) if k.P.get('pet') else 0.0
         if self.pet_hp > 0: self.reach = 1e9            # the mobs go for the pet; they turn on you if it dies
+        # d030: enemy i joins the fight arrive_gap_s after enemy i-1; held[i]: crowd control keeps it off until then;
+        # deb[i]: its damage debuffs {name: (share of its damage left, until)}
+        gap = k.P.get('arrive_gap_s', 0.0)
+        self.arrive = [i * gap for i in range(enemies)]
+        self.held = [-1.0] * enemies; self.breaks = [True] * enemies; self.deb = [{} for _ in range(enemies)]
+        self.log = {'taken': 0.0, 'healed': 0.0, 'heals': 0, 'potions': 0, 'cc': 0, 'held_s': 0.0, 'most_at_once': 0}
+    def present(self, i): return self.mobs[i] > 0 and self.t >= self.arrive[i]
     @property
-    def alive(self): return sum(1 for h in self.mobs if h > 0)
+    def alive(self): return sum(1 for i in range(self.n) if self.present(i))
+    @property
+    def left(self): return sum(1 for h in self.mobs if h > 0)
+    def hitting(self, i):
+        """Enemy i is on you: alive, arrived, in reach and not held by crowd control."""
+        return self.present(i) and self.held[i] <= self.t and self.melee
+    def mob_dps_share(self, i):
+        m = 1.0
+        for v, until in self.deb[i].values():
+            if until > self.t: m *= v
+        return m
     @property
     def melee(self): return self.t >= self.reach
     @property
@@ -466,6 +510,11 @@ class Fight:
         return a / (a + 400 + 85 * self.k.L)
     def on(self, n): return self.dots.get((n, self.tgt()), -1) > self.t
     def tgt(self):
+        # an enemy on you first, then one held by crowd control (attacking it may break the hold)
+        for i in range(self.n):
+            if self.present(i) and self.held[i] <= self.t: return i
+        for i in range(self.n):
+            if self.present(i): return i
         for i, h in enumerate(self.mobs):
             if h > 0: return i
         return 0
@@ -476,11 +525,14 @@ class Fight:
         j = self.tgt() if i is None else i
         d = base * (1 - self.mob_arm(j) if phys else 1) * k.P['dmg_mult'] * fx.dmg(k, name, phys, spell)
         crit = 0.05 + ((fx.spell_crit if spell else fx.melee_crit) + fx.crit(k, name)) / 100.0
-        if rng.random() < crit:
+        was_crit = rng.random() < crit
+        if was_crit:
             m = 1.5 if spell else 2.0
             d *= 1 + (m - 1) * (1 + fx.critdmg(k, name) / 100.0)
+        for hook in ON_HIT: hook(self, d, phys and not spell, was_crit)
         if self.mobs[j] > 0:
             self.mobs[j] -= d; self.dealt += d
+            if self.held[j] > self.t and self.breaks[j] and d > 0: self.held[j] = self.t
         return d
 
 def rage_gain(f, dealt=0.0, taken=0.0):
@@ -626,11 +678,19 @@ def use(f, n):
 SLOWS = ('Frostbolt',)    # spells whose slow is modelled (A_MOD_DECREASE_SPEED); Concussive Shot is kiting
 def P_of(f): return f.k.P
 
+def mh_special(f, d):
+    """A main-hand melee ability that landed runs the on-hit hooks as a swing does (d030: WoWSims's Windfury and
+    Flametongue passives take melee abilities as well as white swings, proc flags 0x14)."""
+    if d > 0:
+        for hook in ON_SWING: hook(f, d)
+    return d
+
 def land(f, n):
     k, L, r = f.k, f.k.L, f.k.sp[n]
     t = f.t
     if n in EXTRA_LAND: return EXTRA_LAND[n](f, r)
     if n in QUEUED: f.queued = n; return
+    if land_care(f, n, r): return
     if n == 'Seal of Righteousness': f.buffs['seal'] = t + (r['dur'] or 30); return
     if n == 'Judgement':
         jr = k.sp.get('Judgement of Righteousness')
@@ -646,18 +706,19 @@ def land(f, n):
     if n == 'Power Word: Shield':
         e = eff(r, 'E_APPLY_AURA'); f.shield = LS.eff_value(e, L) if e else 0.0; f.buffs['ws'] = t + 15; return
     if n == 'Sinister Strike':
-        e = eff(r, 'E_NORMALIZED_WEAPON_DMG'); f.hit(k.swing() + (LS.eff_value(e, L) if e else 0), True, name=n); f.cp = min(5, f.cp + 1); return
+        e = eff(r, 'E_NORMALIZED_WEAPON_DMG'); mh_special(f, f.hit(k.swing() + (LS.eff_value(e, L) if e else 0), True, name=n)); f.cp = min(5, f.cp + 1); return
     if n == 'Eviscerate':
         e = eff(r, 'E_SCHOOL_DAMAGE'); base = (LS.eff_value(e, L) if e else 0) + r.get('ppr', 0) * f.cp
         f.hit(base, True, name=n); f.cp = 0; return
     if n == 'Raptor Strike':
-        e = eff(r, 'E_WEAPON_DAMAGE'); f.hit(k.swing() + (LS.eff_value(e, L) if e else 0), True, name=n); return
+        e = eff(r, 'E_WEAPON_DAMAGE'); mh_special(f, f.hit(k.swing() + (LS.eff_value(e, L) if e else 0), True, name=n)); return
     if n == 'Holy Strike':
         e = eff(r, 'E_NORMALIZED_WEAPON_DMG'); pct = eff(r, 'E_WEAPON_PERCENT_DAMAGE')
-        f.hit((k.swing() + (LS.eff_value(e, L) if e else 0)) * (pct['bp'] / 100 if pct else 1), True, name=n); return
+        mh_special(f, f.hit((k.swing() + (LS.eff_value(e, L) if e else 0)) * (pct['bp'] / 100 if pct else 1), True, name=n)); return
     if n == 'Thunder Clap':
-        for i in range(f.n):
-            if f.mobs[i] > 0: f.hit(direct(r, L), False, i=i, spell=True, name=n)
+        js = [i for i in range(f.n) if f.present(i)]
+        for i in js: f.hit(direct(r, L), False, i=i, spell=True, name=n)
+        if f.k.P.get('use_cc', True): apply_debuff(f, n, r, js)    # d030: its attack speed slow (sim row)
         return
     slow = next((e for e in r['effects'].values() if e['type'] == 'E_APPLY_AURA' and e['bp'] < 0 and e['period'] == 0
                  and n in SLOWS), None)
@@ -674,16 +735,122 @@ def land(f, n):
     d = direct(r, L)
     if d: f.hit(d, False, spell=True, name=n)
 
+LAST = {}          # the last fight's log (taken, healed, heals, potions, crowd control, died_at), for the sanity check
+TRACE = None       # a list to record (t, health %, enemies on you, enemies left) every second, or None
+
+def heal_amount(f, n):
+    e = eff(f.k.sp[n], 'E_HEAL')
+    return LS.eff_value(e, f.k.L) * f.k.P['dmg_mult'] if e else 0.0
+
+# crowd control used by every class when more than one enemy is up (use_cc). Each entry: the spell (aura from its
+# sim row), whom it holds ('all' near you, or 'other': one enemy you are not attacking), the cap on the hold (a
+# PH key, or None: the row's duration), and whether your damage on that enemy ends it.
+CC_RULES = {
+    'MAGE': [('Frost Nova', 'all', 'root_hold_s', False)],    # A_MOD_ROOT: you step away; the cap covers breaks
+    'WARLOCK': [('Fear', 'other', 'fear_hold_s', True)],      # A_MOD_FEAR
+    'PRIEST': [('Psychic Scream', 'all', 'fear_hold_s', True)],
+    'PALADIN': [('Hammer of Justice', 'other', None, False)], # A_MOD_STUN
+    'ROGUE': [('Gouge', 'other', None, True)],                # A_MOD_STUN that damage ends
+}
+# enemy damage debuffs (sim rows): the share of an enemy's damage left while it holds (Thunder Clap: attack speed;
+# Demoralizing Shout and Roar: attack power, taken as its share of the enemy's attack power, ap = 14 x dps)
+DEBUFFS = {'Thunder Clap': 'haste', 'Demoralizing Shout': 'ap', 'Demoralizing Roar': 'ap'}
+# not modelled, with the reason: they only slow how an enemy moves, which counts only when it runs away or for
+# kiting, and the model's enemies stand and fight
+NOT_MODELLED_CC = {'Hamstring': 'a movement slow: the model\'s enemies stand and fight (fleeing not modelled)',
+                   'Earthbind Totem': 'a movement slow: the model\'s enemies stand and fight',
+                   'Entangling Roots': 'a root on a caster Druid\'s pull: not modelled yet',
+                   'Wing Clip': 'a movement slow, for kiting: the Hunter kite way covers it as kite_s',
+                   'Renew': 'a heal over time: only cast heals are modelled', 'Rejuvenation': 'a heal over time: only cast heals are modelled',
+                   'Lay on Hands': 'a 20 minute cooldown: once in many pulls, not modelled'}
+
+def self_care(f):
+    """d030: what the character does for itself before the way's choice: a cast heal when low (the biggest it has
+    the mana for), then crowd control or an enemy debuff when more than one enemy is up. None: nothing now."""
+    k, P, t = f.k, f.k.P, f.t
+    if P.get('heal_cast', True) and f.form is None and f.hp < f.max_hp * P['heal_at_pct'] / 100:
+        best = max((n for n in HEALS if n in k.sp and f.cost_ok(n)), key=lambda n: heal_amount(f, n), default=None)
+        if best: return best
+    if not P.get('use_cc', True): return None
+    on_me = [i for i in range(f.n) if f.hitting(i)]
+    if len(on_me) >= 2:
+        for n, who, _, _ in CC_RULES.get(k.cls, ()):
+            if f.ready(n) and not any(f.held[i] > t for i in range(f.n)): return n
+        for n, kind in DEBUFFS.items():
+            if n == 'Thunder Clap': continue                     # the Warrior's ways cast it already; its slow is in land
+            if f.ready(n) and any(n not in f.deb[i] or f.deb[i][n][1] <= t for i in on_me): return n
+    return None
+
+def land_care(f, n, r):
+    """The landing of a self_care spell, or False if n is not one."""
+    k, t = f.k, f.t
+    if n in HEALS and eff(r, 'E_HEAL'):
+        h = heal_amount(f, n); f.hp = min(f.max_hp, f.hp + h); f.log['healed'] += h; f.log['heals'] += 1
+        return True
+    rule = next((x for x in CC_RULES.get(k.cls, ()) if x[0] == n), None)
+    if rule:
+        _, who, cap, breaks = rule
+        dur = r['dur'] or 0.0
+        hold = min(dur, k.P[cap]) if cap else dur
+        tg = f.tgt()
+        if who == 'all': js = [i for i in range(f.n) if f.present(i)]
+        else:   # an enemy you are not attacking, with none of your damage over time on it (that would end a fear)
+            js = [i for i in range(f.n) if f.present(i) and i != tg and not any(key[1] == i for key in f.dots if len(key) == 2 and f.dots[key] > t)][:1]
+        d = direct(r, k.L)
+        if d and who == 'all':
+            for i in js: f.hit(d, False, i=i, spell=True, name=n)   # its own damage lands before the hold
+        for i in js: f.held[i] = t + hold; f.breaks[i] = breaks; f.log['held_s'] += hold
+        f.log['cc'] += 1
+        return True
+    if n in DEBUFFS and n != 'Thunder Clap':
+        apply_debuff(f, n, r, [i for i in range(f.n) if f.present(i)])
+        return True
+    return False
+
+def apply_debuff(f, n, r, js):
+    k = f.k
+    e = next((e for e in r['effects'].values() if e['type'] == 'E_APPLY_AURA' and e['bp'] < 0), None)
+    if not e: return
+    v = LS.eff_value(e, k.L)
+    # haste -20: swings take 1 / (1 - 0.2)... read conservatively as 1 / 1.2 of the damage; attack power -x: x / 14 dps off
+    share = 1 / (1 - v / 100.0) if DEBUFFS[n] == 'haste' else max(0.0, 1 + v / (14 * k.mob['dps']))
+    for i in js: f.deb[i][n] = (share, f.t + (r['dur'] or 10.0))
+
+def potion(f):
+    """d030 (potions True): a healing potion under heal_at_pct health, a mana potion under 20% mana; they share
+    one 2 minute cooldown (WoWSims db: category 4, 120000 ms), carried from pull to pull; no global cooldown."""
+    k, P, t = f.k, f.k.P, f.t
+    if not P.get('potions') or f.buffs.get('pot_cd', -1) > t: return
+    kind = 'hp' if f.hp < f.max_hp * P['heal_at_pct'] / 100 else ('mana' if k.max_mana and f.res < 0.2 * k.max_mana else None)
+    if not kind: return
+    row = None
+    for item, lvl, sid in POTIONS[kind]:
+        if lvl <= k.L and sid in k.D['rows']: row = k.D['rows'][sid]
+    if not row: return
+    e = eff(row, 'E_HEAL' if kind == 'hp' else 'E_ENERGIZE')
+    v = e['bp'] if e else 0.0
+    if kind == 'hp': f.hp = min(f.max_hp, f.hp + v); f.log['healed'] += v
+    else: f.res = min(k.max_mana, f.res + v)
+    f.buffs['pot_cd'] = t + 120.0; f.log['potions'] += 1
+
 def fight(k, way, enemies, rng, hp, mana, keep=None):
     """One pull: returns (seconds, health left, mana left, died, long buffs left with their seconds to run)."""
     f = Fight(k, enemies, rng, hp, mana, keep)
     P, dt = k.P, k.P['dt']
     imp = k.sp.get('Firebolt') if k.cls == 'WARLOCK' and k.has('Summon Imp') else None
-    while f.alive and f.t < P['max_fight']:
+    while f.left and f.t < P['max_fight']:
         t = f.t
         if f.cast and t >= f.cast_end:
             n = f.cast; f.cast = None; land(f, n)
         busy = f.cast is not None
+        if f.left and not f.alive:                      # the next enemy has not arrived yet: wait for it
+            f.t += dt; continue
+        f.log['most_at_once'] = max(f.log['most_at_once'], sum(1 for i in range(f.n) if f.hitting(i)))
+        # d030: heal, potion and crowd control come before the way's own choice
+        if not busy and t >= f.gcd:
+            pick = self_care(f)
+            if pick: use(f, pick); f.casts -= 1; busy = f.cast is not None
+        potion(f)
         # auto attacks: melee once in reach, the bow before (Hunter), the wand when the way says so
         choice = way(f) if (t >= f.gcd and not busy) else None
         if choice and choice not in ('wand', 'melee'):
@@ -700,7 +867,9 @@ def fight(k, way, enemies, rng, hp, mana, keep=None):
         swing_ok = f.melee or (f.pet_hp > 0 and f.mode == 'melee')      # with a pet tanking you walk in to hit
         if swing_ok and not busy and not wanding and not caster_idle and t >= f.swing_at:
             speed = f.buffs.get('form_speed', k.speed) if f.form else k.speed
-            f.swing_at = t + speed
+            gap = speed                                   # haste shortens the wait, not the damage of a swing
+            for h in SWING_SPEED: gap = h(f, gap)
+            f.swing_at = t + gap
             extra = (k.rb_ap if f.buffs.get('rb', -1) > t else 0.0) + (f.buffs.get('form_ap', 0.0) if f.form else 0.0)
             base = (k.wdps + (k.ap + extra) / 14) * speed
             q = f.queued
@@ -719,6 +888,7 @@ def fight(k, way, enemies, rng, hp, mana, keep=None):
                 n, i = key[0], key[1]
                 if f.dots.get((n, i), -1) >= t - 1e-9 and f.mobs[i] > 0:
                     d = v[0] * P['dmg_mult']; f.mobs[i] -= d; f.dealt += d
+                    if f.held[i] > t and f.breaks[i]: f.held[i] = t
                     f.dots[key] = (v[0], v[1], v[2] + v[1])
                 else:
                     del f.dots[key]
@@ -732,21 +902,29 @@ def fight(k, way, enemies, rng, hp, mana, keep=None):
             pk = P['pet']
             d = k.mob['dps'] * pk['dps_mult'] * (1 - f.mob_arm()) * dt
             j = f.tgt(); f.mobs[j] -= d; f.dealt += d
-            f.pet_hp -= f.alive * k.mob['dps'] * P['mob_dps_mult'] * pk['taken_mult'] * dt
+            f.pet_hp -= sum(f.mob_dps_share(i) for i in range(f.n) if f.present(i) and f.held[i] <= t) * k.mob['dps'] * P['mob_dps_mult'] * pk['taken_mult'] * dt
             if f.pet_hp <= 0:
                 f.pet_hp = 0.0; f.buffs['pet_dead'] = 1; f.reach = t     # the mobs turn on you
         # the mobs hit back once they reach you
         elif f.melee:
             arm = f.buffs.get('form_arm', k.my_arm) if f.form else k.my_arm
             fx = k.fx
-            avoid = (fx.dodge + fx.parry + k.block * P['block_share']) / 100.0
+            if P.get('hit_table') == 'd029':
+                avoid = (fx.dodge + fx.parry + k.block * P['block_share']) / 100.0
+                lands = 0.9
+            else:
+                # the enemy's hit table (game, classic rule): miss, your dodge, parry with the skill, block with a
+                # shield (half of the blocked hit stopped, PLACEHOLDER), and its 5% crits for double damage
+                avoid = (P['dodge_base'] + fx.dodge + (P['parry_base'] + fx.parry if k.can_parry else 0)
+                         + ((P['shield_block'] if k.can_block else 0) + fx.block) * P['block_share']) / 100.0
+                lands = (1 - P['mob_miss'] / 100.0) * (1 + P['mob_crit'] / 100.0)
             taken = (1 - fx.taken_pct / 100.0) * (1 - min(0.9, avoid))
             for i in range(f.n):
-                if f.mobs[i] > 0:
-                    d = k.mob['dps'] * P['mob_dps_mult'] * (1 - arm) * 0.9 * dt * taken
+                if f.hitting(i):
+                    d = k.mob['dps'] * P['mob_dps_mult'] * f.mob_dps_share(i) * (1 - arm) * lands * dt * taken
                     if f.shield > 0:
                         a = min(f.shield, d); f.shield -= a; d -= a
-                    f.hp -= d; rage_gain(f, taken=d)
+                    f.hp -= d; f.log['taken'] += d; rage_gain(f, taken=d)
                     swing = f.rng.random() < dt / P['mob_swing_s']   # this tick holds one of the mob's swings
                     if swing and f.buffs.get('thorns', -1) > t:
                         d2 = f.buffs.get('thorns_dmg', 0) * P['dmg_mult']; f.mobs[i] -= d2; f.dealt += d2
@@ -755,14 +933,20 @@ def fight(k, way, enemies, rng, hp, mana, keep=None):
                         trig = k.D['rows'].get(k.D['ls_trig'][0]) if k.D['ls_trig'] else None
                         f.buffs['ls_charges'] -= 1
                         if trig: f.hit(direct(trig, k.L), False, i=i, spell=True)
-            # a heal when low, if the class has one and the mana
+            # the d029 heal: instant, no cast time (kept only for the before-and-after check, heal_cast False)
             heal = next((k.sp[h] for h in ('Lesser Heal', 'Healing Touch', 'Healing Wave', 'Holy Light') if h in k.sp), None)
-            if heal and f.form is None and not busy and t >= f.gcd and f.hp < f.max_hp * P['heal_at_pct'] / 100 and f.res >= heal['cost']:
+            if not P.get('heal_cast', True) and heal and f.form is None and not busy and t >= f.gcd and f.hp < f.max_hp * P['heal_at_pct'] / 100 and f.res >= heal['cost']:
                 e = eff(heal, 'E_HEAL'); f.res -= heal['cost']; f.gcd = t + max(1.5, heal['cast'])
                 f.cast_end = t + heal['cast']
                 f.hp = min(f.max_hp, f.hp + (LS.eff_value(e, k.L) if e else 0))
-            if f.hp <= 0: return f.t, 0.0, f.res, True, {}
+            if f.hp <= 0:
+                if TRACE is not None: TRACE.append((round(f.t, 1), 0.0, sum(1 for i in range(f.n) if f.hitting(i)), f.left))
+                LAST.clear(); LAST.update(f.log, died_at=f.t, left=f.left)
+                return f.t, 0.0, f.res, True, {}
+        if TRACE is not None and int(round(f.t / dt)) % int(round(1 / dt)) == 0:
+            TRACE.append((round(f.t, 1), round(100 * f.hp / f.max_hp, 1), sum(1 for i in range(f.n) if f.hitting(i)), f.left))
         f.t += dt
+    LAST.clear(); LAST.update(f.log, died_at=None, left=f.left)
     keep = {b: (v - f.t if b not in KEEP_ABS else v) for b, v in f.buffs.items() if b in Fight.LONG}
     if P.get('pet'): keep['pet_hp'] = f.pet_hp; keep['pet_dead'] = f.buffs.get('pet_dead', 0)
     hp = f.hp * k.max_hp / f.max_hp if f.form else f.hp       # leaving a form keeps the health share
@@ -1023,7 +1207,7 @@ def params_for(calib, band, cls):
 # ---------------------------------------------------------------------------------------------- runs
 # Saved results are stamped with the model version. A new version runs into its own subfolder, so results of
 # an older model are never resumed or read by a newer one (0.3.17 bug: 0.3.14 results crashed the verdict).
-MODEL_VERSION = 'd029-1'      # d029: Heroic Strike paid once (was twice), 5 gear and 5 travel points, band 2      # raise when a change alters what a result file holds or means
+MODEL_VERSION = 'd030-1'      # d029: Heroic Strike paid once (was twice), 5 gear and 5 travel points, band 2      # raise when a change alters what a result file holds or means
 
 def band_dir(out, band): return os.path.join(out, 'model_' + MODEL_VERSION, 'band_%02d' % band)
 def task_path(out, band, cls, L): return os.path.join(band_dir(out, band), '%s_%02d.json' % (cls, L))
@@ -1433,10 +1617,76 @@ def selftest(say=print):
     say('selftest: %s (%d classes, every band-1 way)' % ('ok' if not bad else 'FAIL ' + ', '.join(bad), len(CLASSES)))
     return 0 if not bad else 1
 
+SANITY_WAYS = {'WARRIOR': ('tc', 'rend', 'sunder2'), 'PALADIN': ('strike',), 'MAGE': ('frostbolt', 'blast')}
+
+def cmd_sanity(a, say=print):
+    """d030 point 1: a level L Warrior, Paladin and Mage (or --classes) against 2 and 3 same-level enemies, from full
+    health and mana: how often they die, health over a typical fight, and what kills them, with the d029 enemy side
+    (OLD) and with d030 (arrival gap 0, 3 and 6 s; potions off and on)."""
+    global TRACE
+    D = load(a.wowsims, a.learn)
+    levelstats = load_levelstats(a.levelstats)
+    L = (a.levels or [15])[0]
+    n_f = a.iterations or 60
+    old = {'hit_table': 'd029', 'heal_cast': False, 'use_cc': False, 'arrive_gap_s': 0.0, 'potions': False}
+    cfgs = [('d029 (before)', old), ('d030, all at once', {'arrive_gap_s': 0.0}), ('d030, 3 s apart', {}),
+            ('d030, 6 s apart', {'arrive_gap_s': 6.0}), ('d030, 3 s apart, potions', {'potions': True})]
+    say('sanity check (d030): level %d, %d fights a case from full health, typical gear%s' % (
+        L, n_f, '' if levelstats else ', base stats from the built-in curve (no --levelstats)'))
+    for cls in (a.classes or ('WARRIOR', 'PALADIN', 'MAGE')):
+        k0 = Kit(D, cls, L, 'typical', levelstats)
+        say('%s %d: %d health, %d mana, armor %d (%.0f%% off), mob %d health, %.1f damage a second (CreatureStatsByLevel)' % (
+            cls, L, k0.max_hp, k0.max_mana, k0.armor, 100 * k0.my_arm, k0.mob['hp'], k0.mob['dps']))
+        for e in (2, 3):
+            for label, over in cfgs:
+                P = dict(PH, **over)
+                k = Kit(D, cls, L, 'typical', levelstats, P)
+                best = None
+                for key in SANITY_WAYS.get(cls, (WAYS[band_of(L)][cls][0][0],)):
+                    way = dict((w[0], w[2]) for w in WAYS[band_of(L)][cls])[key]
+                    deaths = 0; secs = []; logs = []
+                    for it in range(n_f):
+                        rng = random.Random(seed_of(a.seed, cls, L, key, e, it))
+                        tr = []; TRACE = tr
+                        t_, hp, _, died, _ = fight(k, way, e, rng, k.max_hp, k.max_mana, {'pet_hp': 0.0})
+                        TRACE = None
+                        deaths += died; secs.append(t_); logs.append((dict(LAST), tr))
+                    row = (deaths / n_f, sum(secs) / n_f, key, logs)
+                    if best is None or row[:2] < best[:2]: best = row
+                dr, mean_t, key, logs = best
+                lg = [x[0] for x in logs]
+                avg = lambda f_: sum(f_(x) for x in lg) / len(lg)
+                say('  %d enemies, %-26s way %-9s died %3.0f%%  fight %5.1f s  taken %4.0f  healed %4.0f (%.1f heals, %.1f potions)'
+                    '  crowd control %.1f (%.0f s held)  most on you at once %.1f' % (
+                        e, label, key, 100 * dr, mean_t, avg(lambda x: x['taken']), avg(lambda x: x['healed']), avg(lambda x: x['heals']),
+                        avg(lambda x: x['potions']), avg(lambda x: x['cc']), avg(lambda x: x['held_s']), avg(lambda x: x['most_at_once'])))
+                # the typical fight: the one whose length is the median, its health every 2 s
+                med = sorted(logs, key=lambda x: (x[0]['died_at'] or 1e9, len(x[1])))[len(logs) // 2]
+                pts = [p_ for p_ in med[1] if p_[0] % 2 == 0]
+                say('      health %% every 2 s (enemies on you / left): ' + ' '.join('%d:%.0f(%d/%d)' % (p_[0], p_[1], p_[2], p_[3]) for p_ in pts[:30]))
+                if med[0]['died_at'] is not None:
+                    say('      died at %.1f s with %d enemies left' % (med[0]['died_at'], med[0]['left']))
+        # what enemy damage the class survives: the mob_dps_mult at which half the 2-enemy fights (d030, 3 s apart)
+        # are lost, by bisection; E-19's health lost per fight sets the real multiplier
+        lo, hi = 0.1, 1.5
+        for _ in range(7):
+            mid = (lo + hi) / 2
+            P = dict(PH, mob_dps_mult=mid); k = Kit(D, cls, L, 'typical', levelstats, P)
+            died = 0
+            for key in SANITY_WAYS.get(cls, (WAYS[band_of(L)][cls][0][0],))[:1]:
+                way = dict((w[0], w[2]) for w in WAYS[band_of(L)][cls])[key]
+                for it in range(n_f):
+                    died += fight(k, way, 2, random.Random(seed_of(a.seed, cls, L, 'bisect', it)), k.max_hp, k.max_mana, {'pet_hp': 0.0})[3]
+            if died / n_f > 0.5: hi = mid
+            else: lo = mid
+        say('  survives half of its 2-enemy fights (3 s apart) up to enemy damage x%.2f of CreatureStatsByLevel' % ((lo + hi) / 2))
+    say('not modelled, with the reason: ' + '; '.join('%s (%s)' % kv for kv in NOT_MODELLED_CC.items()))
+    return 0
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='cmd', required=True)
-    for name in ('run', 'verdict', 'fit', 'estimate', 'selftest', 'export', 'search', 'sweep', 'thresholds', 'report'):
+    for name in ('run', 'verdict', 'fit', 'estimate', 'selftest', 'export', 'search', 'sweep', 'thresholds', 'report', 'sanity'):
         s = sub.add_parser(name)
         s.add_argument('--band', type=int, default=1)
         s.add_argument('--wowsims'); s.add_argument('--learn'); s.add_argument('--levelstats'); s.add_argument('--calib')
@@ -1449,13 +1699,13 @@ def main(argv=None):
     a = p.parse_args(argv)
     if a.cmd == 'selftest': return selftest()
     if a.band not in BANDS: raise SystemExit('band %d is not built yet (D-025: 1 = levels 1-9 first)' % a.band)
-    if a.cmd in ('run', 'fit', 'estimate', 'search', 'sweep', 'thresholds', 'report') and not a.wowsims:
+    if a.cmd in ('run', 'fit', 'estimate', 'search', 'sweep', 'thresholds', 'report', 'sanity') and not a.wowsims:
         raise SystemExit('--wowsims PATH is needed (or :tiny, invented test data)')
     if a.cmd in ('run', 'search', 'sweep', 'thresholds') and not a.normal_priority: LS.low_priority()
     if a.cmd in ('search', 'sweep', 'thresholds', 'report') and a.band != 2: a.band = 2
     cmds = {'run': cmd_run, 'verdict': cmd_verdict, 'fit': cmd_fit, 'estimate': cmd_estimate, 'export': cmd_export,
             'search': band2.cmd_search, 'sweep': band2.cmd_sweep, 'report': band2.cmd_report,
-            'thresholds': lambda a: (band2.cmd_thresholds(a), 0)[1]}
+            'thresholds': lambda a: (band2.cmd_thresholds(a), 0)[1], 'sanity': cmd_sanity}
     if a.cmd == 'estimate' and a.band == 2:
         cmd_estimate(a); return band2.cmd_estimate(a)
     return cmds[a.cmd](a)

@@ -312,6 +312,45 @@ def on_swing_imbue(f, d):
 
 B.ON_SWING.append(on_swing_imbue)
 
+# d030: Stormstrike and Flurry (Enhancement tier 4, from 24), so Windfury's extra hits are scored with the attacks
+# a real Enhancement build has by 40-60 (sim/shaman/stormstrike.go, talents_enhancement.go at the pin, label sim).
+NORMALIZED = {'2h': 3.3, '1h_shield': 2.4}     # WoWSims MHNormalizedWeaponDamage: the speed a strike is worked on
+def land_stormstrike(f, r):
+    """A main-hand strike for normalized weapon damage (effect 1, scaled by effect 3's weapon percent). It runs the
+    on-hit hooks, so Windfury can proc from it. Its second effect (+20% to the next Lightning Bolt, Chain Lightning or
+    Earth Shock on the target) is left out: the leveling ways don't hold a Shock for it (see the D-030 report)."""
+    k = f.k
+    norm = NORMALIZED.get(k.style, 3.3)
+    pct = 1.0
+    for e in (r.get('effects') or {}).values():
+        if e.get('type') == 'E_WEAPON_PERCENT_DAMAGE' and e.get('bp'): pct = e['bp'] / 100.0
+    extra = k.rb_ap if f.buffs.get('rb', -1) > f.t else 0.0
+    B.mh_special(f, f.hit((k.wdps + (k.ap + extra) / 14) * norm * pct, True, name='Stormstrike'))
+
+FLURRY_CHARGES, FLURRY_DUR = 3, 15.0           # 16257: ProcCharges 3, 15 s (spells_auto_gen at the pin)
+def flurry_haste(k):
+    """Flurry's attack speed at the build's rank: the talent curve 6/12/18/24/30% (16256), 0 without it."""
+    rk = (k.talents or {}).get('Flurry', 0)
+    if rk <= 0 or k.cls != 'SHAMAN': return 0.0
+    return value(k.D, 'SHAMAN', 'Flurry', 0, rk, 6.0) / 100.0
+
+def flurry_on_hit(f, d, phys, crit):
+    """Any melee crit sets three charges (talents_enhancement.go applyFlurry)."""
+    if crit and phys and d > 0 and flurry_haste(f.k) > 0:
+        f.buffs['flurry'] = FLURRY_CHARGES; f.buffs['flurry_until'] = f.t + FLURRY_DUR
+
+def flurry_speed(f, gap):
+    """A white swing while charges last comes sooner by the haste and uses one charge. The 0.5 s charge cooldown
+    and Windfury hits spending charges are left out (both small at leveling weapon speeds)."""
+    if f.buffs.get('flurry', 0) > 0 and f.buffs.get('flurry_until', -1) > f.t:
+        f.buffs['flurry'] -= 1
+        return gap / (1 + flurry_haste(f.k))
+    return gap
+
+B.EXTRA_LAND['Stormstrike'] = land_stormstrike
+B.ON_HIT.append(flurry_on_hit)
+B.SWING_SPEED.append(flurry_speed)
+
 # ------------------------------------------------------------------------------------------- band 2 ways
 def w_sunder(stacks, then):
     def w(f):
@@ -335,6 +374,7 @@ def w_shaman_imbue(spell):
         if spell == 'Rockbiter Weapon':
             if f.ready(spell) and not f.buffs.get('rb', -1) > f.t: return spell
         elif f.ready(spell) and not (f.buffs.get('imbue_until', -1) > f.t and f.buffs.get('imbue') == IMB[spell]): return spell
+        if f.ready('Stormstrike'): return 'Stormstrike'      # d030: on cooldown once the talent is bought
         return None
     return w
 IMB = {'Flametongue Weapon': 'ft', 'Frostbrand Weapon': 'fb', 'Windfury Weapon': 'wf'}
@@ -713,7 +753,9 @@ def tree_P(cls, tree):
     return dict(B.PH, weapon=st) if st else B.PH
 
 # talents modelled by hand in a band 2 spell rather than through the talent reader (each with its source label)
-HAND_MODELLED = {('DRUID', 'Furor'): 'Bear Form: 20% a rank for 10 rage on shifting (guide)'}
+HAND_MODELLED = {('DRUID', 'Furor'): 'Bear Form: 20% a rank for 10 rage on shifting (guide)',
+                 ('SHAMAN', 'Stormstrike'): 'a normalized main-hand strike that can proc Windfury (sim, d030)',
+                 ('SHAMAN', 'Flurry'): '6-30% attack speed for 3 swings after a melee crit (sim, d030)'}
 
 def filler(D, cls, build, P=None):
     """Talents of a build with no modelled effect: they only take a point the level must spend."""
@@ -730,7 +772,14 @@ def gap_reason(D, cls, name, P=None):
 
 # ------------------------------------------------------------------------------------------- D-029 point 1
 SWEEP = {'speeds': [round(1.5 + 0.1 * i, 1) for i in range(24)], 'levels': (10, 20, 30, 40, 50, 60),
-         'styles': ('1h_shield', '2h'), 'enemies': (1, 3), 'iterations': 16, 'pulls': 20}   # 16 x 20: crossovers to 0.1 s
+         'styles': ('1h_shield', '2h'), 'enemies': (1, 3), 'iterations': 16, 'pulls': 20,   # 16 x 20: crossovers to 0.1 s
+         # d030: Strength from gear per level, 0, 1 and 2 (PLACEHOLDER until M5), from 30 where Windfury comes in:
+         # Rockbiter's flat attack power is worth the same at any Strength, Windfury's extra hits grow with it
+         'gear_str': (0, 2, 5, 8), 'gear_str_from': 30}   # d030: +5 to +8 a level reaches the 900-1,400 attack power
+                                                        # where Windfury overtook Rockbiter at 50-60 in the check
+
+def sweep_gears(L):
+    return ['typical'] + (['typical+str%d' % g for g in SWEEP['gear_str'] if g] if L >= SWEEP['gear_str_from'] else [])
 
 def imbues_at(D, L):
     return [n for n in ('Rockbiter Weapon', 'Flametongue Weapon', 'Frostbrand Weapon', 'Windfury Weapon') if B.rank(D, 'SHAMAN', n, L)]
@@ -744,28 +793,42 @@ def sweep_cell(args):
     D = B.DATA_CACHE.get(root) or B.load(root, learn); B.DATA_CACHE[root] = D
     P = dict(B.PH, iterations=over.get('iterations', SWEEP['iterations']), pulls=over.get('pulls', SWEEP['pulls']),
              weapon=style, melee_speed=speed)
+    base_gear, _, plus = gear.partition('+')
+    if plus: P['gear_str_pl'] = int(plus[3:])
     if L >= 20 and 'Elemental Weapons' in D['talent_rows'].get('SHAMAN', {}):
-        # the same Enhancement points with and without Elemental Weapons: the tier 1-2 talents below it are held in
-        # both, so only Elemental Weapons changes between the two
-        b = filler_build(D, L, ew_rank(L))
-        if not ew: b.pop('Elemental Weapons')
-        P['talents'] = b
+        # the same number of Enhancement points with and without Elemental Weapons; without it, its points go to
+        # the next talent in FILLER_ORDER, so Stormstrike and Flurry stay in both builds (d030)
+        P['talents'] = filler_build(D, L, ew_rank(L) if ew else 0)
     # common random numbers: every imbue (and every speed) at one level, weapon and pull size gets the same random
     # draws, so a gap between two imbues is the imbues, not the dice. The seed key is the same for every imbue.
     w = ('imbue sweep', name, w_shaman_imbue(name), {})
     # the sweep compares imbues at an exact speed, so the way carries no speed of its own
-    r = score_way(D, 'SHAMAN', L, w, gear, enemies, None, P, seed)
+    r = score_way(D, 'SHAMAN', L, w, base_gear, enemies, None, P, seed)
     return (L, style, ew, enemies, speed, name, gear), r
 
+# d030: the order the sweep's Enhancement build spends points in (MODEL, our own pick, not a guide build): the
+# attack talents first so Stormstrike and Flurry are bought from 24, as in a real Enhancement build at 40-60.
+FILLER_ORDER = ('Thundering Strikes', 'Ancestral Knowledge', 'Elemental Weapons', 'Stormstrike', 'Flurry',
+                'Improved Lightning Shield', 'Anticipation', 'Shamanistic Focus')
+
 def filler_build(D, L, ew):
-    """A legal Enhancement build holding `ew` ranks of Elemental Weapons, the rest in tier 1-2 talents of that tree."""
+    """A legal Enhancement build for the imbue sweep holding exactly `ew` ranks of Elemental Weapons. Each point goes
+    to the first talent in FILLER_ORDER (then the rest of the tree by tier) that the tier gates allow, so a build
+    without Elemental Weapons spends those points on the next talent in the list and keeps its tier 4 talents."""
     rows = D['talent_rows']['SHAMAN']; tree = rows['Elemental Weapons']['tree']
-    b = {'Elemental Weapons': ew}
-    left = max(0, L - 9) - ew
-    for n in sorted((n for n, t in rows.items() if t['tree'] == tree and t['tier'] <= 2 and n != 'Elemental Weapons'),
-                    key=lambda n: (rows[n]['tier'], n)):
-        while left > 0 and b.get(n, 0) < rows[n]['max']:
-            b[n] = b.get(n, 0) + 1; left -= 1
+    names = [n for n in FILLER_ORDER if n in rows and rows[n]['tree'] == tree]
+    names += sorted((n for n, t in rows.items() if t['tree'] == tree and n not in names), key=lambda n: (rows[n]['tier'], n))
+    cap = {n: (ew if n == 'Elemental Weapons' else rows[n]['max']) for n in names}
+    b, left = {}, max(0, L - 9)
+    while left > 0:
+        for n in names:
+            if b.get(n, 0) >= cap[n]: continue
+            t = dict(b); t[n] = t.get(n, 0) + 1
+            if B.build_ok(D, 'SHAMAN', t, L): b = t; left -= 1; break
+        else:
+            break
+    if b.get('Elemental Weapons', 0) != ew:
+        raise ValueError('level %d cannot hold Elemental Weapons %d' % (L, ew))
     return b
 
 def crossovers(rows, a, b, tie_pct=None):
@@ -807,7 +870,8 @@ def cmd_sweep(a, say=print):
                 for e in SWEEP['enemies']:
                     for sp in SWEEP['speeds']:
                         for n in imbues_at(D, L):
-                            args.append((a.wowsims, a.learn, L, style, ew, e, sp, n, 'typical', a.seed, over))
+                            for g in sweep_gears(L):
+                                args.append((a.wowsims, a.learn, L, style, ew, e, sp, n, g, a.seed, over))
     path = sweep_path(a.out)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     res = load_sweep(path) if os.path.exists(path) else {}
@@ -830,8 +894,9 @@ def cmd_sweep(a, say=print):
         if ex: ex.shutdown()
     say('sweep done in %.1f s; saved %s' % (time.time() - t0, path))
     for line in sweep_report(res): say(line)
+    for line in wf_rb_by_strength(res): say(line)
     say('guide claims (D-029 point 1):')
-    for src, claim, v, nums in claim_verdicts(res, D=D):
+    for src, claim, v, nums in claims_by_gear(res, D=D):
         say('  %s: %s -> %s' % (src, claim, v))
         for n_ in nums[:12]: say('      ' + n_)
     return 0
@@ -845,19 +910,19 @@ def load_sweep(path):
         out[(int(L), st, ew == 'True', int(e), float(sp), n, g)] = v
     return out
 
-def sweep_table(res, L, style, ew, enemies):
+def sweep_table(res, L, style, ew, enemies, gear='typical'):
     rows = {}
     for (l, s, e_, n_, sp, name, g), r in res.items():
-        if (l, s, e_, n_) == (L, style, ew, enemies): rows.setdefault(sp, {})[name] = r['per_mob']
+        if (l, s, e_, n_, g) == (L, style, ew, enemies, gear): rows.setdefault(sp, {})[name] = r['per_mob']
     return rows
 
 SHORT = {'Rockbiter Weapon': 'Rockbiter', 'Flametongue Weapon': 'Flametongue', 'Frostbrand Weapon': 'Frostbrand', 'Windfury Weapon': 'Windfury'}
 
 def sweep_report(res):
     out = []
-    keys = sorted({k[:4] for k in res})
-    for L, style, ew, enemies in keys:
-        rows = sweep_table(res, L, style, ew, enemies)
+    keys = sorted({k[:4] + (k[6],) for k in res})
+    for L, style, ew, enemies, g in keys:
+        rows = sweep_table(res, L, style, ew, enemies, g)
         names = sorted({n for v in rows.values() for n in v})
         tie = B.PH['tie_pct'] / 100.0
         def lead(v):
@@ -869,21 +934,39 @@ def sweep_report(res):
             if best[sp] != prev: runs.append([sp, sp, best[sp]]); prev = best[sp]
             else: runs[-1][1] = sp
         txt = ', '.join('%s %.1f-%.1f' % (SHORT[n] if n else 'tie', a_, b_) for a_, b_, n in runs)
-        out.append('level %d, %s, %s, %d enem%s: fastest %s' % (L, 'one-hander and shield' if style == '1h_shield' else 'two-hander',
-                   'Elemental Weapons %d' % ew_rank(L) if ew else 'no Elemental Weapons', enemies, 'y' if enemies == 1 else 'ies', txt))
+        out.append('level %d, %s, %s, %d enem%s%s: fastest %s' % (L, 'one-hander and shield' if style == '1h_shield' else 'two-hander',
+                   'Elemental Weapons %d' % ew_rank(L) if ew else 'no Elemental Weapons', enemies, 'y' if enemies == 1 else 'ies',
+                   '' if g == 'typical' else ', +%s Strength a level from gear' % g.partition('+str')[2], txt))
         for i, a_ in enumerate(names):
             for b_ in names[i + 1:]:
                 for x, y in crossovers(rows, a_, b_):
                     out.append('    %s and %s swap between %.1f and %.1f s' % (SHORT[a_], SHORT[b_], x, y))
     return out
 
-def claim_verdicts(res, tie_pct=None, D=None):
+def wf_rb_by_strength(res):
+    """d030 point 2: Windfury against Rockbiter on a two-hander of 3.3 s and slower, Elemental Weapons 3, one enemy,
+    at each gear Strength: seconds a mob and which is faster (a tie within tie_pct)."""
+    tie = B.PH['tie_pct'] / 100.0
+    out = ['Windfury against Rockbiter by Strength from gear (two-hander 3.3 s and slower, Elemental Weapons 3, one enemy):']
+    for L in sorted({k[0] for k in res if k[0] >= SWEEP['gear_str_from']}):
+        cells = []
+        for g in sweep_gears(L):
+            w_ = [r['per_mob'] for (l, s, ew, e, sp, n, g_), r in res.items() if (l, s, ew, e, g_, n) == (L, '2h', True, 1, g, 'Windfury Weapon') and sp >= 3.3]
+            r_ = [r['per_mob'] for (l, s, ew, e, sp, n, g_), r in res.items() if (l, s, ew, e, g_, n) == (L, '2h', True, 1, g, 'Rockbiter Weapon') and sp >= 3.3]
+            if not w_ or not r_: continue
+            wm, rm = sum(w_) / len(w_), sum(r_) / len(r_)
+            who = 'Windfury' if wm < rm * (1 - tie) else ('Rockbiter' if rm < wm * (1 - tie) else 'tie')
+            cells.append('%s: Windfury %.1f, Rockbiter %.1f s a mob (%s)' % ('no gear Strength' if g == 'typical' else '+%s Strength a level' % g.partition('+str')[2], wm, rm, who))
+        if cells: out.append('  level %d: %s' % (L, '; '.join(cells)))
+    return out
+
+def claim_verdicts(res, tie_pct=None, D=None, gear='typical'):
     """[(source, claim, verdict, numbers)] for the D-029 imbue claims. Each claim is checked case by case over the
     sweep (level, weapon, Elemental Weapons on when it can be held, pull size, weapon speed): 'agrees' when every case
     fits, 'disagrees' when none does, else 'depends' with the count. A tie (within tie_pct) fits either side."""
     tie = (B.PH['tie_pct'] if tie_pct is None else tie_pct) / 100.0
     def pm(L, st, e, sp, n):
-        r = res.get((L, st, L >= 20, e, sp, n, 'typical'))
+        r = res.get((L, st, L >= 20, e, sp, n, gear if L >= SWEEP['gear_str_from'] else 'typical'))
         return r['per_mob'] if r else None
     def best_of(L, st, e, sp):
         v = {n: pm(L, st, e, sp, n) for n in SHORT}
@@ -932,8 +1015,8 @@ def claim_verdicts(res, tie_pct=None, D=None):
                             extra += ' %.1f fire damage a second at every speed 1.5-3.8 (rank %s, per swing %.0f);' % (a_s[0], x[0].get('name', ''), per)
                     if key == 'wf_overkill_slow' and st == '2h' and L >= 30:
                         slow = [sp for sp in sp_all if sp >= 3.3]
-                        w_ = [res.get((L, st, True, e, sp, 'Windfury Weapon', 'typical')) for sp in slow]
-                        r_ = [res.get((L, st, True, e, sp, 'Rockbiter Weapon', 'typical')) for sp in slow]
+                        w_ = [res.get((L, st, True, e, sp, 'Windfury Weapon', gear)) for sp in slow]
+                        r_ = [res.get((L, st, True, e, sp, 'Rockbiter Weapon', gear)) for sp in slow]
                         pairs = [(x, y) for x, y in zip(w_, r_) if x and y]
                         if pairs:
                             wk = sum(x['kill'] for x, _ in pairs) / len(pairs); rk = sum(y['kill'] for _, y in pairs) / len(pairs)
@@ -953,6 +1036,20 @@ def claim_verdicts(res, tie_pct=None, D=None):
         elif got == 0: v = 'disagrees'
         else: v = 'depends (%d of %d cases fit)' % (got, alln)
         out.append((src, claim, v, nums))
+    return out
+
+def claims_by_gear(res, tie_pct=None, D=None):
+    """d030: each claim judged at every gear Strength in the sweep. One verdict when they all agree, else
+    'depends on gear' with the verdict at each Strength (Windfury grows with attack power, Rockbiter does not)."""
+    gears = sorted({k[6] for k in res}, key=lambda g: (g != 'typical', int(g.partition('+str')[2] or 0)))
+    per = [claim_verdicts(res, tie_pct, D, g) for g in gears]
+    out = []
+    for i, (src, claim, v, nums) in enumerate(per[0]):
+        vs = [p[i][2] for p in per]
+        if len(set(vs)) == 1:
+            out.append((src, claim, v, nums)); continue
+        lab = lambda g: 'no gear Strength' if g == 'typical' else '+%s Strength a level' % g.partition('+str')[2]
+        out.append((src, claim, 'depends on gear (%s)' % '; '.join('%s: %s' % (lab(g), x) for g, x in zip(gears, vs)), nums))
     return out
 
 # ------------------------------------------------------------------------------------------- D-029 point 2
@@ -1099,5 +1196,5 @@ def count_candidates(D, classes=None):
 def sweep_size(D, levels=None):
     n = 0
     for L in levels or SWEEP['levels']:
-        n += len(SWEEP['styles']) * (2 if L >= 20 else 1) * len(SWEEP['enemies']) * len(SWEEP['speeds']) * len(imbues_at(D, L))
+        n += len(SWEEP['styles']) * (2 if L >= 20 else 1) * len(SWEEP['enemies']) * len(SWEEP['speeds']) * len(imbues_at(D, L)) * len(sweep_gears(L))
     return n
