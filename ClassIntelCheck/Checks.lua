@@ -395,6 +395,7 @@ end
 C.BRANCH_TALENTS = {
   PALADIN = { 'Unsealed Wrath', 'Seal of Command', 'Consecrated Ground' },
   WARRIOR = { 'Improved Slam', 'Improved Berserker Rage', 'Spearing Strike' },
+  ROGUE = { 'Mutilate', 'Blood Splatter', 'Flawless Execution', 'Boot Knife', 'Hemorrhage' },
 }
 C.E18_MAX_NODES = 500
 

@@ -116,7 +116,7 @@ T.describe('release rules: what a player sees (A-8b, A-8d)', function()
       talents = { { 101, { 12835, 503 }, 2, 1 }, { 102, { 503 }, 2, 2 } } })
     for _, s in ipairs(all) do
       T.isnil(banned(s, false), 'Mage sees: "' .. s .. '"')
-      for _, c in ipairs({ 'hunter', 'rogue', 'priest', 'shaman', 'warlock', 'druid' }) do
+      for _, c in ipairs({ 'hunter', 'priest', 'shaman', 'warlock', 'druid' }) do
         T.falsy(string.lower(s):find('%f[%a]' .. c .. '%f[%A]'), 'Mage sees ' .. c .. ': "' .. s .. '"')
       end
     end
@@ -135,6 +135,27 @@ T.describe('release rules: what a player sees (A-8b, A-8d)', function()
       for _, w in ipairs({ 'seal', 'judgement', 'blessing', 'paladin' }) do
         if w ~= 'paladin' or not s:find('supports', 1, true) then
           T.falsy(string.lower(s):find('%f[%a]' .. w .. '%f[%A]'), 'Warrior sees ' .. w .. ': "' .. s .. '"')
+        end
+      end
+    end
+  end)
+end)
+
+T.describe('release rules: a Rogue session (A-8b)', function()
+  T.it('no banned word, and no Paladin or Warrior word (Seal, Rage, Stance) on any screen', function()
+    local book = { { 1784, 'Stealth', 1, false, '', 'Rogue' }, { 1752, 'Sinister Strike', 1, false, '', 'Rogue' },
+      { 2098, 'Eviscerate', 1, false, '', 'Rogue' }, { 53, 'Backstab', 1, false, '', 'Rogue' } }
+    local groups = { { groupID = 601, displayName = 'Assassination', orderIndex = 0, skillLineID = 253 },
+      { groupID = 602, displayName = 'Combat', orderIndex = 1, skillLineID = 38 },
+      { groupID = 603, displayName = 'Subtlety', orderIndex = 2, skillLineID = 39 } }
+    local all = seen({ class = 'ROGUE', classLoc = 'Rogue', level = 13, book = book, groups = groups,
+      talents = { { 101, { 602 }, 4, 1 } } })
+    T.truthy(#all > 20)
+    for _, s in ipairs(all) do
+      T.isnil(banned(s, false), 'Rogue sees: "' .. s .. '"')
+      for _, w in ipairs({ 'seal', 'judgement', 'rage', 'stance', 'paladin', 'warrior' }) do
+        if (w ~= 'paladin' and w ~= 'warrior') or not s:find('supports', 1, true) then
+          T.falsy(string.lower(s):find('%f[%a]' .. w .. '%f[%A]'), 'Rogue sees ' .. w .. ': "' .. s .. '"')
         end
       end
     end

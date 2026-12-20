@@ -54,6 +54,11 @@
 - Exorcism: only when the enemy is Undead or a Demon.
 - ClassIntelCheck: new check E-18 finds the talents that pick the steps.
 
+## 0.3.3-m3 (2026-12-20)
+- Rogue: My kit explains your Rogue abilities, and How to play gives steps for Assassination, Combat and Subtlety at your level (starter steps below 10). Mutilate lowers Cold Blood to 4 combo points; Blood Splatter and Hemorrhage bring Rupture; Flawless Execution makes Eviscerate your only finisher; Boot Knife changes when to Shank.
+- ClassIntel now supports Paladin, Warrior and Rogue.
+- ClassIntelCheck: E-18 also finds the Rogue talents.
+
 ## 0.3.2-m3 (2026-12-20)
 - Warrior: My kit explains your Warrior abilities, and How to play gives steps for Arms, Fury and Protection at your level (starter steps below 10). Arms: Improved Slam changes when to Slam. Fury: Improved Berserker Rage adds Berserker Rage for rage. Spearing Strike: much more damage to Giants and Dragonkin.
 - ClassIntel now supports Paladin and Warrior.

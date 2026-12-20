@@ -90,7 +90,7 @@ T.describe('ClassIntel M2: reading the kit', function()
     local m = CI.Kit.Read()
     T.falsy(m.supported); T.eq(#m.abilities, 2); T.eq(m.abilities[1].role, 'other')
     W:slash('/classintel', 'kit')
-    T.truthy(CI.KitPage.head.text:find('ClassIntel supports Paladin and Warrior for now', 1, true))
+    T.truthy(CI.KitPage.head.text:find('ClassIntel supports Paladin, Warrior and Rogue for now', 1, true))
   end)
 end)
 
@@ -681,7 +681,7 @@ T.describe('ClassIntel M2 fix 3: Home and its first-run welcome (D-011)', functi
     local H = CI.Home
     T.truthy(CI.Welcome.IsShown())
     T.eq(H.spec.text, 'Your talents point to: Frost (damage).')
-    T.truthy(H.pageLines.kit.text:find('ClassIntel supports Paladin and Warrior for now.', 1, true))
+    T.truthy(H.pageLines.kit.text:find('ClassIntel supports Paladin, Warrior and Rogue for now.', 1, true))
     T.falsy(H.pageLines.kit.text:find('Start here', 1, true))
     for _, o in pairs(H.pageButtons) do T.falsy(o.on) end
   end)
@@ -781,7 +781,7 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     local W, CI = session(MAGE)
     W:slash('/classintel', 'kit')
     local head = CI.KitPage.head
-    T.truthy(head.text:find('supports Paladin and Warrior for now', 1, true))
+    T.truthy(head.text:find('supports Paladin, Warrior and Rogue for now', 1, true))
     T.truthy(head.wrap); T.eq(head.w, 638 - 24)
   end)
   T.it('role and All tooltips open below the button, not over the title bar (bug 5)', function()

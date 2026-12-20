@@ -438,3 +438,21 @@ User's words:
 - **Gate:** no full run (`-Full`, or every spec) until `check60` is within 10% of WoWSims and E-19 data has calibrated the mob damage.
 - **To check with the 60 gap:** whether Deflection ×5 first still wins once mob damage is calibrated; if it does, check it against the guides.
 - **Timing:** the user's PC is slower per sim than fix 0's run (2.17 and 10.66 ms against 1.33 and 3.88): model v2 does more per pull (heals, ticks, travel). The 4.9 h estimate is the script's own, from these numbers.
+
+## D-018 (2026-12-20): go on with Rogue (part 3); after it, the level 60 gap, Deflection and E-19
+
+User's words:
+
+"Yes, go on with Rogue (part 3) now. I hadn't seen 0.3.2-m3 before. It's verified (zip sha256 `10415f13…940b`, 227 Lua tests and the 35 sim checks pass); the in-game tests of 0.3.1 and 0.3.2 are pending.
+Leveling sim: your fixed script ran on my PC with every step passing, and pause/resume worked (results in my last message). No full run yet. After Rogue:
+
+1. Close the Ret level 60 gap (now −41.5%): weapon and enchant procs, Seal of the Crusader and Seal of Fury, the Libram, Judgement of Command on a target that isn't stunned, Echo timing, in-fight mana, and flasks and elixirs matched or removed on both sides. Show each fix's effect in the report, and stop once you're within 10%.
+2. Recheck the Deflection-first result after the gap is closed; it looks like a survival artifact.
+3. Add probe check E-19 (real kill time, rest time and deaths while leveling) to the next probe package, so the mob damage can be calibrated.
+
+Usual rules: regression tests, code audit, package blocks, compact reports, one-line replies."
+
+### Claude, within D-018
+- **Part 3 (Rogue) is 0.3.3-m3**, on PR #4 with parts 1 and 2. WoWSims has one Rogue list for all three specs; each spec keeps its order and picks a variant from the talents the list tests (Talent_Branches.md). A talent the list tests may now be covered three ways: it picks a variant, it teaches a step's spell (that step shows only once it is known), or it has a reason it changes no step in that spec; a spell known may be covered by a step or a reason. The test still fails on any talent or spell the data doesn't cover.
+- **The list's settings** switch off Slice and Dice, Backstab, the Ambush opener and Expose Armor (raid choices at 60). The leveling guides use them, so Slice and Dice, Backstab and the opener come back as guide steps; Expose Armor, Vanish (for damage) and Preparation are skipped with reasons.
+- **Order after Rogue:** the level 60 gap, then the Deflection recheck, then E-19, as listed. The D-017 gate stands.

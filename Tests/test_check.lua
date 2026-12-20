@@ -711,3 +711,22 @@ T.describe('ClassIntelCheck: E-18 the talents that pick the steps (D-014)', func
     T.eq(probe({ level = 5, talents = false }).status, 'n/a')
   end)
 end)
+
+T.describe('E-18: the probe checks every talent that picks a step variant (D-014)', function()
+  T.it('for each class with steps, BRANCH_TALENTS names every talent a variant needs', function()
+    local W = F.new()
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local CI = F.load(F.new(), 'ClassIntel', root)
+    local n = 0
+    for cls, P in pairs(CI.Data.PLAY) do
+      local want = {}
+      for _, name in ipairs(NS.Checks.BRANCH_TALENTS[cls] or {}) do want[name] = true end
+      for _, def in pairs(P.specs) do
+        for _, v in ipairs(def.variants or {}) do
+          for _, name in ipairs(v.needs) do n = n + 1; T.truthy(want[name], cls .. ': the probe does not check ' .. name) end
+        end
+      end
+    end
+    T.truthy(n >= 10)
+  end)
+end)
