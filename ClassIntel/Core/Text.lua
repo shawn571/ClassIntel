@@ -72,16 +72,32 @@ L.PLAY_BASED_TEST = 'WoWSims has only a test list for %s, so this one may be wea
 L.PLAY_STARTER = 'You get talents at level 10. Until then, these steps are for you (guide).'
 L.PLAY_NOSPEC = 'Your talents do not point to one spec yet, so these are the first steps (guide).'
 L.PLAY_UNSUPPORTED = 'ClassIntel supports %s for now. How to play for your class comes later.'
-L.PLAY_MODE = { single = 'One enemy', multi = 'Several enemies', solo = 'Alone', group = 'In a group',
-  cat = 'Cat Form (damage)', bear = 'Bear Form (tanking)' }
+L.PLAY_MODE = { cat = 'Cat Form (damage)', bear = 'Bear Form (tanking)' }
 L.PLAY_MODE_TIP = {
-  single = 'The steps for fighting one enemy at a time.',
-  multi = 'The steps when two or more enemies fight you at once.',
-  solo = 'The steps when you fight alone.',
-  group = 'The steps when you heal a group.',
   cat = 'The steps in Cat Form, for dealing damage.',
   bear = 'The steps in Bear Form, for tanking a group or surviving a hard fight.',
 }
+-- D-020: How to play by situation
+L.SIT = { quest = 'Questing', tough = 'Tough enemy', multi = 'Several enemies', trash = 'Dungeon: trash', boss = 'Dungeon: boss' }
+L.SIT_TIP = {
+  quest = 'One normal enemy at a time, on your own.',
+  tough = 'An elite, a rare, or an enemy 3 or more levels above you, on your own.',
+  multi = 'Two or more enemies on you at once, on your own.',
+  trash = 'The groups of enemies between the bosses of a dungeon.',
+  boss = 'A boss in a dungeon.',
+}
+L.SIT_WHY = {
+  quest = 'Picked for you: your target is not a tough enemy, so Questing.',
+  elite = 'Picked for you: your target is elite.',
+  rare = 'Picked for you: your target is rare.',
+  skull = 'Picked for you: your target is far above your level.',
+  higher = 'Picked for you: your target is 3 or more levels above you.',
+  dungeon = 'Picked for you: you are in a dungeon.',
+  dungeon_boss = 'Picked for you: you are in a dungeon and your target is a boss.',
+}
+L.SIT_OVER = 'You picked %s. ClassIntel goes back to picking for you when your situation changes.'
+L.SIT_PICK_TIP = 'ClassIntel picks one for you when you are out of combat. Click another to see its steps.'
+L.SIT_DROPPED = 'Left out for a short fight: %s. It only pays off in a long fight (sim).'
 L.PLAY_MISSING_ONE = '1 spell of the level 60 list comes later. See My kit, Trainer.'
 L.PLAY_MISSING = '%s spells of the level 60 list come later. See My kit, Trainer.'
 L.PLAY_VARIANT = 'These steps are for your %s (your talents).'

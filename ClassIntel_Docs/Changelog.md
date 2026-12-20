@@ -81,3 +81,9 @@
 - Your rotation now and the ideal one also cover the Mage.
 - ClassIntel now supports Paladin, Warrior, Rogue, Druid and Mage.
 - ClassIntelCheck: E-18 and E-20 also cover the Mage talents.
+
+## 0.3.7-m3 (2026-12-20)
+- How to play by situation (D-020): Questing, Tough enemy, Several enemies, Dungeon: trash and Dungeon: boss replace One enemy / Several enemies and Alone / In a group. ClassIntel picks one for you out of combat (a dungeon group; an elite, rare, skull or 3+ levels higher target) and says why; click another to see its steps. Your pick holds until your situation changes.
+- In Questing and Dungeon: trash, damage spells that only pay off in a long fight (long cooldowns, damage over time past 25 s, debuffs that stack) are left out and named under the steps, labelled sim.
+- New guide steps: Paladin and Warrior tanks in a dungeon; Holy Paladin's group steps; Divine Protection, Hammer of Justice and Retaliation against a tough enemy; Rogue Kick, Feint, Gouge or Cheap Shot, and Expose Armor on a boss.
+- ClassIntelCheck: new check E-21 proves the calls the pick reads (instance, group, target level and classification) and keeps one record per kind of place and target.

@@ -6,9 +6,10 @@ local ADDON, CI = ...
 --     source 'sim': the step is in the WoWSims Forever level 60 list (Data/Rotations.lua, generated) and keeps its
 --       place in that list; our line says what to do in plain words (WoWSims' conditions are not copied).
 --     source 'guide': a leveling change, from the guide named in `guide` (GUIDES below), never its text.
---   A step is shown when the player knows one of its `spells` (by the spellbook name; none = always), and `when`
---   fits the page's toggle: 'single' / 'multi' (One enemy / Several enemies), or for a spec with toggle = 'party'
---   'solo' / 'group' (Alone / In a group); nil = both. Sim steps from the list's opener may come first. Tests check that every sim step's
+--   A step is shown when the player knows one of its `spells` (by the spellbook name; none = always), and it is
+--   tagged for the situation (D-020, Core/Situation.lua): `when` 'single' (Questing, Tough enemy, Dungeon: boss),
+--   'multi' (Several enemies, Dungeon: trash), 'solo' (the three alone), 'group' (the two dungeon ones), a list of
+--   situation keys, or nil = all five. Sim steps from the list's opener may come first. Tests check that every sim step's
 --   spells are in the imported list, in its order, and that every spell of the list is a step or in `skip`.
 --   Guide facts used (read 2026-12-19): Method's WoW Forever Paladin leveling guide (updated 14 Nov 2026): levels
 --   1-10 Seal of Righteousness, Judgement, Holy Strike; Judgement off the global cooldown, the Seal stays on;
@@ -27,11 +28,19 @@ CI.Data.PLAY = CI.Data.PLAY or {}
 -- `needs` (bought talent names, all of them) are all bought wins, else 'base'. `branches` names what the spec's
 -- level 60 list tests (Data/Rotations.lua `talents`, `spellsKnown`, `mobTypes`, `gear`): every one must be here,
 -- as a talent name the variants use, or with the reason it is left out of leveling (Tests/test_play.lua, D-014).
-local function sim(spells, text, when, vs) return { spells = spells, text = text, source = 'sim', when = when, vs = vs } end
-local function guide(g, spells, text, when) return { spells = spells, text = text, source = 'guide', guide = g, when = when } end
+-- when: 'single' | 'multi' | 'solo' | 'group' (Core/Situation.lua maps it), or a list of D-020 situations
+local function sits(when) if type(when) == 'table' then return nil, when end return when, nil end
+local function sim(spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'sim', when = w, sits = s, vs = vs } end
+local function guide(g, spells, text, when) local w, s = sits(when); return { spells = spells, text = text, source = 'guide', guide = g, when = w, sits = s } end
 
 -- Exorcism works on Undead and Demons only (the game's tooltip, checked by the user in game, D-014).
 local EXORCISM = 'Exorcism when the enemy is Undead or a Demon and it is ready.'
+-- D-020 guide steps (Method's and Warcraft Tavern's Paladin guides, read 2026-12-20, our words): Divine Protection
+-- stops all damage for a few seconds and Hammer of Justice stuns to give time to heal (Method); Righteous Fury
+-- raises the threat you cause (Method); Blessing or Seal of Wisdom for mana, and Lay on Hands, a full heal that uses
+-- all your mana (Warcraft Tavern). Neither guide says how to pull or when to wait for the tank.
+local TOUGH = guide('method', { 'Divine Protection' }, 'Tough fight: when your health gets low, Divine Protection. Nothing can hurt you for a few seconds.', { 'tough' })
+local HOJ = guide('method', { 'Hammer of Justice' }, 'Tough fight: Hammer of Justice stuns the enemy, which gives you time to heal.', { 'tough' })
 local WATER = guide('tavern', nil, 'Carry water. Between fights, sit and drink when your mana runs low.')
 
 CI.Data.PLAY.PALADIN = {
@@ -51,6 +60,7 @@ CI.Data.PLAY.PALADIN = {
     retribution = {
       steps = {
         guide('tavern', { 'Retribution Aura', 'Blessing of Might' }, 'Before you pull: Blessing of Might on yourself (and Retribution Aura, once you have it).'),
+        TOUGH, HOJ,
         sim({ 'Seal of Command' }, 'Swap Seals: Seal of Command until 3 Echoes, then Seal of Righteousness (if Judgement is not ready by your next swing). After 1 Echo, back to Command.', nil, { uw = true }),
         sim({ 'Seal of Command' }, 'Keep Seal of Command on.', nil, { soc = true }),
         sim({ 'Seal of Righteousness' }, 'Keep Seal of Righteousness on.', nil, { base = true }),
@@ -81,6 +91,8 @@ CI.Data.PLAY.PALADIN = {
     protection = {
       steps = {
         guide('tavern', { 'Righteous Fury', 'Retribution Aura', 'Blessing of Kings' }, 'Before you pull: turn on the ones you have of Righteous Fury (enemies attack you more), Retribution Aura and Blessing of Kings.'),
+        guide('method', { 'Righteous Fury' }, 'In a dungeon you tank: keep Righteous Fury on, so the enemies attack you and not your group.', { 'trash', 'boss' }),
+        TOUGH, HOJ,
         guide('tavern', { 'Seal of Fury' }, 'Keep Seal of Fury on. Its Judgement makes the enemy attack you.'),
         guide('tavern', { 'Consecration' }, 'Gather the enemies around you (about 4), then Consecration.', 'multi'),
         sim({ 'Judgement' }, 'Judgement whenever it is ready. Your Seal stays on.'),
@@ -103,11 +115,14 @@ CI.Data.PLAY.PALADIN = {
         guide('method', { 'Seal of Righteousness' }, 'Alone, you fight in melee: keep Seal of Righteousness on.', 'solo'),
         guide('tavern', { 'Judgement' }, 'Judgement whenever it is ready. Your Seal stays on.', 'solo'),
         guide('tavern', { 'Holy Strike' }, 'Holy Strike whenever it is ready.', 'solo'),
+        TOUGH,
         sim({ 'Oath of Light' }, 'Healing a group: put Oath of Light on before the fight.', 'group'),
         sim({ 'Holy Shock' }, 'Holy Shock whenever it is ready (with Light\'s Vigil first, if you have it).', 'group'),
         sim({ 'Divine Favor' }, 'Divine Favor, then Holy Light, for one very big heal.', 'group'),
         sim({ 'Holy Light' }, 'Holy Light for big heals while your mana is high.', 'group'),
         sim({ 'Flash of Light' }, 'Flash of Light for small, quick, cheap heals.', 'group'),
+        guide('tavern', { 'Lay on Hands' }, 'If someone is about to die: Lay on Hands heals them fully, but uses all your mana.', 'group'),
+        guide('tavern', { 'Blessing of Wisdom', 'Seal of Wisdom' }, 'Healing a group: Blessing of Wisdom on yourself, for more mana.', 'group'),
         WATER,
       },
       skip = { ["Light's Vigil"] = 'said in the Holy Shock step' },
@@ -116,7 +131,6 @@ CI.Data.PLAY.PALADIN = {
         ['item 13444'] = 'Major Mana Potion, a level 60 potion; not part of leveling steps',
         ['item 20520'] = 'Dark Rune, a mana item the level 60 list uses; not part of leveling steps',
       } },
-      toggle = 'party',
     },
   },
 }

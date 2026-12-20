@@ -78,8 +78,11 @@ function Id.Known(class, name, known, bought)
   return Id.KnownRank(class, name) ~= nil
 end
 
-local function stepFits(step, mode, variant)
-  if step.when and step.when ~= mode then return false end
+local function stepFits(step, mode, variant, class)
+  local Si = CI.Situation                                      -- D-020: mode is the situation
+  if Si then
+    if not Si.Of(step, class)[mode] then return false end
+  elseif step.when and step.when ~= mode then return false end
   if step.vs and not step.vs[variant] then return false end
   return true
 end
@@ -136,7 +139,7 @@ function Id.Compute(m, def, class, specKey, mode, current)
   -- 3. the ideal variant's steps whose spells are not known: learnable now first, then the soonest to come
   local soon
   for _, st in ipairs(def.steps or {}) do
-    if st.spells and stepFits(st, mode, ideal) then
+    if st.spells and stepFits(st, mode, ideal, class) then
       local any = false
       for _, s in ipairs(st.spells) do if Id.Known(class, s, known, bought) then any = true; break end end
       if not any then
@@ -169,7 +172,7 @@ function Id.Steps(m, def, class, specKey, mode, ideal)
   local known = {}
   for _, a in ipairs(m.abilities or {}) do known[a.name] = true end
   for _, st in ipairs(def.steps or {}) do
-    if stepFits(st, mode, ideal or 'base') then
+    if stepFits(st, mode, ideal or 'base', class) then
       local has, could = not st.spells, false
       for _, s in ipairs(st.spells or {}) do
         if Id.Known(class, s, known, bought) then has = true; break end

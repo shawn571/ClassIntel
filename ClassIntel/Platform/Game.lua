@@ -258,3 +258,25 @@ function G.SpellTooltip(owner, id, lines)
   end)
   return ok
 end
+
+--- A value the client hides (Forever's secret values, D-011: enemy health) reads as nil here.
+local function open(v)
+  local e = P.env
+  if type(e.issecretvalue) == 'function' and e.issecretvalue(v) then return nil end
+  return v
+end
+
+--- Where the player is, for the situation auto-pick (D-020; E-21 proves the calls on Forever). Never reads health.
+--- -> { inInstance = bool, instanceType = string|nil, inGroup = bool, playerLevel = n|nil,
+---      target = nil | { level = n|nil (-1 for a skull), classification = string|nil, player = bool } }
+function G.Whereabouts()
+  local inInstance, kind = P.Call('IsInInstance')
+  local out = { inInstance = open(inInstance) == true or open(inInstance) == 1, instanceType = open(kind),
+    inGroup = open(P.Call('IsInGroup')) == true, playerLevel = tonumber(open(P.Call('UnitLevel', 'player'))) }
+  if open(P.Call('UnitExists', 'target')) then
+    out.target = { level = tonumber(open(P.Call('UnitLevel', 'target'))),
+      classification = open(P.Call('UnitClassification', 'target')),
+      player = open(P.Call('UnitIsPlayer', 'target')) == true }
+  end
+  return out
+end

@@ -4,6 +4,9 @@ local ADDON, CI = ...
 -- trees: our spec keys in tree order. talents[name] = { tree, tier, col, max, id } (tier 1 = top row).
 -- spells[name] = { { id, level }, ... } by rank, from the spell rows' SpellLevel (label sim; the
 -- trainer's own levels, E-15, win in game).
+-- long[name] = { why, n }: its value shows only in a long fight (D-020, label sim; highest rank):
+-- "dot" (lasts n s, more than the 25 s short fight after the pull), "stack" (stacks n on the enemy) or
+-- "cooldown" (n s; counted for damage spells only).
 CI = CI or {}
 CI.Data = CI.Data or {}
 CI.Data.LEARN = {
@@ -126,6 +129,15 @@ CI.Data.LEARN = {
       ["Turn Undead"] = { { 2878, 24 }, { 5627, 38 }, { 10326, 52 } },
       ["Voice of Truth"] = { { 1310897, 20 } },
     },
+    long = {
+      ["Blessing of Protection"] = { "cooldown", 300 },
+      ["Divine Favor"] = { "cooldown", 120 },
+      ["Divine Intervention"] = { "cooldown", 3600 },
+      ["Divine Protection"] = { "cooldown", 300 },
+      ["Divine Shield"] = { "cooldown", 300 },
+      ["Lay on Hands"] = { "cooldown", 1200 },
+      ["Voice of Truth"] = { "cooldown", 180 },
+    },
   },
   WARRIOR = {
     trees = { "arms", "fury", "protection" },
@@ -242,6 +254,17 @@ CI.Data.LEARN = {
       ["Victory Rush"] = { { 402927, 20 } },
       ["Whirlwind"] = { { 1680, 36 } },
     },
+    long = {
+      ["Challenging Shout"] = { "cooldown", 600 },
+      ["Death Wish"] = { "cooldown", 180 },
+      ["Intimidating Shout"] = { "cooldown", 180 },
+      ["Last Stand"] = { "cooldown", 180 },
+      ["Mocking Blow"] = { "cooldown", 120 },
+      ["Recklessness"] = { "cooldown", 1800 },
+      ["Retaliation"] = { "cooldown", 900 },
+      ["Shield Wall"] = { "cooldown", 900 },
+      ["Sunder Armor"] = { "stack", 5 },
+    },
   },
   ROGUE = {
     trees = { "assassination", "combat", "subtlety" },
@@ -349,6 +372,19 @@ CI.Data.LEARN = {
       ["Vanished"] = { { 14093, 60 } },
       ["Venom"] = { { 1329328, 30 } },
       ["Wound Poison"] = { { 13218, 32 }, { 13222, 40 }, { 13223, 48 }, { 13224, 56 } },
+    },
+    long = {
+      ["Adrenaline Rush"] = { "cooldown", 300 },
+      ["Blade Flurry"] = { "cooldown", 120 },
+      ["Blind"] = { "cooldown", 300 },
+      ["Cold Blood"] = { "cooldown", 180 },
+      ["Deadly Poison"] = { "stack", 5 },
+      ["Evasion"] = { "cooldown", 300 },
+      ["Premeditation"] = { "cooldown", 120 },
+      ["Preparation"] = { "cooldown", 600 },
+      ["Sprint"] = { "cooldown", 300 },
+      ["Vanish"] = { "cooldown", 300 },
+      ["Wound Poison"] = { "stack", 5 },
     },
   },
   DRUID = {
@@ -476,6 +512,17 @@ CI.Data.LEARN = {
       ["Wild Growth"] = { { 408120, 40 }, { 1238214, 50 }, { 1238215, 60 } },
       ["Wrath"] = { { 5176, 1 }, { 5177, 6 }, { 5178, 14 }, { 5179, 22 }, { 5180, 30 }, { 6780, 38 }, { 8905, 46 }, { 9912, 54 } },
     },
+    long = {
+      ["Challenging Roar"] = { "cooldown", 600 },
+      ["Dash"] = { "cooldown", 300 },
+      ["Entangling Roots"] = { "dot", 27 },
+      ["Frenzied Regeneration"] = { "cooldown", 180 },
+      ["Innervate"] = { "cooldown", 360 },
+      ["Lacerate"] = { "stack", 5 },
+      ["Nature's Swiftness"] = { "cooldown", 180 },
+      ["Rebirth"] = { "cooldown", 1800 },
+      ["Tranquility"] = { "cooldown", 300 },
+    },
   },
   MAGE = {
     trees = { "arcane", "fire", "frost" },
@@ -598,6 +645,15 @@ CI.Data.LEARN = {
       ["Teleport: Stormwind"] = { { 3561, 20 } },
       ["Teleport: Thunder Bluff"] = { { 3566, 30 } },
       ["Teleport: Undercity"] = { { 3563, 20 } },
+    },
+    long = {
+      ["Arcane Power"] = { "cooldown", 180 },
+      ["Cold Snap"] = { "cooldown", 600 },
+      ["Combustion"] = { "cooldown", 180 },
+      ["Evocation"] = { "cooldown", 480 },
+      ["Fire Vulnerability"] = { "stack", 5 },
+      ["Ice Block"] = { "cooldown", 300 },
+      ["Presence of Mind"] = { "cooldown", 180 },
     },
   },
   WARLOCK = {
@@ -742,6 +798,19 @@ CI.Data.LEARN = {
       ["Unending Breath"] = { { 5697, 16 } },
       ["Warlock Pet Scaling"] = { { 416189, 60 } },
       ["Wrack"] = { { 1316697, 40 } },
+    },
+    long = {
+      ["Amplify Curse"] = { "cooldown", 180 },
+      ["Bane of Agony"] = { "dot", 24 },
+      ["Bane of Doom"] = { "dot", 60 },
+      ["Curse of Idiocy"] = { "stack", 15 },
+      ["Death Coil"] = { "cooldown", 120 },
+      ["Fel Domination"] = { "cooldown", 300 },
+      ["Inferno"] = { "cooldown", 3600 },
+      ["Portal of Summoning"] = { "cooldown", 3600 },
+      ["Ritual of Doom"] = { "cooldown", 3600 },
+      ["Siphon Life"] = { "dot", 30 },
+      ["Suffering"] = { "cooldown", 120 },
     },
   },
   HUNTER = {
@@ -914,6 +983,12 @@ CI.Data.LEARN = {
       ["Web"] = { { 1265887, 1 }, { 1265888, 1 }, { 1265890, 1 }, { 1265891, 1 }, { 1265892, 1 } },
       ["Wing Clip"] = { { 2974, 12 }, { 14267, 38 }, { 14268, 60 } },
     },
+    long = {
+      ["Bestial Wrath"] = { "cooldown", 120 },
+      ["Black Arrow"] = { "dot", 30 },
+      ["Deterrence"] = { "cooldown", 300 },
+      ["Rapid Fire"] = { "cooldown", 300 },
+    },
   },
   PRIEST = {
     trees = { "discipline", "holy", "shadow" },
@@ -1034,6 +1109,22 @@ CI.Data.LEARN = {
       ["Starshards"] = { { 10797, 10 }, { 19296, 18 }, { 19299, 26 }, { 19302, 34 }, { 19303, 42 }, { 19304, 50 }, { 19305, 58 } },
       ["Touch of Weakness"] = { { 2652, 10 }, { 19261, 20 }, { 19262, 30 }, { 19264, 40 }, { 19265, 50 }, { 19266, 60 } },
       ["Vampiric Embrace"] = { { 15286, 30 } },
+    },
+    long = {
+      ["Chastise"] = { "cooldown", 120 },
+      ["Confounding Flash"] = { "cooldown", 120 },
+      ["Contingency Plan"] = { "cooldown", 600 },
+      ["Dark Sacrifice"] = { "cooldown", 600 },
+      ["Desperate Prayer"] = { "cooldown", 600 },
+      ["Devouring Plague"] = { "dot", 24 },
+      ["Divine Grace"] = { "cooldown", 600 },
+      ["Elune's Grace"] = { "cooldown", 300 },
+      ["Fear Ward"] = { "cooldown", 180 },
+      ["Feedback"] = { "cooldown", 180 },
+      ["Inner Focus"] = { "cooldown", 180 },
+      ["Lightwell"] = { "cooldown", 600 },
+      ["Power Infusion"] = { "cooldown", 180 },
+      ["Shadowfiend"] = { "cooldown", 300 },
     },
   },
   SHAMAN = {
@@ -1156,6 +1247,14 @@ CI.Data.LEARN = {
       ["Windfury Totem"] = { { 8512, 32 }, { 10613, 42 }, { 10614, 52 } },
       ["Windfury Weapon"] = { { 8232, 30 }, { 8235, 40 }, { 10486, 50 }, { 16362, 60 } },
       ["Windwall Totem"] = { { 15107, 36 }, { 15111, 46 }, { 15112, 56 } },
+    },
+    long = {
+      ["Astral Recall"] = { "cooldown", 900 },
+      ["Lightning Mastery"] = { "cooldown", 120 },
+      ["Mana Tide Totem"] = { "cooldown", 300 },
+      ["Nature's Swiftness"] = { "cooldown", 180 },
+      ["Rage of the Farseer"] = { "cooldown", 180 },
+      ["Reincarnation"] = { "cooldown", 3600 },
     },
   },
 }

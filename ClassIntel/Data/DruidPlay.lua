@@ -24,8 +24,10 @@ CI = CI or {}
 CI.Data = CI.Data or {}
 CI.Data.PLAY = CI.Data.PLAY or {}
 
-local function sim(spells, text, when, vs) return { spells = spells, text = text, source = 'sim', when = when, vs = vs } end
-local function guide(g, spells, text, when) return { spells = spells, text = text, source = 'guide', guide = g, when = when } end
+-- when: 'single' | 'multi' | 'solo' | 'group' (Core/Situation.lua maps it), or a list of D-020 situations
+local function sits(when) if type(when) == 'table' then return nil, when end return when, nil end
+local function sim(spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'sim', when = w, sits = s, vs = vs } end
+local function guide(g, spells, text, when) local w, s = sits(when); return { spells = spells, text = text, source = 'guide', guide = g, when = w, sits = s } end
 
 local BUFF = guide('method', { 'Mark of the Wild', 'Thorns' }, 'Before you pull: Mark of the Wild and Thorns on yourself.')
 local REST = guide('tavern', nil, 'Between fights: drink or eat to get your mana and health back.')
@@ -130,7 +132,6 @@ CI.Data.PLAY.DRUID = {
     },
     restoration = {
       noList = true,
-      toggle = 'party',
       steps = {
         guide('method', { 'Mark of the Wild', 'Thorns' }, 'Before you pull: Mark of the Wild and Thorns on yourself (and on your tank in a group).'),
         guide('tavern', { 'Rejuvenation' }, 'Keep Rejuvenation on whoever is taking damage.'),

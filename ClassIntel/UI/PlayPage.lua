@@ -2,8 +2,8 @@ local ADDON, CI = ...
 -- ClassIntel / UI / PlayPage.lua                                                           (M3)
 --
 -- PURPOSE
---   The "How to play" page (UI_Mockups.md section 3): the top line, where the list comes from, the toggle (One
---   enemy / Several enemies, or Alone / In a group), up to 7 numbered steps, each with its source (sim or guide),
+--   The "How to play" page (UI_Mockups.md section 3): the top line, where the list comes from, the situation
+--   chips (D-020: picked for the player out of combat, with why; a click picks another), up to 7 numbered steps, each with its source (sim or guide),
 --   and a line saying how many spells of the level 60 list come later. At 60 with BiSIntel: a button to open it.
 --   Every line wraps at the page's width and sits below the one before. Hover a step: its source and the glossary
 --   words in it. Frames only through Platform/UI; nothing here acts for the player (NFR-01).
@@ -75,8 +75,22 @@ function PP.Build(pane, head)
   PP.idealToggle.button:SetScript('OnClick', function() Pl.showIdeal = not Pl.showIdeal; PP.Draw() end)
   PP.idealToggle.button:SetScript('OnEnter', function(self) UI.Tooltip(self, { { text = L.PLAY_IDEAL_SHOW }, { text = L.PLAY_IDEAL_TIP } }, 'below') end)
   PP.idealToggle.button:SetScript('OnLeave', function() UI.HideTooltip() end)
+  -- D-020: the situation chips, the line that says why one was picked, and the steps left out of a short fight
+  PP.sits = {}
+  for _, key in ipairs(CI.Situation.KEYS) do
+    local o = W.TabButton(pane, L.SIT[key])
+    o.button:SetSize(16 + string.len(L.SIT[key]) * 7, T.TAB_H)
+    o.button:SetScript('OnClick', function() CI.Situation.Choose(key); PP.Draw() end)
+    o.button:SetScript('OnEnter', function(self)
+      UI.Tooltip(self, { { text = L.SIT[key] }, { text = L.SIT_TIP[key] }, { text = L.SIT_PICK_TIP } }, 'below')
+    end)
+    o.button:SetScript('OnLeave', function() UI.HideTooltip() end)
+    PP.sits[key] = o
+  end
+  PP.sitWhy = text(pane, T.SIZE.small, C.muted)
+  PP.dropped = text(pane, T.SIZE.small, C.muted)
   PP.modes = {}
-  for _, key in ipairs({ 'single', 'multi', 'solo', 'group', 'cat', 'bear' }) do
+  for _, key in ipairs({ 'cat', 'bear' }) do
     local o = W.TabButton(pane, L.PLAY_MODE[key])
     o.button:SetSize(math.max(70, 16 + string.len(L.PLAY_MODE[key]) * 7), T.TAB_H)
     o.button:SetScript('OnClick', function() Pl.mode = key; PP.Draw() end)
@@ -123,7 +137,19 @@ function PP.Layout()
   end
   local v = PP.view or {}
   local x, any = pad, false
-  for _, key in ipairs({ 'single', 'multi', 'solo', 'group', 'cat', 'bear' }) do
+  for _, key in ipairs(CI.Situation.KEYS) do                     -- the chips, wrapped to the page's width
+    local b = PP.sits[key].button
+    if b:IsShown() then
+      local bw = b:GetWidth() or 90
+      if any and x + bw > pad + inner then x = pad; y = y + T.TAB_H + 4 end
+      b:ClearAllPoints(); b:SetPoint('TOPLEFT', PP.pane, 'TOPLEFT', x, -y)
+      x = x + bw + 2; any = true
+    end
+  end
+  if any then y = y + T.TAB_H + 6 end
+  if PP.sitWhy:IsShown() then place(PP.sitWhy, pad, inner, T.SIZE.small, 8) end
+  x, any = pad, false
+  for _, key in ipairs({ 'cat', 'bear' }) do
     local o = PP.modes[key]
     if o.button:IsShown() then
       o.button:ClearAllPoints(); o.button:SetPoint('TOPLEFT', PP.pane, 'TOPLEFT', x, -y)
@@ -157,6 +183,7 @@ function PP.Layout()
       y = y + h + 8
     end
   end
+  if PP.dropped:IsShown() then y = y + 4; place(PP.dropped, pad, inner, T.SIZE.small, 6) end
   if PP.note:IsShown() then y = y + 4; place(PP.note, pad, inner, T.SIZE.small, 6) end
   PP.height = y
   return y
@@ -165,6 +192,7 @@ end
 function PP.Sources()
   local seen = { game = true }
   for _, l in ipairs(PP.view and PP.view.lines or {}) do seen[l.source] = true end
+  if PP.dropped and PP.dropped:IsShown() then seen.sim = true end           -- D-020: the short-fight line
   return seen
 end
 
@@ -200,7 +228,24 @@ function PP.Draw()
   if canIdeal then PP.idealToggle.button:Show() else PP.idealToggle.button:Hide() end
   PP.idealToggle.Set(v.showIdeal == true)
   PP.idealToggle.label:SetText(v.showIdeal and L.PLAY_IDEAL_HIDE or L.PLAY_IDEAL_SHOW)
-  local modes = v.state == 'list' and Pl.MODES[v.toggle] or {}
+  for key, o in pairs(PP.sits) do
+    if v.state == 'list' then o.button:Show() else o.button:Hide() end
+    o.Set(key == v.sit)
+  end
+  local why
+  if v.state == 'list' then
+    why = v.sitOver and string.format(L.SIT_OVER, L.SIT[v.sit]) or L.SIT_WHY[v.sitReason]
+  end
+  PP.sitWhy:SetText(why or '')
+  if why then PP.sitWhy:Show() else PP.sitWhy:Hide() end
+  local drop, seen = {}, {}
+  for _, n in ipairs(v.state == 'list' and v.dropped or {}) do
+    if not seen[n] then seen[n] = true; drop[#drop + 1] = n end
+  end
+  local dt = #drop > 0 and string.format(L.SIT_DROPPED, table.concat(drop, ', ')) or nil
+  PP.dropped:SetText(dt or '')
+  if dt then PP.dropped:Show() else PP.dropped:Hide() end
+  local modes = v.state == 'list' and v.toggle and Pl.MODES[v.toggle] or {}
   for key, o in pairs(PP.modes) do
     local on = modes[1] == key or modes[2] == key
     if on then o.button:Show() else o.button:Hide() end

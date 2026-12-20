@@ -1,5 +1,5 @@
 local ADDON, NS = ...
--- ClassIntelCheck / Leveling.lua                                         (E-19 D-018; E-20 D-019)
+-- ClassIntelCheck / Leveling.lua                                         (E-19 D-018; E-20 D-019; E-21 D-020)
 --
 -- PURPOSE
 --   E-19, the leveling log, to calibrate the leveling sim's mob damage (D-017, D-018): each fight's length (combat
@@ -220,6 +220,90 @@ function Lv.E20(class, trainerRows)
   elseif foundT + foundS == 0 then r.status = 'fail'; r.why = 'none of the names found in the tree or the trainer'
   else r.status = 'fallback'; r.why = 'a tier, max rank or trainer level differs from Data/Learn.lua (see talents, spells)' end
   return r
+end
+
+
+-- E-21: the calls ClassIntel's situation pick reads (D-020), proven on Forever before it relies on them
+-- IsInInstance, IsInGroup, UnitExists, UnitLevel, UnitClassification and UnitIsPlayer: does each exist, and is
+-- each value plain (not secret)? Each run and each target change keeps one record of what the calls gave (at most
+-- Lv.SIT_MAX, one per kind), so the pick can be checked against where the player was. No names, no GUIDs, no health.
+Lv.SIT_CALLS = { 'IsInInstance', 'IsInGroup', 'UnitExists', 'UnitLevel', 'UnitClassification', 'UnitIsPlayer' }
+Lv.SIT_MAX = 20
+
+local function sitDB()
+  -- the file as Run.lua makes it, when no run has made it yet (the first run reads E-21 before it saves)
+  if type(NS.env.ClassIntelCheckDB) ~= 'table' then NS.env.ClassIntelCheckDB = { version = 1, runs = {} } end
+  local d = NS.env.ClassIntelCheckDB
+  if type(d.situation) ~= 'table' or d.situation.version ~= NS.VERSION then
+    d.situation = { version = NS.VERSION, seen = {}, secret = {} }
+  end
+  return d.situation
+end
+
+-- one value as saved: the plain value, or 'secret' (and the field noted as secret)
+local function read(out, secret, field, v)
+  local p = NS.plain(v)
+  if p == 'secret' then secret[field] = true end
+  out[field] = p
+end
+
+--- What the calls give now: { inInstance, instanceType, inGroup, playerLevel, target = { level, classification,
+--- player } or 'none' }, and the fields that were secret.
+function Lv.Whereabouts()
+  local w, secret = {}, {}
+  local inst, kind = NS.val('IsInInstance')
+  read(w, secret, 'inInstance', inst); read(w, secret, 'instanceType', kind)
+  read(w, secret, 'inGroup', NS.val('IsInGroup'))
+  read(w, secret, 'playerLevel', NS.val('UnitLevel', 'player'))
+  local exists = NS.plain(NS.val('UnitExists', 'target'))
+  if exists == 'secret' then secret.targetExists = true end
+  if exists == true or exists == 1 then
+    local t = {}
+    read(t, secret, 'level', NS.val('UnitLevel', 'target'))
+    read(t, secret, 'classification', NS.val('UnitClassification', 'target'))
+    read(t, secret, 'player', NS.val('UnitIsPlayer', 'target'))
+    w.target = t
+  else w.target = 'none' end
+  return w, secret
+end
+
+--- Keeps one record per kind of place and target (reason: 'run' or 'target').
+function Lv.RecordSituation(reason)
+  local d = sitDB()
+  if not d then return nil end
+  local w, secret = Lv.Whereabouts()
+  for k in pairs(secret) do d.secret[k] = true end
+  local t = type(w.target) == 'table' and w.target or {}
+  local parts = {}
+  for i, v in ipairs({ w.inInstance, w.instanceType, w.inGroup, t.classification or w.target, t.player }) do parts[i] = tostring(v) end
+  local key = table.concat(parts, ':')
+  for _, r in ipairs(d.seen) do if r.key == key then r.count = (r.count or 1) + 1; return r end end
+  if #d.seen >= Lv.SIT_MAX then d.full = (d.full or 0) + 1; return nil end
+  w.key, w.reason, w.count = key, reason, 1
+  if type(w.target) == 'table' and type(w.target.level) == 'number' and type(w.playerLevel) == 'number' then
+    w.levelDiff = w.target.level == -1 and 'skull' or (w.target.level - w.playerLevel)
+  end
+  table.insert(d.seen, w)
+  return w
+end
+
+function Lv.E21()
+  local missing = {}
+  for _, f in ipairs(Lv.SIT_CALLS) do if type(NS.env[f]) ~= 'function' then missing[#missing + 1] = f end end
+  local rec = Lv.RecordSituation('run')
+  local d = sitDB() or { seen = {}, secret = {} }
+  local sec = {}
+  for k in pairs(d.secret) do sec[#sec + 1] = k end
+  table.sort(sec)
+  local out = { missing = missing, secret = sec, kinds = #d.seen, now = rec, secretAPI = NS.secretAPI() }
+  local targets = 0
+  for _, r in ipairs(d.seen) do if type(r.target) == 'table' then targets = targets + 1 end end
+  out.targets = targets
+  if #missing > 0 then out.status = 'fail'; out.why = 'missing: ' .. table.concat(missing, ', ')
+  elseif #sec > 0 then out.status = 'fail'; out.why = 'secret: ' .. table.concat(sec, ', ')
+  elseif targets == 0 then out.status = 'not yet (no target seen)'
+  else out.status = 'pass' end
+  return out
 end
 
 return Lv

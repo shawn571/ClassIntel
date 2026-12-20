@@ -174,8 +174,8 @@ T.describe('D-019: the ideal rotation for the level', function()
     local W, CI = session({ isPlayerSpell = function(id) return id == 879 end })
     local fits = CI.Play.Fits
     local ctx = { class = 'PALADIN', ranks = {} }
-    T.truthy(fits({ spells = { 'Exorcism' }, minRank = 1 }, {}, 'single', 'base', ctx))
-    T.falsy(fits({ spells = { 'Exorcism' }, minRank = 2 }, {}, 'single', 'base', ctx))
+    T.truthy(fits({ spells = { 'Exorcism' }, minRank = 1 }, {}, 'quest', 'base', ctx))
+    T.falsy(fits({ spells = { 'Exorcism' }, minRank = 2 }, {}, 'quest', 'base', ctx))
   end)
   T.it('Show the ideal rotation: the ideal steps, the ones not learned yet marked; back to my rotation', function()
     local W, CI = char('PALADIN', 'retribution', 25, {}, { 'Seal of Command' }, minus(allSpells('PALADIN', 'retribution'), { 'Seal of Command' }), 15)

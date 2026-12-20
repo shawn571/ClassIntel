@@ -19,10 +19,16 @@ CI = CI or {}
 CI.Data = CI.Data or {}
 CI.Data.PLAY = CI.Data.PLAY or {}
 
-local function sim(spells, text, when, vs) return { spells = spells, text = text, source = 'sim', when = when, vs = vs } end
-local function guide(g, spells, text, when) return { spells = spells, text = text, source = 'guide', guide = g, when = when } end
+-- when: 'single' | 'multi' | 'solo' | 'group' (Core/Situation.lua maps it), or a list of D-020 situations
+local function sits(when) if type(when) == 'table' then return nil, when end return when, nil end
+local function sim(spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'sim', when = w, sits = s, vs = vs } end
+local function guide(g, spells, text, when) local w, s = sits(when); return { spells = spells, text = text, source = 'guide', guide = g, when = w, sits = s } end
 
 local REST = guide('method', nil, 'Between fights, eat food or use a bandage to get your health back.')
+-- D-020 guide steps (read 2026-12-20, our words): Retaliation for a dangerous single enemy (Method); Defensive
+-- Stance for threat, and Thunder Clap and Demoralizing Shout make a group of enemies hit softer (Warcraft Tavern).
+-- Neither guide says how to pull or when to wait for the tank.
+local RETAL = guide('method', { 'Retaliation' }, 'Tough fight: Retaliation, so the enemy is hit back each time it hits you.', { 'tough' })
 local OPEN = guide('tavern', { 'Battle Shout', 'Charge' }, 'Before you pull: Battle Shout, then Charge in.')
 local SPEAR = 'Spearing Strike when the enemy is a Giant or Dragonkin: it deals much more to them.'
 -- a reason for every item the level 60 lists use (trinkets, potions, raid gear)
@@ -45,7 +51,7 @@ CI.Data.PLAY.WARRIOR = {
   specs = {
     arms = {
       steps = {
-        OPEN,
+        OPEN, RETAL,
         sim({ 'Death Wish', 'Recklessness' }, 'On a hard fight: Death Wish first (and Recklessness, once you have it).'),
         sim({ 'Sweeping Strikes' }, 'With two or more enemies: Sweeping Strikes first.', 'multi'),
         sim({ 'Overpower' }, 'Overpower whenever it lights up (after the enemy dodges). Battle Stance only.'),
@@ -79,7 +85,7 @@ CI.Data.PLAY.WARRIOR = {
     },
     fury = {
       steps = {
-        OPEN,
+        OPEN, RETAL,
         sim({ 'Death Wish', 'Recklessness' }, 'On a hard fight: Death Wish first (and Recklessness, once you have it).'),
         sim({ 'Berserker Rage' }, 'Berserker Rage whenever it is ready: Improved Berserker Rage makes it give rage.', nil, { ibr = true }),
         sim({ 'Sweeping Strikes' }, 'With two or more enemies: Sweeping Strikes first.', 'multi'),
@@ -113,6 +119,7 @@ CI.Data.PLAY.WARRIOR = {
     protection = {
       steps = {
         guide('tavern', { 'Battle Shout', 'Charge', 'Defensive Stance' }, 'Before you pull: Battle Shout, then Charge in. Tanking for a group: Defensive Stance.'),
+        guide('tavern', { 'Thunder Clap', 'Demoralizing Shout' }, 'In a dungeon you tank: Thunder Clap and Demoralizing Shout on each pack, so the enemies hit softer.', { 'trash' }),
         sim({ 'Last Stand', 'Shield Wall' }, 'When your health gets low: Last Stand, then Shield Wall.'),
         sim({ 'Reckless Swings' }, 'Reckless Swings whenever it is ready, for more rage.'),
         sim({ 'Shield Block' }, 'Shield Block while an enemy is hitting you.'),

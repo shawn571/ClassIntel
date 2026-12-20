@@ -134,6 +134,7 @@ function R.RunAll(reason)
     end
     for _, svc in ipairs(src or {}) do if svc.name and svc.level then tr[#tr + 1] = { n = svc.name, l = svc.level } end end
     safe('E20', Lv.E20, class, tr)
+    safe('E21', Lv.E21)
   end
   local e17 = safe('E17', C.E17)
   R.RecordStats(e17, class, raceFile, raceID, level, reason)
@@ -390,6 +391,7 @@ function R.OnEvent(_, event, a1, a2)
     end
   elseif event == 'PLAYER_TARGET_CHANGED' then
     pcall(R.RecordTarget)                     -- counts its own errors (D-012)
+    if NS.Leveling then pcall(NS.Leveling.RecordSituation, 'target') end   -- E-21 (D-020)
   elseif event == 'UPDATE_SHAPESHIFT_FORM' then
     if R.loggedIn then pcall(R.FormChanged) end
   elseif event == 'GET_ITEM_INFO_RECEIVED' then

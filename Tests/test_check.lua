@@ -819,3 +819,55 @@ T.describe('E-20: Data/Learn.lua against the game (D-019)', function()
     T.eq(NS2.Leveling.E20('WARLOCK', {}).status, 'n/a')
   end)
 end)
+
+T.describe('E-21: the calls the situation pick reads (D-020)', function()
+  local function probe(opts)
+    local W = F.new(opts)
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS
+  end
+  T.it('a run with no target: every call there and plain, not yet (no target seen)', function()
+    local W, NS = probe({ level = 20 })
+    local e = W.env.ClassIntelCheckDB.runs[#W.env.ClassIntelCheckDB.runs].results.E21
+    T.eq(#e.missing, 0); T.eq(#e.secret, 0)
+    T.truthy(e.status:find('not yet', 1, true))
+    T.eq(e.now.target, 'none'); T.eq(e.now.inInstance, false); T.eq(e.now.instanceType, 'none')
+  end)
+  T.it('a target change in a dungeon group is kept, with the level difference; then the check passes', function()
+    local W, NS = probe({ level = 30, instance = { true, 'party' }, group = true })
+    W:setTarget({ 33, 'elite', 5000, false, 'Humanoid' })
+    W:setTarget({ -1, 'worldboss', 9, false, 'Dragonkin' })
+    local d = W.env.ClassIntelCheckDB.situation
+    local elite, boss
+    for _, r in ipairs(d.seen) do
+      if type(r.target) == 'table' and r.target.classification == 'elite' then elite = r end
+      if type(r.target) == 'table' and r.target.classification == 'worldboss' then boss = r end
+    end
+    T.eq(elite.levelDiff, 3); T.eq(elite.inGroup, true); T.eq(elite.instanceType, 'party'); T.eq(elite.reason, 'target')
+    T.eq(boss.levelDiff, 'skull')
+    T.eq(NS.Leveling.E21().status, 'pass')
+    for _, r in ipairs(d.seen) do T.falsy(r.maxHealth); T.falsy(type(r.target) == 'table' and r.target.maxHealth) end
+  end)
+  T.it('the same kind twice is counted, not saved again; the record is capped', function()
+    local W, NS = probe({ level = 30 })
+    W:setTarget({ 30, 'normal', 1, false, 'Beast' }); W:setTarget({ 31, 'normal', 1, false, 'Beast' })
+    local d = W.env.ClassIntelCheckDB.situation
+    local n = 0
+    for _, r in ipairs(d.seen) do if type(r.target) == 'table' then n = n + 1; T.eq(r.count, 2) end end
+    T.eq(n, 1)
+    NS.Leveling.SIT_MAX = #d.seen
+    W:setTarget({ 30, 'rare', 1, false, 'Beast' })
+    T.eq(d.full, 1)
+  end)
+  T.it('a secret value fails the check and is saved as secret; a missing call fails it', function()
+    local W, NS = probe({ level = 30 })
+    W.env.issecretvalue = function(v) return v == 'elite' end
+    W:setTarget({ 30, 'elite', 1, false, 'Beast' })
+    local e = NS.Leveling.E21()
+    T.eq(e.status, 'fail'); T.eq(e.secret[1], 'classification')
+    local W2, NS2 = probe({ level = 30 })
+    W2.env.IsInGroup = nil
+    T.eq(NS2.Leveling.E21().status, 'fail'); T.truthy(NS2.Leveling.E21().why:find('IsInGroup', 1, true))
+  end)
+end)

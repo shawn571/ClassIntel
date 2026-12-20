@@ -22,8 +22,10 @@ CI = CI or {}
 CI.Data = CI.Data or {}
 CI.Data.PLAY = CI.Data.PLAY or {}
 
-local function sim(spells, text, when, vs) return { spells = spells, text = text, source = 'sim', when = when, vs = vs } end
-local function guide(g, spells, text, when, vs) return { spells = spells, text = text, source = 'guide', guide = g, when = when, vs = vs } end
+-- when: 'single' | 'multi' | 'solo' | 'group' (Core/Situation.lua maps it), or a list of D-020 situations
+local function sits(when) if type(when) == 'table' then return nil, when end return when, nil end
+local function sim(spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'sim', when = w, sits = s, vs = vs } end
+local function guide(g, spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'guide', guide = g, when = w, sits = s, vs = vs } end
 local function set(...) local t = {}; for _, k in ipairs({ ... }) do t[k] = true end; return t end
 
 local BUFF = guide('method', { 'Arcane Intellect', 'Frost Armor', 'Ice Armor', 'Mage Armor' }, 'Before you pull: Arcane Intellect and your armor spell on yourself.')

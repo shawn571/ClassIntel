@@ -2,7 +2,9 @@
 
 ## After the 0.3.1-m3 test (D-014 part 1)
 - Part 2 (Warrior, 0.3.2-m3) and part 3 (Rogue, 0.3.3-m3) sent. Next parts, order approved (D-015): Druid, then Mage, Warlock, Hunter, then Priest, Shaman; each part is its class's My kit data and How to play together. A bug from a part's test is fixed before the next part. Target-type spells per Talent_Branches.md section 3, checked against tooltips.
-- Part 4 (Druid, 0.3.5-m3) and part 5 (Mage, 0.3.6-m3) sent; Druid and Mage lines not yet checked against tooltips. Next: part 6 (Warlock).
+- Part 4 (Druid, 0.3.5-m3) and part 5 (Mage, 0.3.6-m3) sent; Druid and Mage lines not yet checked against tooltips.
+- D-020 situations sent as 0.3.7-m3 (Paladin, Warrior, Rogue tagged; Druid and Mage through the old tags). Next: review Druid and Mage tags per situation (healer and tank dungeon steps), then part 6 (Warlock, work saved in scratchpad warlock_wip.patch) with situations from the start, then Hunter, Priest, Shaman.
+- D-020 gaps: the real 25 s / 180 s sim run (needs WoWSims protos generated); the guides read give no advice on waiting for the tank, healer mana or pulling, so those steps are not written yet; E-21 not proven.
 - D-019 (0.3.4-m3) sent with probe E-19 and E-20. Next: part 4 (Druid), then Mage, Warlock, Hunter, Priest, Shaman, each with D-019 tests; fix the user's 0.3.1-0.3.3 results before the next part when they come.
 - Waiting on the user's word (D-018 items not in D-019): close the Ret level 60 gap, then recheck Deflection first.
 - Leveling sim (D-016): next, close the level 60 gap (check60: 41.5% low; missing parts listed in Reports/LevelSim_Fix1_Report.md); calibrate mob damage from E-19; then models for the other classes. Gate (D-017): no full run until check60 is within 10% and E-19 has calibrated mob damage; then recheck Deflection x5 first (likely a survival artifact). No fork code.

@@ -21,8 +21,10 @@ CI = CI or {}
 CI.Data = CI.Data or {}
 CI.Data.PLAY = CI.Data.PLAY or {}
 
-local function sim(spells, text, when, vs) return { spells = spells, text = text, source = 'sim', when = when, vs = vs } end
-local function guide(g, spells, text, when) return { spells = spells, text = text, source = 'guide', guide = g, when = when } end
+-- when: 'single' | 'multi' | 'solo' | 'group' (Core/Situation.lua maps it), or a list of D-020 situations
+local function sits(when) if type(when) == 'table' then return nil, when end return when, nil end
+local function sim(spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'sim', when = w, sits = s, vs = vs } end
+local function guide(g, spells, text, when) local w, s = sits(when); return { spells = spells, text = text, source = 'guide', guide = g, when = w, sits = s } end
 
 local OPEN = guide('method', { 'Stealth', 'Ambush', 'Garrote' },
   'Before you pull: Stealth, get behind the enemy, then Ambush (or Garrote on an enemy that will live long).')
@@ -35,6 +37,13 @@ local GHOST = sim({ 'Ghostly Strike' }, 'Ghostly Strike whenever it is ready (fr
 local BUILD = sim({ 'Sinister Strike' }, 'Sinister Strike to build combo points.')
 local BACKSTAB = guide('method', { 'Backstab' }, 'With a dagger, from behind: Backstab instead of Sinister Strike.', 'single')
 local EVADE = guide('method', { 'Evasion' }, 'When your health gets low: Evasion. If that is not enough, Vanish and get away.')
+-- D-020 guide steps (read 2026-12-20, our words): Kick to stop a spell (Warcraft Tavern); Feint lowers how angry
+-- an enemy is at you (Method); Gouge and Cheap Shot stop a dangerous enemy (Method); Expose Armor for a dungeon
+-- boss (Warcraft Tavern). Neither guide says how to pull or when to wait for the tank.
+local KICK = guide('tavern', { 'Kick' }, 'In a dungeon: Kick an enemy that is casting a spell.', { 'trash', 'boss' })
+local FEINT = guide('method', { 'Feint' }, 'In a dungeon: Feint when an enemy turns on you, so it goes back to the tank.', { 'trash', 'boss' })
+local STOP = guide('method', { 'Gouge', 'Cheap Shot' }, 'Tough fight: Gouge or Cheap Shot to stop a dangerous enemy for a moment.', { 'tough' })
+local EXPOSE = guide('tavern', { 'Expose Armor' }, 'On a dungeon boss: Expose Armor, so your group\'s attacks hit it harder.', { 'boss' })
 local REST = guide('method', nil, 'Between fights: eat food or use a bandage, and keep poison on your weapons.')
 local function evis(vs, text) return sim({ 'Eviscerate' }, text or 'Eviscerate at 5 combo points.', nil, vs) end
 
@@ -58,7 +67,6 @@ local BOOT = 'a Subtlety talent that changes when to Shank; the Subtlety steps u
 local MUT = 'an Assassination talent that lowers Cold Blood to 4 points; the Assassination steps use it'
 local GEAR = { ['item 7676'] = 'Thistle Tea, an energy drink the level 60 list uses on boss fights; not a leveling step' }
 local SKIP = {
-  ['Expose Armor'] = 'the list\'s own setting switches it off; on a long fight it is worth it (My kit)',
   ['Vanish'] = 'the level 60 list vanishes for an extra Ambush; while leveling, keep it to get away (Evasion step)',
   ['Preparation'] = 'makes your abilities ready again; the list uses it once they are all used; see My kit',
 }
@@ -84,7 +92,7 @@ CI.Data.PLAY.ROGUE = {
   specs = {
     assassination = {
       steps = {
-        OPEN, PREMED, FLURRY, SHANK, RUSH,
+        OPEN, KICK, FEINT, STOP, EXPOSE, PREMED, FLURRY, SHANK, RUSH,
         sim({ 'Rupture' }, 'Rupture at 3 or more combo points when it is not on the enemy: Blood Splatter makes it last longer.', nil,
           { mutsplat = true, splat = true }),
         SND,
@@ -117,7 +125,7 @@ CI.Data.PLAY.ROGUE = {
     },
     combat = {
       steps = {
-        OPEN, FLURRY, SHANK, RUSH, SND,
+        OPEN, KICK, FEINT, STOP, EXPOSE, FLURRY, SHANK, RUSH, SND,
         evis({ flawless = true }, 'Eviscerate at 5 combo points: Flawless Execution makes it cheaper, so it is your only finisher.'),
         evis({ base = true }),
         BUILD, BACKSTAB, EVADE, REST,
@@ -147,7 +155,7 @@ CI.Data.PLAY.ROGUE = {
     },
     subtlety = {
       steps = {
-        OPEN, PREMED,
+        OPEN, KICK, FEINT, STOP, EXPOSE, PREMED,
         sim({ 'Shank' }, 'Shank at 3 combo points or fewer: Boot Knife makes it give combo points. Needs an off-hand weapon.', nil,
           { bkhemo = true, bk = true }),
         sim({ 'Shank' }, 'Shank whenever it is ready, for energy. Needs a weapon in your off hand.', nil, { hemo = true, base = true }),

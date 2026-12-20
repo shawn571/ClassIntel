@@ -23,6 +23,7 @@ F.new(opts) -> W            opts (all optional):
                              D-009; the skill line numbers are the classic ones [assumed])
   names = { [spellID] = name }   extra spell names (talent definitions)
   race = { 'Human', 'Human', 1 } UnitRace's three values; stats = { [i] = { base, stat, pos, neg } }
+  instance = { inInstance, type } (IsInInstance), group = bool (IsInGroup)
   form = n                   GetShapeshiftForm (default 0); target = { level, classification, maxHealth, player,
                              creatureType }   the target (default: none)
 W:fire(event, ...)          sends an event to every frame registered for it
@@ -104,6 +105,10 @@ function F.new(opts)
   env.GetRealmName = function() return F.REALM end
   env.UnitGUID = function(u) if u == 'player' then return F.GUID end end
   env.InCombatLockdown = function() return W.combat end
+  W.instance = opts.instance                          -- D-020: nil, or { true, 'party' } as IsInInstance returns it
+  W.group = opts.group == true
+  env.IsInInstance = function() if W.instance then return W.instance[1], W.instance[2] end return false, 'none' end
+  env.IsInGroup = function() return W.group end
   if opts.maxLevel then env.GetMaxPlayerLevel = function() return opts.maxLevel end end
   env.time = function() return 1800000000 end
   env.Enum = { SpellBookSpellBank = { Player = 0, Pet = 1 }, SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 } }
@@ -229,6 +234,8 @@ function F.new(opts)
   end
   function W:setLevel(l) level = l end
   function W:setTarget(t) W.target = t; W:fire('PLAYER_TARGET_CHANGED') end
+  function W:setInstance(i) W.instance = i; W:fire('ZONE_CHANGED_NEW_AREA') end
+  function W:setGroup(g) W.group = g; W:fire('GROUP_ROSTER_UPDATE') end
   function W:setForm(n) W.form = n; W:fire('UPDATE_SHAPESHIFT_FORM') end
   function W:loadItem() W.itemLoaded = true; W:fire('GET_ITEM_INFO_RECEIVED', 1, true) end
   return W

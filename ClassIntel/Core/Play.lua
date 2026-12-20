@@ -3,12 +3,14 @@ local ADDON, CI = ...
 --
 -- PURPOSE
 --   "How to play right now" (FR-NOW): the steps for the character's spec at its level. The spec's steps
---   (Data/<Class>Play.lua) are trimmed to the spells the player knows (FR-NOW-2), then the page's toggle picks the
---   one-enemy or several-enemies steps (Alone / In a group for a healing spec, FR-NOW-4). Below 10 or without a
+--   (Data/<Class>Play.lua) are trimmed to the spells the player knows (FR-NOW-2), then the situation (D-020,
+--   Core/Situation.lua: Questing, Tough enemy, Several enemies, Dungeon: trash, Dungeon: boss) picks the steps
+--   tagged for it. Below 10 or without a
 --   spec: the class's starter steps (FR-NOW-5). At level 60 with BiSIntel loaded: only a button to open it
 --   (FR-NOW-7, D-002 Q-03). A class with no play data: a plain line.
 --     Pl.Build(model, mode) -> { state = 'list' | 'bis' | 'unsupported', kind = 'spec' | 'starter' | 'nospec',
---       specName, level, test, toggle = 'enemies' | 'party', mode, lines = { { text, source, guide } },
+--       specName, level, test, sit, sitReason, sitAuto, sitOver (D-020), dropped = { spells the short
+--       fight left out }, toggle = 'form' | nil (Feral's Cat / Bear), mode, lines = { { text, source, guide } },
 --       missing = number of level 60 list spells not known yet,
 --       variant = 'base' | a variant key, variantLabel, change = { verb = 'gained' | 'lost', talent } | nil,
 --       ideal = the best variant at this level, items = what the steps lack (Core/Ideal.lua, D-019),
@@ -26,10 +28,10 @@ local G = P.Game
 local Pl = {}
 CI.Play = Pl
 Pl.MAX = 7
-Pl.mode = nil                 -- 'single' | 'multi' | 'solo' | 'group'; nil = the first of the spec's toggle
+Pl.mode = nil                 -- 'cat' | 'bear' (Feral's form buttons); nil = the first. Situations: Core/Situation.lua
 Pl.BIS_LEVEL = 60
 
-local MODES = { enemies = { 'single', 'multi' }, party = { 'solo', 'group' }, form = { 'cat', 'bear' } }
+local MODES = { form = { 'cat', 'bear' } }      -- D-020: the situations replace One enemy / Several and Alone / In a group
 Pl.MODES = MODES
 
 local function knownNames(m)
@@ -41,8 +43,11 @@ end
 --- A step shows only when one of its spells can be used now (D-019 point 1): known by name in the spellbook or by
 --- IsPlayerSpell on a rank (Core/Ideal.lua), a talent's spell only with the point bought, and a step with minRank
 --- only from that rank of its first spell.
-local function fits(step, known, mode, variant, ctx)
-  if step.when and step.when ~= mode then return false end
+local function fits(step, known, sit, variant, ctx)
+  local Si = CI.Situation
+  if Si then
+    if not Si.Of(step, ctx and ctx.class)[sit] then return false end
+  elseif step.when and step.when ~= sit then return false end
   if step.vs and not step.vs[variant] then return false end
   if not step.spells then return true end
   local Id = CI.Ideal
@@ -121,17 +126,23 @@ function Pl.Build(m, mode)
   local p = m.player or {}
   local level = tonumber(p.level) or 0
   local data = CI.Data.PLAY and CI.Data.PLAY[p.class]
-  local out = { level = level, lines = {}, missing = 0 }
+  local out = { level = level, lines = {}, missing = 0, dropped = {} }
   if not data then out.state = 'unsupported'; return out end
   local known, ranks = knownNames(m)
   local sp = m.spec or {}
   local ctx = { class = p.class, bought = sp.state == 'found' and sp.bought or nil, ranks = ranks }
   local def = sp.state == 'found' and data.specs[sp.key] or nil
-  -- the page's toggle first: a spec may swap its steps by it (Feral: Cat Form or Bear Form, def.modeSpecs)
-  out.toggle = def and def.toggle or 'enemies'
-  local modes = MODES[out.toggle]
+  -- D-020: the situation (picked for the player out of combat, or their own pick)
+  local Si = CI.Situation
+  local sit, reason, auto, over = 'quest', 'quest', 'quest', false
+  if Si then sit, reason, auto, over = Si.Current() end
+  out.sit, out.sitReason, out.sitAuto, out.sitOver = sit, reason, auto, over
+  -- the form buttons: a spec may swap its steps by them (Feral: Cat Form or Bear Form, def.modeSpecs)
+  out.toggle = def and def.toggle == 'form' and 'form' or nil
+  local modes = out.toggle and MODES[out.toggle] or {}
   mode = mode or Pl.mode
-  if mode ~= modes[1] and mode ~= modes[2] then mode = modes[1] end
+  if out.toggle and mode ~= modes[1] and mode ~= modes[2] then mode = modes[1] end
+  if not out.toggle then mode = nil end
   out.mode = mode
   local defKey = sp.key
   if def and def.modeSpecs and def.modeSpecs[mode] and data.specs[def.modeSpecs[mode]] then
@@ -152,8 +163,7 @@ function Pl.Build(m, mode)
   else
     out.kind = (sp.state == 'below10' or level < 10) and 'starter' or 'nospec'
   end
-  -- a toggle-less mode (Feral's Cat and Bear steps) fits every step; 'single' / 'multi' steps then show as one enemy
-  local stepMode = (out.toggle == 'form') and 'single' or mode
+  local stepMode = sit
   local steps = def and def.steps or data.starter
   local Id = CI.Ideal
   if def and Id then                                               -- D-019: the ideal for the level
@@ -172,6 +182,10 @@ function Pl.Build(m, mode)
       if #out.lines >= Pl.MAX then break end
       if fits(st, known, stepMode, out.variant or 'base', ctx) then
         out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide] }
+      elseif Si and Si.SHORT[sit] and Si.Dropped(st, p.class) and Si.Of(st, p.class, true)[sit] then
+        -- D-020: a step the short fight leaves out (sim); named under the steps when the player could use it
+        local alt = { spells = st.spells, vs = st.vs, minRank = st.minRank }
+        if fits(alt, known, 'boss', out.variant or 'base', ctx) then out.dropped[#out.dropped + 1] = st.spells[1] end
       end
     end
   end
