@@ -94,13 +94,37 @@ To prove first:
 
 The deciding numbers come from your run: step 4 (WoWSims ns per iteration) and the model's error at 60.
 
+## 7. Model v2 and the fixes before a full run (D-016)
+
+Sections 3 and 4 describe the first prototype; their numbers and the 1.5 h estimate are superseded here.
+
+- **Spell numbers:** each rank's own base points, points per level, spell power coefficient, cost, cast time and cooldown, read from your WoWSims checkout, used the way `sim/paladin/*.go` uses them: Seal of Righteousness per swing, both Judgements, Seal of Command's 7-a-minute proc, Holy Strike, Consecration ticks, Hammer of Wrath.
+- **Staying alive:** Holy Light or Flash of Light under 35% health, Divine Protection (you can't attack while it's on) or Divine Shield, Lay on Hands, a 5% mob miss, travel between pulls.
+- **Base stats:** the levelstats CSV from `make_levelstats.py` (CMaNGOS rows on your PC, Forever racials as multipliers).
+- **Talents:** 15 of the 17 Retribution talents are modelled. Unyielding Faith and Turn Evil score zero, each with a reason printed.
+- **Mob damage:** WoWSims's numbers, not calibrated yet; `--mob-dps-mult` scales them. Three enemies are survived most of the time at 10, 30 and 40, not at 20, 50 or 60. Calibration waits for E-19.
+- **Level 60 check (`check60`):** WoWSims's default Retribution gear and Unsealed Wrath talents against its own test result (355.1 DPS, Human, no buffs, 180 s): ours is 207.8 DPS, 41.5% low. It prints our damage by source and what isn't modelled yet. The goal is within 10%.
+- **Estimate (`estimate`):** about 0.16 h per spec for levels 10 to 60 at your 1.33 and 3.88 ms per sim: about 4.2 h for 27 specs with one tree each, about 8 to 13 h with all three trees. Only Retribution has a model so far.
+
 ## Running it (on your PC)
 
-1. Install Python 3.9 or newer from python.org, and Git. For step 4, also install Go from go.dev.
-2. In the ClassIntel folder, run:
-   ```
-   powershell -ExecutionPolicy Bypass -File tools\levelsim\run_phase0.ps1
-   ```
-   Add `-LevelStats C:\path\levelstats.csv` if you have the base-stats table as CSV, with columns `class,race,level,str,agi,sta,int,spi`. On Linux or macOS, use `sh tools/levelsim/run_phase0.sh [csv] [workers]` instead.
-3. It clones WoWSims Forever at `784897e` into your temp folder. It then runs the selftest, the rotation prototype (50 iterations), the beam search (levels 10–30, 20 iterations, 8 workers) and the WoWSims benchmark at 60. Expect a few minutes.
-4. Send `ClassIntel_levelsim_results.txt`. It holds no names and no account details.
+You need Python 3.9 or newer (python.org) and Git. Windows PowerShell 5.1 is enough. Go isn't needed any more.
+
+**Start it.** In the ClassIntel folder, run:
+```
+powershell -ExecutionPolicy Bypass -File tools\levelsim\run_phase0.ps1
+```
+It runs at low priority with cores − 2 workers. Add `-Workers 10` to choose the number. Add `-Full` for levels 10 to 60 (no full run until you approve). On Linux or macOS: `sh tools/levelsim/run_phase0.sh`.
+
+**What it does.**
+1. It clones WoWSims Forever at `784897e` into your temp folder.
+2. It makes `ClassIntel_levelsim\levelstats.csv` once, from CMaNGOS's tables, which it downloads.
+3. It runs the selftest, the rotation table, the level 60 check, the beam search (levels 10 to 30) and the estimate.
+4. Each step writes its output and its time to `ClassIntel_levelsim_results.txt`. The window stays open until you press Enter.
+
+**Pause and resume.**
+- **Pause:** create an empty file named `PAUSE` in the `ClassIntel_levelsim` folder. The search finishes its level, saves and waits. Delete the file and it goes on.
+- **Stop:** close the window or press Ctrl+C. A crash or a restart is the same.
+- **Resume:** run the start command again with `-Resume` added. It goes on from the last saved level; at most the level in progress is lost. Without `-Resume` it refuses to overwrite the saved run, and it also refuses a run saved with other settings.
+
+Send `ClassIntel_levelsim_results.txt`. It holds no names and no account details.

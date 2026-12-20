@@ -380,3 +380,50 @@ User's words:
 - **Guides:** Method's WoW Forever Warrior guide (updated 14 Nov 2026) read in full, Warcraft Tavern's read in part (no date shown). Our words; the facts used are listed at the top of `Data/WarriorPlay.lua`.
 - **Unsupported text:** "ClassIntel supports Paladin and Warrior for now". Tests that used Warrior as the class with no data now use Mage.
 - **Leveling sim:** grow our own model (D-015); no fork code. It waits for the user's `run_phase0.ps1` file.
+
+## D-016 (2026-12-20): leveling sim fixes before any full run; pause and resume; levelstats; grow the Ret model
+
+User's words:
+
+"0.3.1-m3: received and verified (zip sha256 matches, 213 tests pass on 5.1 and 5.3), and installed. The in-game test is in progress; the results come in the next reply.
+Classes: your order is approved: Warrior, Rogue, Druid, then Mage, Warlock, Hunter, then Priest, Shaman. Start part 2 (Warrior) now; don't wait for my part 1 results. D-014 said keep going between parts unless a test fails, so build its My kit data and How to play together as one part. If my part 1 test finds a bug, fix it before the next part.
+Leveling sim Phase 0, run on my PC (12 cores, 10 workers, low priority, Windows PowerShell 5.1):
+Two script bugs in `run_phase0.ps1`:
+
+1. `$ErrorActionPreference = "Stop"` plus `2>&1` turns Python's stderr note ("no --levelstats file…") into a terminating NativeCommandError, so the script quit after step 1 and the window closed. Don't treat native stderr as fatal (`Continue`, check `$LASTEXITCODE`), print notes to stdout, and keep the window open at the end.
+2. `Measure-Command { … | Out-File $out -Append } | Select … | Out-File $out -Append` opens the results file twice at once ("being used by another process"), so steps 2–4 lost their output.
+
+I ran a fixed copy, `tools/levelsim/run_phase0_fixed.ps1` (local only, not committed): each step collects its output, times it with a Stopwatch, and writes once with Add-Content. Fold that into the real script, with tests for both bugs under PowerShell 5.1 rules.
+Results (with the fixed copy):
+
+* selftest 0.9 s; rotation 6.8 s.
+* beam 10–30: one enemy 55,640 sims in 74.0 s (1.33 ms/sim); three enemies 57,820 sims in 224.4 s (3.88 ms/sim); 299 s in all. The same search on 2 Linux cores took 123 s (0.52 and 1.63 ms/sim), so Windows with low priority is about 2.5× slower per sim.
+* Your 1.5 h full-run estimate is about 5× low. Re-estimate from these numbers for levels 10–60 and every spec (my rough guess is 7–9 hours).
+* Step 4 failed: `go test` → "no required module provides package github.com/wowsims/forever/sim/core/proto". The WoWSims protos need generating first. Add that step (or document the prerequisites, e.g. protoc), or drop the step, since we're growing our own model.
+* Results are placeholders: no levelstats file; with three enemies, 12 deaths per run from level 30; not modelled (scored zero): championOfTheLight, eyeForAnEye, pursuitOfJustice, repentance, sacredArbiter, turnEvil, unyieldingFaith, vindication.
+
+Before the full run (no full run until I approve):
+
+1. Pause and resume:
+   * Save a checkpoint after each level, per spec and fight setting (beam state, scores, RNG seed), in a results folder.
+   * `--resume` continues from the last checkpoint, so a restart, crash or Ctrl+C loses at most the level in progress.
+   * A `pause` file in the results folder makes it finish the current level, save and wait; deleting the file continues.
+   * Low priority by default (Idle on Windows, nice on Linux), with workers = cores − 2 and a `--workers` option.
+   * A one-line start command and a "how to pause and resume" section in the instructions.
+   * Tests: kill it mid-run, resume, and get the same result as an unbroken run with the same seed.
+2. A levelstats CSV built from our CMaNGOS + Forever racials model, and calibrated mob damage, so that three-enemy pulls aren't always deaths.
+3. Model the talents that scored zero, or list why each can't be modelled.
+4. Grow our own model for Ret first, as you recommended. Check it against WoWSims at 60 (same gear, within about 10%) and, later, against the E-19 probe data (real kill time, rest time and deaths). No fork code.
+
+Usual rules: regression tests, code audit, package blocks for add-on parts, compact reports in ClassIntel_Docs/Reports/, one-line replies."
+
+### Claude, within D-016
+- **Where this and the repo disagree:** part 2 (Warrior) was already built and sent as 0.3.2-m3 (D-015); this message repeats D-015's go-ahead, so nothing was rebuilt. The Rogue part (part 3), started on the user's later "Start Rogue part", was paused for this work and goes on next.
+- **Script:** `run_phase0.ps1` uses `Continue` and `$LASTEXITCODE`; each step collects its output, times it with a Stopwatch and writes once with `Add-Content`; the window waits for Enter. The `go test` step is dropped (our own model, no fork). `Tests/test_levelsim.py` reads the script for both bugs and for PowerShell 7-only syntax (PowerShell isn't installed where the tests run). In 0.3.2's levelsim.py that note was already a print to stdout, so the stderr line that stopped the run was probably another one (git's progress lines, or a Python warning); not proven. Either way, no stderr line is fatal now.
+- **Pause and resume:** `--out DIR` saves `beam_ret_<n>e.json` after every level (beam, scores, sims, seed, settings), written whole through a temporary file. `--resume` goes on from it and refuses one made with other settings; without `--resume` an old checkpoint is never overwritten. `DIR/PAUSE` makes it save and wait. Low priority by default (Idle on Windows, nice 10 elsewhere; `--normal-priority` turns it off); workers default to cores − 2. One process pool serves the whole run. Each candidate's dice come from (seed, level, enemies), so the result is the same with any number of workers and after a resume (tested: a crash mid-level, and a kill while paused).
+- **levelstats:** `tools/levelsim/make_levelstats.py` downloads CMaNGOS's `mangos.sql` at a pinned commit on the user's PC and writes the CSV there; CMaNGOS is GPL-2.0, so neither file is committed. Rows CMaNGOS has are used as they are, with Classic's Human Spirit and Gnome Intellect ×1.05 taken out; Skyborne and pairs Classic didn't allow are the class row + a race offset. The offset model alone reproduces 2,179 of 2,400 CMaNGOS rows (the rest are off by one), which is why the real rows are used. Forever racials are multipliers (Human Spirit 1.10, Gnome mana 1.05, Tauren health 1.05). Paladin 60's base mana, 1,512, matches WoWSims's `ExtraClassBaseStats`.
+- **Model v2:** seals, judgements, Holy Strike, Consecration, Hammer of Wrath, Holy Light and Flash of Light now use each rank's own numbers from the WoWSims spell rows (base points, points per level, spell power coefficient, cost, cast time, cooldown), as `sim/paladin/*.go` uses them. Added: self-heals under 35% health, Divine Protection (stops your attacks) or Divine Shield, Lay on Hands, a mob miss chance, and travel between pulls.
+- **Talents that scored zero:** Vindication, Eye for an Eye, Pursuit of Justice, Repentance, Sacred Arbiter and Champion of the Light are modelled. Unyielding Faith (no mob that fears is modelled) and Turn Evil (no WoWSims Retribution list casts Turn Undead) still score zero, each with its reason printed.
+- **Mob damage:** not calibrated: there is no real data to calibrate it against until E-19. WoWSims's mob damage is kept, and `--mob-dps-mult` scales it. With the better gear guess and the defences above, three-enemy pulls are survived most of the time at 10, 30 and 40; at 20, 50 and 60 they still end in death most of the time.
+- **Level 60 check:** `levelsim.py check60` reads WoWSims's default Retribution gear (`assets/database/db.json`, `sim/siml/names.json`), its Unsealed Wrath talents and its own test result (`TestRetribution.results`, Human, no buffs, 180 s single target: 355.1 DPS). Ours is 207.8 DPS, **41.5% low**: not within 10%. What's missing is printed and listed in the report.
+- **Estimate:** `levelsim.py estimate` times the full search at iterations 1 and prices it at the real run's ms per sim: about 0.16 h per spec for levels 10–60 at the user's measured 1.33 and 3.88 ms per sim, so **about 4.2 h for 27 specs with one tree searched each**; searching all three trees multiplies the candidates by about 2 to 3, so **about 8 to 13 h**. That only applies once each class has a model; only Retribution has one.
