@@ -11,7 +11,7 @@ import json, os, re, sys
 def siml(text):
     body = '\n'.join(l for l in text.splitlines() if not l.lstrip().startswith('//'))
     return {
-        'talent': sorted(set(re.findall(r'talent_is_known\((\w+)\)', body))),
+        'talent': sorted(set(re.findall(r'talent_(?:is_known|rank)\((\w+)\)', body))),   # talent_rank: Enhancement Shaman
         'spell': sorted(set(s for s in re.findall(r'spell\(([\w.]+)\)\.is_known', body) if not s.startswith('item.'))),
         'aura': sorted(set(re.findall(r'aura\((\w+)\)\.is_known', body))),
         'mob': sorted(set(re.findall(r'target_is_mob_type\((\w+)\)', body))),

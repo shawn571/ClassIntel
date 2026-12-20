@@ -80,15 +80,21 @@ FILES = {
     'discipline': ('ui/specs/priest/healer/builds/disc_testing.build.json', 'buildapl', True),
     'holy': ('ui/specs/priest/healer/builds/holy_testing.build.json', 'buildapl', True),
   },
+  'SHAMAN': {                          # the UI's default lists (presets.ts): Chain Heal for Restoration
+    'elemental': ('ui/specs/shaman/elemental/defaults.siml', 'siml', False),
+    'enhancement': ('ui/specs/shaman/enhancement/defaults.siml', 'siml', False),
+    'restoration': ('ui/specs/shaman/restoration/rotations/chain_heal.apl.json', 'apl', False),
+  },
 }
-CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE', 'DRUID', 'MAGE', 'WARLOCK', 'HUNTER', 'PRIEST')
+CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE', 'DRUID', 'MAGE', 'WARLOCK', 'HUNTER', 'PRIEST', 'SHAMAN')
 # siml casts that are not class steps: racials (sim/core/racials.go) and Forever's race spells
 SIML_SKIP = {'elunes_light', 'read_leyline', 'blood_fury', 'berserking', 'stoneform', 'eureka', 'war_stomp',
              'shadowmeld', 'perception', 'will_of_the_forsaken', 'cannibalize', 'escape_artist'}
 # siml names that differ from the game's (one spell in two forms)
 SIML_NAMES = {'feral_charge_bear': 'Feral Charge', 'feral_charge_cat': 'Feral Charge', 'hunters_mark': "Hunter's Mark",
               'multi_shot': 'Multi-Shot', 'shadow_word_pain': 'Shadow Word: Pain',
-              'shadow_word_death': 'Shadow Word: Death'}
+              'shadow_word_death': 'Shadow Word: Death',
+              'elemental_mastery': 'Lightning Mastery'}   # the siml name of Forever's Lightning Mastery (16166, sim/siml/names.json)
 # the sim reports Sweeping Strikes under its hit's ID (sim/warrior/talents_arms.go sweepingStrikesHitID)
 EXTRA_IDS = {12723: 'Sweeping Strikes', 1240772: 'Binding Heal'}   # Binding Heal rank 4: not in the spell rows; named in sim/siml/names.json
 # racial cooldowns in the lists (sim/core/racials.go): not class steps
@@ -200,7 +206,7 @@ def parse_apl(text, root):
         cond = action.get('condition')
         if cond == {'const': {'val': 'false'}}:
             return
-        for kind in ('castSpell', 'channelSpell'):                 # Evocation is a channel (Mage lists)
+        for kind in ('castSpell', 'channelSpell', 'castFriendlySpell'):   # Evocation is a channel (Mage); a heal on an ally (Restoration Shaman)
             cs = action.get(kind)
             if cs and 'spellId' in cs.get('spellId', {}):
                 out.append(cs['spellId']['spellId'])

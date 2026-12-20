@@ -108,7 +108,7 @@ T.describe('release rules: what a player sees (A-8b, A-8d)', function()
     T.truthy(#all > 30)
     for _, s in ipairs(all) do T.isnil(banned(s, false), 'Paladin sees: "' .. s .. '"') end
   end)
-  T.it('a class with no data (Hunter): no banned word, no other class named but the supported ones', function()
+  T.it('a class with no data (Hunter): no banned word (every other class is supported now, so any may be named)', function()
     local book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' } }
     local groups = { { groupID = 501, displayName = 'Beast Mastery', orderIndex = 0 }, { groupID = 502, displayName = 'Marksmanship', orderIndex = 1 },
       { groupID = 503, displayName = 'Survival', orderIndex = 2 } }
@@ -116,9 +116,6 @@ T.describe('release rules: what a player sees (A-8b, A-8d)', function()
       talents = { { 101, { 12835, 503 }, 2, 1 }, { 102, { 503 }, 2, 2 } } })
     for _, s in ipairs(all) do
       T.isnil(banned(s, false), 'Hunter sees: "' .. s .. '"')
-      for _, c in ipairs({ 'shaman' }) do
-        T.falsy(string.lower(s):find('%f[%a]' .. c .. '%f[%A]'), 'Hunter sees ' .. c .. ': "' .. s .. '"')
-      end
     end
     for _, o in pairs(CI.Home.pageButtons) do T.falsy(o.on) end
   end)

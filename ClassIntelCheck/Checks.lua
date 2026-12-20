@@ -401,6 +401,7 @@ C.BRANCH_TALENTS = {
   WARLOCK = { 'Nightfall', 'Demonic Brand' },
   HUNTER = { 'Summon Hawk', 'Bestial Wrath', 'Sniper Shot' },     -- talent spells the Hunter steps show once known
   PRIEST = { 'Wand Specialization', 'Mind Flay', 'Shadowform', 'Penance' },   -- the wand extra and talent spells the Priest steps show
+  SHAMAN = { 'Maelstrom Weapon', 'Stormstrike', 'Water Shield', 'Riptide' },     -- the Enhancement variant and talent spells
 }
 C.E18_MAX_NODES = 500
 

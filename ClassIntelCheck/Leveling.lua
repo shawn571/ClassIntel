@@ -134,6 +134,7 @@ Lv.TIERS = {
   WARLOCK = { ['Nightfall'] = { 4, 2 }, ['Demonic Brand'] = { 4, 3 } },
   HUNTER = { ['Summon Hawk'] = { 4, 1 }, ['Bestial Wrath'] = { 7, 1 }, ['Sniper Shot'] = { 7, 1 } },
   PRIEST = { ['Wand Specialization'] = { 1, 2 }, ['Mind Flay'] = { 3, 1 }, ['Shadowform'] = { 7, 1 }, ['Penance'] = { 5, 1 } },
+  SHAMAN = { ['Maelstrom Weapon'] = { 6, 5 }, ['Stormstrike'] = { 4, 1 }, ['Water Shield'] = { 3, 1 }, ['Riptide'] = { 7, 1 } },
 }
 -- rank 1 learn levels of some trainer spells (Data/Learn.lua, sim), to compare with the trainer's (game)
 Lv.LEARN_LEVELS = {
@@ -145,6 +146,7 @@ Lv.LEARN_LEVELS = {
   WARLOCK = { ['Corruption'] = 4, ['Bane of Agony'] = 8, ['Fear'] = 8, ['Summon Voidwalker'] = 10 },
   HUNTER = { ['Aspect of the Monkey'] = 4, ['Concussive Shot'] = 8, ['Call Pet'] = 10, ['Multi-Shot'] = 18 },
   PRIEST = { ['Shadow Word: Pain'] = 4, ['Power Word: Shield'] = 6, ['Mind Blast'] = 10, ['Inner Fire'] = 12 },
+  SHAMAN = { ['Earth Shock'] = 4, ['Earthbind Totem'] = 6, ['Lightning Shield'] = 8, ['Searing Totem'] = 10 },
 }
 
 local function treeNodes()

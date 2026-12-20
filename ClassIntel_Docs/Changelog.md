@@ -101,6 +101,11 @@
 - Wands: Mage steps finish with the wand when mana is low; with Wand Specialization the wand step moves up, after your opening spells. A Mage or Warlock with no wand in the ranged slot is told: "You don't have a wand yet; your steps would use one to save mana. Get one." The note can recommend Wand Specialization to an Arcane Mage.
 - ClassIntelCheck: new E-22 reads the ranged slot (item ID, item class and subclass).
 
+## 0.3.12-m3 (2026-12-20)
+- Shaman: My kit explains your Shaman abilities and totems, and How to play gives steps for Elemental, Enhancement and Restoration at your level (starter steps below 10). Enhancement: Windfury Weapon (Rockbiter until 30), Lightning Shield, Searing Totem, Flame Shock to pull, Stormstrike, Earth Shock, and Lightning Bolt at 5 Maelstrom Weapon stacks once you have that talent. Elemental: Searing Totem, Flame Shock, Lightning Bolt, Chain Lightning. Several enemies: Magma Totem and Fire Nova. In a dungeon: let the tank pull, and put your group totems down; Restoration heals with Riptide and Chain Heal.
+- ClassIntel now supports every class.
+- ClassIntelCheck: E-18 and E-20 also cover the Shaman talents and spells.
+
 ## 0.3.11-m3 (2026-12-20)
 - Priest: My kit explains your Priest abilities, and How to play gives steps for Shadow, Discipline and Holy at your level (starter steps below 10): Power Word: Shield, Mind Blast to pull, Shadow Word: Pain, then your wand while your mana comes back; Shadow adds Shadowform, Devouring Plague, Shadow Word: Death and Mind Flay; Discipline adds Penance. Healing a dungeon, Discipline and Holy get healing steps.
 - With Wand Specialization, the Priest's wand step moves up; the note can recommend it to a Discipline Priest. A Priest with no wand is told to get one.
