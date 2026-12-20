@@ -588,3 +588,31 @@ Added while it was being built (the user's words):
 - **Scenarios in band 1:** Mage Fireball only against Frostbolt (its slow is modelled) and Fire Blast mixes; Druid Wrath, Moonfire then Wrath, two Wraths then melee, Thorns then melee; Hunter with and without kiting (Concussive Shot from 8); Priest Smite, Shadow Word: Pain then the wand, Smite with Pain, with Power Word: Shield. Warrior Sunder stacks (Sunder Armor at 10) and the Hunter pet come in band 2.
 - **Ranged classes in melee:** a "when an enemy reaches you" step per ranged class (Mage, Warlock, Priest, Hunter, caster Druid), sourced from the guides or the sim; queued as the next add-on part.
 - **No step from the model yet:** no band is calibrated, so nothing is exported to the add-on; a test checks this.
+
+## D-025 follow-up (2026-12-20): verdict wording and shared calibration
+
+The user's words:
+
+"Band 1 script run on my PC (0.3.14-m3, 12 cores): every step exited 0; 81 class levels in 81.0 s. No E-19 fights yet (expected; the leveling characters aren't played yet). Wording nit: when all three gear levels give the same winner, the verdict still says "it depends on your weapon" and repeats it (Paladin and Mage one enemy, Warlock three enemies). Say the winner once and "at every gear level" instead, and when only one gear level differs, name just that one. Add a test.
+Band calibration question: which fitted settings are shared across classes (mob damage by level, drink and food rates, travel time) and which are per class? Fit the shared ones from every class's fights in a band, so later bands can be calibrated from the characters I actually play, not a full set of nine. Per band, report how many fights each setting needs before it counts as calibrated, and which classes still lack enough data."
+
+### Claude, within the D-025 follow-up
+- **Shared** (fitted from every class's fights together): enemy damage by level, drink rate, food rate, travel time. **Per class:** its way of playing and its spell and weapon math (`dmg_mult`).
+- **Enemy damage** is fitted from the health lost in each fight. Rest time alone can't tell enemy damage from food speed, so E-19 now also records health lost and mana used per fight (0.3.15-m3).
+- **Food rate:** until a Warrior or Rogue has rested 20 times in a band, food is taken as fast as drink, and the report says so.
+- **Needs per band:** 30 trips, 40 fights with health readings, 20 rests by classes with mana, 20 by Warrior or Rogue, and 30 fights per class.
+
+## D-026 (2026-12-20): how talents get validated (Phase 0, docs only)
+
+The user's words:
+
+"D-026: how talents get validated (Phase 0, docs only; no code until I approve).
+1. Split calibration from talents: state which settings calibration fits per band (shared: mob damage by level, drink and food rates, travel time; per class: spell and weapon math) and confirm that a talent build is scored only through those. Say what talent effects can't be checked that way.
+2. Per band, after calibration: run the talent-order search on my PC (overnight, pause and resume). Compare the winners with the Method and Warcraft Tavern builds for that band. Write a table per spec: agree / disagree, and for each disagreement, whether it's a model gap or a likely real find, with the reason. Propose up to 3 in-game A/B tests per band for the disagreements (two builds, a few levels each, what E-19 must show).
+3. Community data (design only): opt-in, off by default. What E-19 records for it: class, level band, talent build, kill time, rest time, deaths, situation; no names, GUIDs, account or realm. How players submit: add-ons can't send data, so a manual upload of the saved file (web page, Discord channel or a small uploader). A stripping step run before anything is kept, with a test. A plain privacy note for the in-game opt-in and the CurseForge description. How submissions are checked for junk or tampering, and how the fit weighs them. Note any Blizzard add-on policy limits that apply.
+4. Effort and order: what's needed for band 2 (talents start at 10) and what can wait until after a public release.
+Usual rules: compact report, one-line reply."
+
+### Claude, within D-026
+- The plan is in Talent_Validation_Phase0.md. No talent-search or community-data code is written.
+- The Blizzard policy notes are from memory, not checked against the current texts; they are marked so.

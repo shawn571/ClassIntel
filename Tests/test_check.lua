@@ -802,6 +802,19 @@ T.describe('E-19: the leveling log (D-018)', function()
     T.eq(C.casts['12'][20271], 2); T.isnil(C.casts['12'][9999])
     for k in pairs(C.casts['12']) do T.eq(type(k), 'number') end
   end)
+  T.it('health lost and mana used in each fight, in % of max (D-025: sets enemy damage apart from food speed)', function()
+    local W, NS, set = lvl({ level = 12 })
+    local mana = 400
+    W.env.UnitPowerMax = function() return 400 end
+    W.env.UnitPower = function() return mana end
+    W:fire('PLAYER_REGEN_DISABLED'); set(110, 60, 150); mana = 100; W:fire('PLAYER_REGEN_ENABLED')
+    local r = W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.byLevel['12']
+    T.eq(r.hpFights, 1); T.eq(r.hpLost, 50); T.eq(r.manaFights, 1); T.eq(r.manaUsed, 75)
+    set(200, nil, 300); mana = 400; W:fire('UNIT_HEALTH', 'player')
+    W:fire('PLAYER_REGEN_DISABLED'); set(210, nil, 270); W:fire('PLAYER_REGEN_ENABLED')
+    T.eq(r.hpLost, 60); T.eq(r.manaUsed, 75)
+    T.eq(W.env.ClassIntelCheckDB.leveling.recent[2].hpLost, 10)
+  end)
   T.it('no fight yet: not yet; a secret health is never used', function()
     local W, NS = lvl({ level = 12 })
     T.truthy(NS.Leveling.E19().status:find('not yet', 1, true))

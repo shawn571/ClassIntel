@@ -138,10 +138,19 @@ try:
     check('verdict: a way that wins at every gear level wins', V['WARRIOR']['1']['kind'] == 'wins' and V['WARRIOR']['1']['winner'] == 'hs', V['WARRIOR']['1']['kind'])
     check('verdict: a winner that changes with gear says "depends on gear"', V['SHAMAN']['1']['kind'] == 'depends on gear')
     lines = B.plain('SHAMAN', 1, V['SHAMAN'])
-    check('the plain line names each gear level\'s winner', 'with a good weapon, melee and Earth Shock when ready' in lines[0], lines)
+    check('one gear level differs: the common winner once, then only that gear level',
+          lines[0] == 'one enemy: Rockbiter Weapon, Lightning Shield and melee, except with a good weapon: melee and Earth Shock when ready', lines)
+    wl = B.plain('WARRIOR', 1, V['WARRIOR'])
+    check('the same winner at every gear level is said once, "at every gear level"',
+          wl[0] == 'one enemy: melee and Heroic Strike when you have the rage at every gear level' and wl[0].count('Heroic') == 1, wl)
+    three = {'1': {'kind': 'depends on gear', 'by_gear': {'weak': {'winner': 'hs'}, 'typical': {'winner': 'rend'}, 'good': {'winner': None}}}}
+    check('all three gear levels differ: each is named', B.plain('WARRIOR', 1, three)[0].startswith('one enemy: it depends on your weapon: with a weak weapon'))
+    two_tie = {'1': {'kind': 'depends on gear', 'by_gear': {'weak': {'winner': None}, 'typical': {'winner': None}, 'good': {'winner': 'tc'}}}}
+    check('mostly no clear winner, one gear level with one', B.plain('WARRIOR', 1, two_tie)[0]
+          == 'one enemy: no clear winner, except with a good weapon: Thunder Clap with several enemies, Rend, Heroic Strike')
     check('verdict: closer than tie_pct is no clear winner', V['MAGE']['3']['kind'] == 'tie' and 'no clear winner' in B.plain('MAGE', 1, V['MAGE'])[1])
     check('verdict: uncalibrated without a calib file (no sim step, D-025 point 3)', not any(V[c]['calibrated'] for c in B.CLASSES))
-    cal = {'1': {'WARRIOR': {'dmg_mult': 1, 'mob_dps_mult': 1, 'drink_mult': 1, 'travel_s': 12, 'calibrated': True}}}
+    cal = {'1': {'shared': {'travel_s': 12}, 'classes': {'WARRIOR': {'dmg_mult': 1, 'calibrated': True}}}}
     check('verdict: calibrated only for the class the fit passed', B.verdict(os.path.dirname(v), 1, cal)['WARRIOR']['calibrated']
           and not B.verdict(os.path.dirname(v), 1, cal)['ROGUE']['calibrated'])
 
@@ -153,7 +162,7 @@ ClassIntelCheckDB = {
 ["byClass"] = {
 ["MAGE"] = {
 ["byLevel"] = {
-["4"] = { ["fights"] = 20, ["fightSec"] = 300.5, ["rests"] = 5, ["restSec"] = 60, ["deaths"] = 1, ["travels"] = 10, ["travelSec"] = 150, },
+["4"] = { ["fights"] = 20, ["fightSec"] = 300.5, ["rests"] = 5, ["restSec"] = 60, ["deaths"] = 1, ["travels"] = 10, ["travelSec"] = 150, ["hpFights"] = 18, ["hpLost"] = 540, },
 ["12"] = { ["fights"] = 3, ["fightSec"] = 40, },
 },
 },
@@ -168,20 +177,53 @@ ClassIntelCheckDB = {
           and t['ClassIntelCheckDB']['leveling']['schema'] == 2)
     rows = B.e19_rows(p, 'MAGE', 1)
     check('E-19 rows: per class, inside the band only (level 12 is band 2)', list(rows) == [4], rows)
-    check('E-19 rows: averages a fight, a rest, a trip and deaths a fight', abs(rows[4]['kill'] - 15.025) < 1e-9 and rows[4]['rest'] == 12
-          and rows[4]['travel'] == 15 and rows[4]['deaths'] == 0.05, rows[4])
+    check('E-19 rows: seconds a fight, rest seconds a fight (as the model counts them), a trip, deaths a fight', abs(rows[4]['kill'] - 15.025) < 1e-9 and rows[4]['rest'] == 3 and rows[4]['rests'] == 5
+          and rows[4]['travel'] == 15 and rows[4]['deaths'] == 0.05 and rows[4]['hp_lost'] == 30 and rows[4]['hp_fights'] == 18, rows[4])
     check('E-19 rows: none for a class with no data', B.e19_rows(p, 'ROGUE', 1) == {})
-    truth = dict(B.PH, dmg_mult=0.6, mob_dps_mult=1.0, drink_mult=1.0)
-    obs = {}
-    for L in (3, 5, 7):
-        m = B.model_at(D, 'MAGE', L, 'fireball', truth, None)
-        obs[L] = {'kill': m['kill'], 'rest': m['rest'], 'travel': 12.0, 'deaths': 0, 'fights': 20, 'tough': 0}
-    fr = B.fit(D, 'MAGE', 1, obs)
-    check('the fit recovers a known damage multiplier from invented E-19 data', 0.45 <= fr['dmg_mult'] <= 0.8, fr)
-    check('the fit reports its kill and rest error, and calibrated only when both are small and fights are enough',
-          'err_kill_pct' in fr and fr['calibrated'] == (fr['err_kill_pct'] <= 20 and fr['err_rest_pct'] <= 20), fr)
-    few = {L: dict(o, fights=2) for L, o in obs.items()}
-    check('too few fights is never calibrated', not B.fit(D, 'MAGE', 1, few)['calibrated'])
+    # invented E-19 data from known settings: shared enemy damage x1.5 and drinking x0.6; Mage damage x0.6, Warrior x1.3
+    truth = dict(B.PH, mob_dps_mult=1.5, drink_mult=0.6, eat_mult=0.6, travel_s=20.0)
+    def obs_for(cls, key, g, levels=(3, 5, 7), fights=20):
+        out = {}
+        for L in levels:
+            m = B.model_at(D, cls, L, key, dict(truth, dmg_mult=g), None)
+            out[L] = {'kill': m['kill'], 'rest': m['rest'], 'rests': fights // 2, 'travel': 20.0, 'deaths': 0, 'fights': fights, 'tough': 0,
+                      'hp_lost': m['hp_lost'], 'hp_fights': fights}
+        return out
+    obs = {'MAGE': obs_for('MAGE', 'fireball', 0.6), 'WARRIOR': obs_for('WARRIOR', 'hs', 1.3)}
+    fr = B.fit_band(D, 1, obs)
+    sh = fr['shared']
+    check('shared: travel time from every class\'s trips', abs(sh['travel_s'] - 20.0) < 1e-9, sh)
+    check('shared: drinking fitted from the classes with mana', 0.4 <= sh['drink_mult'] <= 0.9, sh)
+    check('shared: enemy damage fitted from the health both classes lost', 1.15 <= sh['mob_dps_mult'] <= 1.9, sh)
+    check('per class: each class\'s own damage', 0.45 <= fr['classes']['MAGE']['dmg_mult'] <= 0.8 and 1.0 <= fr['classes']['WARRIOR']['dmg_mult'] <= 1.7, fr['classes'])
+    check('per class: the way the character was played', fr['classes']['MAGE']['way'] == 'fireball', fr['classes']['MAGE'])
+    check('a class that was not played gets the shared settings, and is reported as short of data',
+          'ROGUE' not in fr['classes'] and not fr['needs']['class']['ROGUE']['ok'] and fr['needs']['class']['ROGUE']['have'] == 0)
+    P_r, cal_r = B.params_for({'1': fr}, 1, 'ROGUE')
+    check('...so a later band can run every class with the shared settings, uncalibrated where unplayed',
+          abs(P_r['mob_dps_mult'] - sh['mob_dps_mult']) < 1e-9 and P_r['dmg_mult'] == 1.0 and not cal_r)
+    check('the report gives fights had and needed for each shared setting', all(set(fr['needs'][k]) >= {'have', 'need', 'ok'}
+          for k in ('travel_s', 'mob_dps_mult', 'drink_mult', 'eat_mult')), fr['needs'])
+    check('Mage and Warrior at 60 fights each: every shared setting and both classes are calibrated',
+          all(fr['shared_ok'].values()) and fr['classes']['MAGE']['calibrated'] and fr['classes']['WARRIOR']['calibrated'], (fr['needs'], fr['classes']))
+    only_mage = B.fit_band(D, 1, {'MAGE': obs['MAGE']})
+    check('no Warrior or Rogue rests: food is taken as fast as drink, and said so',
+          only_mage['needs']['eat_mult'].get('tied_to_drink') and only_mage['shared']['eat_mult'] == only_mage['shared']['drink_mult'] != 1.0,
+          only_mage['shared'])
+    lines = B.needs_lines(only_mage)
+    check('the report lists the classes still short of data', 'still short:' in lines[-1] and 'ROGUE 0' in lines[-1] and 'MAGE' not in lines[-1], lines[-1])
+    check('a class runs with its own fitted damage', B.params_for({'1': fr}, 1, 'MAGE')[0]['dmg_mult'] == fr['classes']['MAGE']['dmg_mult'])
+    no_trips = {c: {L: dict(o, travel=None, fights=40) for L, o in r.items()} for c, r in obs.items()}
+    nt = B.fit_band(D, 1, no_trips)
+    check('enough fights but a shared setting short (no trips): no class is calibrated',
+          not nt['shared_ok']['travel_s'] and not any(c['calibrated'] for c in nt['classes'].values()), nt['shared_ok'])
+    k = B.Kit(D, 'WARRIOR', 6, P=dict(B.PH, mob_dps_mult=2.0))
+    slow_food = B.series(k, B.w_warrior_hs, 1, random.Random(3))['rest']
+    k2 = B.Kit(D, 'WARRIOR', 6, P=dict(B.PH, mob_dps_mult=2.0, eat_mult=3.0))
+    check('the food rate sets a Warrior\'s rest', B.series(k2, B.w_warrior_hs, 1, random.Random(3))['rest'] < slow_food and slow_food > 0, slow_food)
+    few = B.fit_band(D, 1, {'MAGE': {L: dict(o, fights=2, rests=1, hp_fights=2) for L, o in obs['MAGE'].items()}})
+    check('too few fights is never calibrated', not few['classes']['MAGE']['calibrated'] and not all(few['shared_ok'].values())
+          and not few['needs']['class']['MAGE']['ok'])
 
     # ---- the add-on side: nothing is exported until a band is calibrated
     play = ''.join(open(os.path.join(ROOT, 'ClassIntel', 'Data', f), encoding='utf-8').read()

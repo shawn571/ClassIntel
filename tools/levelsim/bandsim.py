@@ -55,9 +55,13 @@ PH = {
     'ooc_regen': lambda spi, L: spi / 5 + 2,  # mana a second out of combat, before drinking
     'rest_mana_pct': 40, 'rest_hp_pct': 50, 'heal_at_pct': 35,
     'travel_s': 12.0, 'death_s': 150.0, 'pulls': 10, 'iterations': 8, 'dt': 0.1, 'max_fight': 120.0,
-    'mob_dps_mult': 1.0, 'drink_mult': 1.0, 'dmg_mult': 1.0,      # fitted per class and band by `fit`
+    # fitted by `fit` (D-025): shared by every class in a band: mob_dps_mult (on CreatureStatsByLevel's damage by
+    # level), drink_mult, eat_mult, travel_s; per class: dmg_mult (that class's spell and weapon math)
+    'mob_dps_mult': 1.0, 'drink_mult': 1.0, 'eat_mult': 1.0, 'dmg_mult': 1.0,
     'tie_pct': 3.0,                    # a winner must beat the next way by this much, or it is a tie
-    'calib_max_err': 20.0, 'calib_min_fights': 30,
+    'calib_max_err': 20.0,
+    # fights (or rests, or trips) a band needs before a setting counts as calibrated
+    'need': {'travel_s': 30, 'mob_dps_mult': 40, 'drink_mult': 20, 'eat_mult': 20, 'class': 30},
 }
 RULES = ('rage: 7.5 x damage dealt / c and 2.5 x damage taken / c, c = 0.0091107836 L^2 + 3.225598133 L + 4.2652911 '
          '(classic); energy 10 a second, 100 max; armor: reduction = armor / (armor + 400 + 85 L); melee 5% miss and '
@@ -544,26 +548,29 @@ def series(k, way, enemies, rng):
     """A string of pulls, scored by seconds per mob (kill + rest + travel + deaths)."""
     P = k.P
     hp, mana = k.max_hp, k.max_mana
-    kill = rest = travel = 0.0; deaths = killed = 0; keep = {}
+    kill = rest = travel = lost = used = 0.0; deaths = killed = 0; keep = {}
     for _ in range(P['pulls']):
         gap = 0.0
         low_m = k.max_mana and mana < k.max_mana * P['rest_mana_pct'] / 100
         if low_m or hp < k.max_hp * P['rest_hp_pct'] / 100:
-            drink = LS.PH['drink_per_sec'](k.L) * P['drink_mult']; eat = LS.PH['eat_per_sec'](k.L) * P['drink_mult']
+            drink = LS.PH['drink_per_sec'](k.L) * P['drink_mult']; eat = LS.PH['eat_per_sec'](k.L) * P['eat_mult']
             r = max((k.max_mana - mana) / drink if k.max_mana else 0, (k.max_hp - hp) / eat)
             rest += r; hp, mana = k.max_hp, k.max_mana; gap += r
         tr = P['travel_s']; travel += tr; gap += tr
         keep = {b: (v - gap if b not in ('ls_charges', 'thorns_dmg') else v) for b, v in keep.items()}
         if k.max_mana: mana = min(k.max_mana, mana + P['ooc_regen'](k.spi, k.L) * tr)
+        hp_before, mana_before = hp, mana
         s, hp, mana, died, keep = fight(k, way, enemies, rng, hp, mana, keep)
         kill += s
+        lost += 100 * (hp_before - (0 if died else hp)) / k.max_hp
+        if k.max_mana: used += 100 * max(0.0, mana_before - mana) / k.max_mana
         if died:
             deaths += 1; hp, mana = k.max_hp, k.max_mana
         else:
             killed += enemies
     total = kill + rest + travel + deaths * P['death_s']
     return {'per_mob': total / max(1, killed), 'kill': kill / P['pulls'], 'rest': rest / P['pulls'], 'travel': travel / P['pulls'],
-            'deaths': deaths / P['pulls']}
+            'deaths': deaths / P['pulls'], 'hp_lost': lost / P['pulls'], 'mana_used': used / P['pulls']}
 
 def seed_of(*parts):
     return zlib.crc32('|'.join(str(p) for p in parts).encode())
@@ -572,7 +579,7 @@ def score(D, cls, L, key, gear, enemies, levelstats=None, P=None, seed=1):
     P = P or PH
     way = dict((w[0], w[2]) for w in WAYS[band_of(L)][cls])[key]
     k = Kit(D, cls, L, gear, levelstats, P)
-    keys = ('per_mob', 'kill', 'rest', 'travel', 'deaths')
+    keys = ('per_mob', 'kill', 'rest', 'travel', 'deaths', 'hp_lost', 'mana_used')
     acc = dict.fromkeys(keys, 0.0)
     for it in range(P['iterations']):
         r = series(k, way, enemies, random.Random(seed_of(seed, cls, L, key, gear, enemies, it)))
@@ -618,7 +625,8 @@ def parse_sv(text):
     return out
 
 def e19_rows(path, cls, band):
-    """{level: {'kill', 'rest', 'travel', 'deaths', 'fights'}} of one class from ClassIntelCheck.lua (E-19 schema 2).
+    """{level: {'kill', 'rest', 'travel', 'deaths', 'fights'}} of one class from ClassIntelCheck.lua (E-19 schema 2):
+    seconds a fight, rest seconds a fight (as the model's), seconds a trip, deaths a fight.
     Tough fights are not split out of the averages (E-19 counts them; a band with many is flagged)."""
     sv = parse_sv(open(path, encoding='utf-8', errors='replace').read())
     lv = ((sv.get('ClassIntelCheckDB') or {}).get('leveling') or {})
@@ -629,9 +637,10 @@ def e19_rows(path, cls, band):
         try: L = int(k)
         except ValueError: continue
         if not (lo <= L <= hi) or not r.get('fights'): continue
-        out[L] = {'kill': r['fightSec'] / r['fights'], 'rest': (r['restSec'] / r['rests']) if r.get('rests') else 0.0,
+        out[L] = {'kill': r['fightSec'] / r['fights'], 'rest': r.get('restSec', 0) / r['fights'], 'rests': r.get('rests', 0),
                   'travel': (r['travelSec'] / r['travels']) if r.get('travels') else None,
-                  'deaths': r.get('deaths', 0) / r['fights'], 'fights': r['fights'], 'tough': r.get('toughFights', 0)}
+                  'deaths': r.get('deaths', 0) / r['fights'], 'fights': r['fights'], 'tough': r.get('toughFights', 0),
+                  'hp_lost': (r['hpLost'] / r['hpFights']) if r.get('hpFights') else None, 'hp_fights': r.get('hpFights', 0)}
     return out
 
 def model_at(D, cls, L, key, P, levelstats):
@@ -639,47 +648,94 @@ def model_at(D, cls, L, key, P, levelstats):
     P1 = dict(P); P1['pulls'] = 8; P1['iterations'] = 3
     return score(D, cls, L, key, 'typical', 1, levelstats, P1)
 
-def fit(D, cls, band, obs, levelstats=None, P=None):
-    """Fit dmg_mult (kill time), then mob_dps_mult and drink_mult (rest time), by coordinate search on a log
-    grid, for each way of playing; keep the way and values with the least error. Returns the fit and its error."""
-    P0 = dict(P or PH)
-    grid = [0.25 * 1.25 ** i for i in range(13)]            # 0.25 .. about 3.6
-    best = None
-    for key, _, _ in WAYS[band][cls]:
-        p = dict(P0)
-        if obs and all(o.get('travel') for o in obs.values()):
-            p['travel_s'] = sum(o['travel'] for o in obs.values()) / len(obs)
-        def err(pp, which):
-            e = 0.0
-            for L, o in obs.items():
-                m = model_at(D, cls, L, key, pp, levelstats)
-                if which in ('kill', 'all'): e += math.log(max(m['kill'], 0.1) / max(o['kill'], 0.1)) ** 2
-                if which in ('rest', 'all') and o['rest'] > 0: e += math.log(max(m['rest'], 0.5) / max(o['rest'], 0.5)) ** 2
-            return e
+MANA_FREE = ('WARRIOR', 'ROGUE')
+GRID = [0.25 * 1.25 ** i for i in range(13)]            # 0.25 .. about 3.6
+
+def fit_band(D, band, obs, levelstats=None, P=None):
+    """Calibrate one band from every class that has E-19 fights in it (D-025). obs = {CLASS: e19_rows(...)}.
+    Shared by every class (fitted from all of them together): travel_s, mob_dps_mult, drink_mult, eat_mult.
+    Per class (only from that class): its way of playing and dmg_mult. A class with no fights gets the shared
+    settings and the model's own spell and weapon math. Returns {'shared': ..., 'classes': ..., 'needs': ...}."""
+    P0 = dict(P or PH); need = P0['need']
+    obs = {c: o for c, o in obs.items() if o}
+    sh = {k: P0[k] for k in ('travel_s', 'mob_dps_mult', 'drink_mult', 'eat_mult')}
+    trips = [(o['travel'], o['fights']) for rows in obs.values() for o in rows.values() if o.get('travel')]
+    n_trips = sum(n for _, n in trips)
+    if trips: sh['travel_s'] = sum(t * n for t, n in trips) / n_trips
+    # 1. per class: the way and dmg_mult from kill time (kill time barely depends on the shared settings)
+    cl = {}
+    for cls, rows in obs.items():
+        best = None
+        for key, _, _ in WAYS[band][cls]:
+            pp = dict(P0, **sh)
+            kerr = lambda g: sum(math.log(max(model_at(D, cls, L, key, dict(pp, dmg_mult=g), levelstats)['kill'], 0.1)
+                                          / max(o['kill'], 0.1)) ** 2 for L, o in rows.items())
+            g = min(GRID, key=kerr); e = kerr(g)
+            if best is None or e < best[0]: best = (e, key, g)
+        cl[cls] = {'way': best[1], 'dmg_mult': best[2]}
+    # 2. shared: enemy damage from the health lost in each fight (every class together), then drink and food
+    #    rates from every class's rest time together
+    def herr(shp):
+        e = 0.0
+        for cls, rows in obs.items():
+            pp = dict(P0, **shp); pp['dmg_mult'] = cl[cls]['dmg_mult']
+            for L, o in rows.items():
+                if o.get('hp_lost') is None: continue
+                m = model_at(D, cls, L, cl[cls]['way'], pp, levelstats)
+                e += o['hp_fights'] * math.log(max(m['hp_lost'], 0.5) / max(o['hp_lost'], 0.5)) ** 2
+        return e
+    hp_fights = sum(o.get('hp_fights', 0) for rows in obs.values() for o in rows.values())
+    if hp_fights: sh['mob_dps_mult'] = min(GRID, key=lambda g: herr(dict(sh, mob_dps_mult=g)))
+    def rerr(shp):
+        e = 0.0
+        for cls, rows in obs.items():
+            pp = dict(P0, **shp); pp['dmg_mult'] = cl[cls]['dmg_mult']
+            for L, o in rows.items():
+                m = model_at(D, cls, L, cl[cls]['way'], pp, levelstats)
+                e += o['fights'] * math.log(max(m['rest'], 0.5) / max(o['rest'], 0.5)) ** 2
+        return e
+    rests_mana = sum(o['rests'] for c, rows in obs.items() if c not in MANA_FREE for o in rows.values())
+    rests_free = sum(o['rests'] for c, rows in obs.items() if c in MANA_FREE for o in rows.values())
+    rests_all = rests_mana + rests_free
+    if rests_all:
         for _ in range(2):
-            for name, which in (('dmg_mult', 'kill'), ('mob_dps_mult', 'rest'), ('drink_mult', 'rest')):
-                p[name] = min(grid, key=lambda g: err(dict(p, **{name: g}), which))
-        total = err(p, 'all')
-        if best is None or total < best[0]: best = (total, key, p)
-    _, key, p = best
-    ek, er = [], []
-    for L, o in obs.items():
-        m = model_at(D, cls, L, key, p, levelstats)
-        ek.append(abs(m['kill'] - o['kill']) / max(o['kill'], 0.1) * 100)
-        if o['rest'] > 0: er.append(abs(m['rest'] - o['rest']) / o['rest'] * 100)
-    fights = sum(o['fights'] for o in obs.values())
-    out = {'way': key, 'dmg_mult': p['dmg_mult'], 'mob_dps_mult': p['mob_dps_mult'], 'drink_mult': p['drink_mult'],
-           'travel_s': p['travel_s'], 'err_kill_pct': sum(ek) / max(1, len(ek)), 'err_rest_pct': sum(er) / max(1, len(er)),
-           'fights': fights, 'levels': sorted(obs)}
-    out['calibrated'] = (fights >= P0['calib_min_fights'] and out['err_kill_pct'] <= P0['calib_max_err']
-                         and out['err_rest_pct'] <= P0['calib_max_err'])
-    return out
+            for name in ('drink_mult', 'eat_mult'):
+                if name == 'drink_mult' and not rests_mana: continue
+                if name == 'eat_mult' and rests_free < need['eat_mult']: continue     # tied to drink below
+                sh[name] = min(GRID, key=lambda g: rerr(dict(sh, **{name: g})))
+    tied = rests_free < need['eat_mult']
+    if tied and rests_mana:
+        sh['eat_mult'] = sh['drink_mult']     # food assumed as fast as drink until a Warrior or Rogue rests enough
+    have = {'travel_s': n_trips, 'mob_dps_mult': hp_fights, 'drink_mult': rests_mana, 'eat_mult': rests_free}
+    shared_ok = {k: have[k] >= need[k] for k in have}
+    if tied: shared_ok['eat_mult'] = shared_ok['drink_mult']
+    # 3. errors per class, with everything fitted
+    for cls, rows in obs.items():
+        pp = dict(P0, **sh); pp['dmg_mult'] = cl[cls]['dmg_mult']
+        ek, er, eh = [], [], []
+        for L, o in rows.items():
+            m = model_at(D, cls, L, cl[cls]['way'], pp, levelstats)
+            ek.append(abs(m['kill'] - o['kill']) / max(o['kill'], 0.1) * 100)
+            if o['rest'] > 0: er.append(abs(m['rest'] - o['rest']) / o['rest'] * 100)
+            if o.get('hp_lost'): eh.append(abs(m['hp_lost'] - o['hp_lost']) / o['hp_lost'] * 100)
+        f = sum(o['fights'] for o in rows.values())
+        cl[cls].update({'fights': f, 'levels': sorted(rows), 'err_kill_pct': sum(ek) / max(1, len(ek)),
+                        'err_rest_pct': sum(er) / max(1, len(er)), 'err_hp_pct': sum(eh) / max(1, len(eh))})
+        cl[cls]['calibrated'] = (all(shared_ok.values()) and f >= need['class'] and cl[cls]['err_kill_pct'] <= P0['calib_max_err']
+                                 and cl[cls]['err_rest_pct'] <= P0['calib_max_err'])
+    needs = {k: {'have': have[k], 'need': need[k], 'ok': shared_ok[k]} for k in have}
+    if tied: needs['eat_mult']['tied_to_drink'] = True
+    needs['class'] = {c: {'have': cl[c]['fights'] if c in cl else 0, 'need': need['class'],
+                          'ok': c in cl and cl[c]['fights'] >= need['class']} for c in CLASSES}
+    return {'shared': sh, 'shared_ok': shared_ok, 'classes': cl, 'needs': needs}
 
 def params_for(calib, band, cls):
+    """The settings one class runs with, and whether that class is calibrated in the band."""
     P = dict(PH)
-    c = ((calib or {}).get(str(band)) or {}).get(cls)
-    if c:
-        for k in ('dmg_mult', 'mob_dps_mult', 'drink_mult', 'travel_s'): P[k] = c[k]
+    b = (calib or {}).get(str(band)) or {}
+    P.update(b.get('shared') or {})
+    c = (b.get('classes') or {}).get(cls)
+    if c: P['dmg_mult'] = c['dmg_mult']
     return P, bool(c and c.get('calibrated'))
 
 # ---------------------------------------------------------------------------------------------- runs
@@ -778,19 +834,25 @@ def verdict(out, band, calib=None):
     return res
 
 def plain(cls, band, v):
-    """One plain line per class and number of mobs, for the report (and later the step)."""
+    """One plain line per class and number of mobs, for the report (and later the step). A winner shared by every
+    gear level is said once; when only one gear level differs, only that one is named."""
     names = dict((w[0], w[1]) for w in WAYS[band][cls])
+    say_ = lambda w: names[w] if w else 'no clear winner'
     lines = []
     for e in ENEMIES:
         x = v.get('%d' % e)
         if not x: continue
         who = 'one enemy' if e == 1 else '%d enemies' % e
-        if x['kind'] == 'wins': lines.append('%s: %s' % (who, names[x['winner']]))
-        elif x['kind'] == 'tie': lines.append('%s: no clear winner' % who)
+        wins = [(g, x['by_gear'][g]['winner']) for g in GEAR if g in x['by_gear']]
+        ws = [w for _, w in wins]
+        common = max(set(ws), key=ws.count)
+        if ws.count(common) == len(ws):
+            lines.append('%s: %s%s' % (who, say_(common), ' at every gear level' if common else ''))
+        elif ws.count(common) == len(ws) - 1:
+            g, w = next((g, w) for g, w in wins if w != common)
+            lines.append('%s: %s, except with a %s weapon: %s' % (who, say_(common), g, say_(w)))
         else:
-            parts = ['with a %s weapon, %s' % (g, names[w['winner']]) if w['winner'] else 'with a %s weapon, no clear winner' % g
-                     for g, w in x['by_gear'].items()]
-            lines.append('%s: it depends on your weapon: %s' % (who, '; '.join(parts)))
+            lines.append('%s: it depends on your weapon: %s' % (who, '; '.join('with a %s weapon, %s' % (g, say_(w)) for g, w in wins)))
     return lines
 
 def cmd_verdict(a, say=print):
@@ -804,20 +866,37 @@ def cmd_verdict(a, say=print):
         for line in plain(cls, a.band, v[cls]): say('    ' + line)
     return 0
 
+NAMES = {'travel_s': 'travel between fights (trips, any class)', 'mob_dps_mult': 'enemy damage by level (fights, any class)',
+         'drink_mult': 'drinking (rests, classes with mana)', 'eat_mult': 'eating (rests, Warrior or Rogue)'}
+
+def needs_lines(r):
+    out = []
+    for k in ('travel_s', 'mob_dps_mult', 'drink_mult', 'eat_mult'):
+        n = r['needs'][k]
+        extra = '; until then food is taken as fast as drink' if n.get('tied_to_drink') else ''
+        out.append('  shared  %-44s %4d of %3d  %s%s' % (NAMES[k], n['have'], n['need'], 'ok' if n['ok'] else 'NEEDS MORE', extra))
+    lack = [c for c, n in r['needs']['class'].items() if not n['ok']]
+    out.append('  per class: %d fights in the band each; still short: %s' % (PH['need']['class'], ', '.join(
+        '%s %d' % (c, r['needs']['class'][c]['have']) for c in lack) or 'none'))
+    return out
+
 def cmd_fit(a, say=print):
     D = load(a.wowsims, a.learn)
     levelstats = load_levelstats(a.levelstats)
     path = os.path.join(a.out, 'calib.json')
     calib = json.load(open(path)) if os.path.exists(path) else {}
-    calib.setdefault(str(a.band), {})
-    for cls in (a.classes or CLASSES):
-        obs = e19_rows(a.e19, cls, a.band)
-        if not obs: say('%-8s no E-19 fights in band %d' % (cls, a.band)); continue
-        r = fit(D, cls, a.band, obs, levelstats)
-        calib[str(a.band)][cls] = r
-        say('%-8s %d fights, levels %s: way %s, kill error %.0f%%, rest error %.0f%%, %s' % (
-            cls, r['fights'], ','.join(map(str, r['levels'])), r['way'], r['err_kill_pct'], r['err_rest_pct'],
-            'calibrated' if r['calibrated'] else 'not calibrated'))
+    obs = {cls: e19_rows(a.e19, cls, a.band) for cls in (a.classes or CLASSES)}
+    if not any(obs.values()):
+        say('no E-19 fights in band %d yet: nothing to fit' % a.band)
+    r = fit_band(D, a.band, obs, levelstats)
+    calib[str(a.band)] = r
+    say('band %d shared settings: travel %.0f s, enemy damage x%.2f, drinking x%.2f, eating x%.2f' % (
+        a.band, r['shared']['travel_s'], r['shared']['mob_dps_mult'], r['shared']['drink_mult'], r['shared']['eat_mult']))
+    for line in needs_lines(r): say(line)
+    for cls, c in r['classes'].items():
+        say('%-8s %d fights, levels %s: way %s, damage x%.2f, kill error %.0f%%, rest error %.0f%%, %s' % (
+            cls, c['fights'], ','.join(map(str, c['levels'])), c['way'], c['dmg_mult'], c['err_kill_pct'], c['err_rest_pct'],
+            'calibrated' if c['calibrated'] else 'not calibrated'))
     os.makedirs(a.out, exist_ok=True)
     LS.save_json(path, calib)
     say('wrote ' + path)

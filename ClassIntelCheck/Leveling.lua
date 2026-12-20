@@ -55,7 +55,8 @@ local function lvRow(L, level)
   local k = tostring(level or '?')
   local r = C.byLevel[k]
   if not r then
-    r = { fights = 0, xpFights = 0, fightSec = 0, rests = 0, restSec = 0, restsCut = 0, deaths = 0, travels = 0, travelSec = 0, toughFights = 0 }
+    r = { fights = 0, xpFights = 0, fightSec = 0, rests = 0, restSec = 0, restsCut = 0, deaths = 0, travels = 0, travelSec = 0, toughFights = 0,
+      hpFights = 0, hpLost = 0, manaFights = 0, manaUsed = 0 }
     C.byLevel[k] = r
   end
   return r
@@ -67,8 +68,11 @@ local function full()
   if not (h and hm) then return nil end
   local _, class = NS.val('UnitClass', 'player')
   local usesMana = class ~= 'WARRIOR' and class ~= 'ROGUE'
-  return h >= hm and (not usesMana or not (p and pm) or pm == 0 or p >= pm), h, hm
+  local mp = (usesMana and p and pm and pm > 0) and math.floor(100 * p / pm + 0.5) or nil
+  return h >= hm and (not usesMana or not (p and pm) or pm == 0 or p >= pm), h, hm, mp
 end
+
+local function pct(h, hm) return (h and hm and hm > 0) and math.floor(100 * h / hm + 0.5) or nil end
 
 Lv.fight, Lv.rest, Lv.idle = nil, nil, nil
 
@@ -94,10 +98,10 @@ function Lv.FightStart()
     r.travels = r.travels + 1; r.travelSec = r.travelSec + math.min(Lv.TRAVEL_CAP, t - Lv.idle.t)
   end
   Lv.idle = nil
-  local _, h, hm = full()
+  local _, h, hm, mp = full()
   local ok, isTough = pcall(tough)
   Lv.fight = { tough = ok and isTough or nil, t = t, level = num(NS.val('UnitLevel', 'player')), xp = num(NS.val('UnitXP', 'player')),
-    xpMax = num(NS.val('UnitXPMax', 'player')), hp0 = (h and hm and hm > 0) and math.floor(100 * h / hm + 0.5) or nil }
+    xpMax = num(NS.val('UnitXPMax', 'player')), hp0 = pct(h, hm), mp0 = mp }
 end
 
 function Lv.FightEnd()
@@ -121,8 +125,12 @@ function Lv.FightEnd()
     class = myClass(), tough = f.tough }
   table.insert(L.recent, e)
   while #L.recent > Lv.LOG_MAX do table.remove(L.recent, 1) end
-  local isFull, h = full()
+  local isFull, h, hm, mp = full()
   if h == nil then L.secret.health = true end
+  -- health and mana used in the fight, in % of max (D-025): health lost sets enemy damage apart from food speed
+  local hp1 = f.died and 0 or pct(h, hm)
+  if f.hp0 and hp1 then r.hpFights = r.hpFights + 1; r.hpLost = r.hpLost + math.max(0, f.hp0 - hp1); e.hpLost = math.max(0, f.hp0 - hp1) end
+  if f.mp0 and mp then r.manaFights = r.manaFights + 1; r.manaUsed = r.manaUsed + math.max(0, f.mp0 - mp) end
   if isFull == false and not f.died then Lv.rest = { t = t, level = f.level, entry = e }
   elseif isFull and not f.died then Lv.idle = { t = t, level = f.level } end
 end
