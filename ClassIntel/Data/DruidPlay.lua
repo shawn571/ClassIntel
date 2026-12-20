@@ -28,6 +28,9 @@ CI.Data.PLAY = CI.Data.PLAY or {}
 local function sits(when) if type(when) == 'table' then return nil, when end return when, nil end
 local function sim(spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'sim', when = w, sits = s, vs = vs } end
 local function guide(g, spells, text, when) local w, s = sits(when); return { spells = spells, text = text, source = 'guide', guide = g, when = w, sits = s } end
+-- D-021 point 2: Method and Warcraft Tavern both keep Moonfire up while leveling (notes above), so the step stays
+-- in the short fights although the fight-length rule (sim) finds it costs more mana than Wrath below level 30
+local function keep(step) step.keep = { 'method', 'tavern' }; return step end
 
 local BUFF = guide('method', { 'Mark of the Wild', 'Thorns' }, 'Before you pull: Mark of the Wild and Thorns on yourself.')
 local REST = guide('tavern', nil, 'Between fights: drink or eat to get your mana and health back.')
@@ -48,7 +51,7 @@ CI.Data.PLAY.DRUID = {
   starter = {
     BUFF,
     guide('tavern', { 'Wrath' }, 'Pull with Wrath.'),
-    guide('method', { 'Moonfire' }, 'Keep Moonfire on the enemy.'),
+    keep(guide('method', { 'Moonfire' }, 'Keep Moonfire on the enemy.')),
     guide('method', { 'Wrath' }, 'Wrath until the enemy is nearly dead or your mana is low, then finish it in melee.'),
     guide('method', { 'Rejuvenation', 'Healing Touch' }, 'When your health gets low: Rejuvenation (or Healing Touch between fights).'),
     REST,
@@ -59,7 +62,7 @@ CI.Data.PLAY.DRUID = {
         BUFF,
         sim({ 'Innervate' }, 'When your mana gets low: Innervate on yourself.'),
         sim({ 'Hurricane' }, 'With many enemies grouped together: Hurricane.', 'multi'),
-        sim({ 'Moonfire' }, 'Moonfire on each enemy that will live a while.'),
+        keep(sim({ 'Moonfire' }, 'Moonfire on each enemy that will live a while.')),
         sim({ 'Insect Swarm' }, 'Insect Swarm on enemies that will live a while.'),
         sim({ 'Starfire' }, 'Starfire while Eclipse is up: each Wrath that lands gives it.', nil, { eclipse = true }),
         sim({ 'Wrath' }, 'Wrath the rest of the time.'),

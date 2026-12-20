@@ -49,6 +49,9 @@ local function fits(step, known, sit, variant, ctx)
     if not Si.Of(step, ctx and ctx.class)[sit] then return false end
   elseif step.when and step.when ~= sit then return false end
   if step.vs and not step.vs[variant] then return false end
+  local ex = ctx and ctx.extras or {}
+  if step.with and not ex[step.with] then return false end           -- D-022: a step for a talent on top of the build
+  if step.without and ex[step.without] then return false end
   if not step.spells then return true end
   local Id = CI.Ideal
   for i, n in ipairs(step.spells) do
@@ -91,9 +94,26 @@ function Pl.Variant(def, bought)
   return 'base', nil
 end
 
+--- D-022: the talents on top of the build that change a step (Wand Specialization), bought: { key = true }, labels.
+function Pl.Extras(def, bought)
+  bought = bought or {}
+  local on, labels = {}, {}
+  for _, e in ipairs(def and def.extras or {}) do
+    local all = true
+    for _, n in ipairs(e.needs) do if not bought[n] then all = false; break end end
+    if all then on[e.key] = true; labels[#labels + 1] = e.label end
+  end
+  return on, labels
+end
+
+-- a saved build key is the variant, then '+' and each extra on top (base+wandspec)
 local function needsOf(def, key)
-  for _, v in ipairs(def.variants or {}) do if v.key == key then return v.needs end end
-  return {}
+  local out = {}
+  for part in string.gmatch(key or '', '[^+]+') do
+    for _, v in ipairs(def.variants or {}) do if v.key == part then for _, n in ipairs(v.needs) do out[#out + 1] = n end end end
+    for _, v in ipairs(def.extras or {}) do if v.key == part then for _, n in ipairs(v.needs) do out[#out + 1] = n end end end
+  end
+  return out
 end
 
 --- What changed between the saved variant and this one: the first talent the new one needs that the old did
@@ -135,7 +155,7 @@ function Pl.Build(m, mode)
   -- D-020: the situation (picked for the player out of combat, or their own pick)
   local Si = CI.Situation
   local sit, reason, auto, over = 'quest', 'quest', 'quest', false
-  if Si then sit, reason, auto, over = Si.Current() end
+  if Si then sit, reason, auto, over = Si.Current(); Si.level = level end
   out.sit, out.sitReason, out.sitAuto, out.sitOver = sit, reason, auto, over
   -- the form buttons: a spec may swap its steps by them (Feral: Cat Form or Bear Form, def.modeSpecs)
   out.toggle = def and def.toggle == 'form' and 'form' or nil
@@ -158,7 +178,17 @@ function Pl.Build(m, mode)
     local v
     out.variant, v = Pl.Variant(def, sp.bought)
     out.variantLabel = v and v.label or nil
-    local c = noteVariant(defKey, def, out.variant)
+    local labels
+    ctx.extras, labels = Pl.Extras(def, sp.bought)
+    local buildKey = out.variant
+    for _, e in ipairs(def.extras or {}) do if ctx.extras[e.key] then buildKey = buildKey .. '+' .. e.key end end
+    if #labels > 0 then
+      local L = CI.L
+      local all = table.concat(labels, ', ')
+      out.variantLabel = out.variantLabel and string.format(L.PLAY_WITH, out.variantLabel, all) or string.format(L.PLAY_WITH_ONLY, all)
+    end
+    out.extras = ctx.extras
+    local c = noteVariant(defKey, def, buildKey)
     out.change = c and { verb = c.verb, talent = c.talent } or nil
   else
     out.kind = (sp.state == 'below10' or level < 10) and 'starter' or 'nospec'
@@ -167,21 +197,25 @@ function Pl.Build(m, mode)
   local steps = def and def.steps or data.starter
   local Id = CI.Ideal
   if def and Id then                                               -- D-019: the ideal for the level
-    local r = Id.Compute(m, def, p.class, sp.key, stepMode, out.variant)
-    out.ideal, out.items = r.ideal, r.items
+    local r = Id.Compute(m, def, p.class, sp.key, stepMode, out.variant, ctx.extras)
+    out.ideal, out.items, out.idealExtras = r.ideal, r.items, r.extras
   end
   if def and Id and Pl.showIdeal then
     out.showIdeal = true
-    for _, e in ipairs(Id.Steps(m, def, p.class, sp.key, stepMode, out.ideal)) do
-      if #out.lines >= Pl.MAX then break end
+    local free = 0
+    for _, e in ipairs(Id.Steps(m, def, p.class, sp.key, stepMode, out.ideal, out.idealExtras)) do
+      if #out.lines - free >= Pl.MAX then break end
       local st = e.step
-      out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide], missing = e.missing }
+      if st.free then free = free + 1 end
+      out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide], missing = e.missing, note = st.noteKey and CI.L and CI.L[st.noteKey], wand = st.wand }
     end
   else
+    local free = 0
     for _, st in ipairs(steps) do
-      if #out.lines >= Pl.MAX then break end
+      if #out.lines - free >= Pl.MAX then break end
       if fits(st, known, stepMode, out.variant or 'base', ctx) then
-        out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide] }
+        if st.free then free = free + 1 end
+        out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide], note = st.noteKey and CI.L and CI.L[st.noteKey], wand = st.wand }
       elseif Si and Si.SHORT[sit] and Si.Dropped(st, p.class) and Si.Of(st, p.class, true)[sit] then
         -- D-020: a step the short fight leaves out (sim); named under the steps when the player could use it
         local alt = { spells = st.spells, vs = st.vs, minRank = st.minRank }
@@ -189,10 +223,17 @@ function Pl.Build(m, mode)
       end
     end
   end
+  -- D-022: a class that can use a wand, steps that use one, and no wand in the ranged slot (E-22): say so
+  if Pl.WAND_CLASSES[p.class] then
+    local uses = false
+    for _, l in ipairs(out.lines) do if l.wand then uses = true; break end end
+    if uses and G.HasWand() == false then out.noWand = true end
+  end
   out.state = 'list'
   return out
 end
 
+Pl.WAND_CLASSES = { MAGE = true, WARLOCK = true, PRIEST = true }   -- D-022: the classes that can use a wand
 Pl.showIdeal = false        -- D-019 point 4: the page's "Show the ideal rotation" toggle
 
 function Pl.Reset() Pl.mode = nil; Pl.change = nil; Pl.showIdeal = false end

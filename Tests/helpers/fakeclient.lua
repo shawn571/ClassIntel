@@ -188,7 +188,16 @@ function F.new(opts)
     env.C_Item = { RequestLoadItemDataByID = function(id) W.calls.requested = id end }
     if opts.oldItemStats then env.GetItemStats = stats else env.C_Item.GetItemStats = stats end
     env.C_AddOns = { IsAddOnLoaded = function(n) return env[n] ~= nil end }
-    env.GetInventoryItemID = function(u, slot) if slot == 16 then return 1 end end
+    env.GetInventoryItemID = function(u, slot)
+      if slot == 16 then return 1 end
+      if slot == 18 and opts.ranged then return 2 end          -- D-022: opts.ranged = { classID, subclassID } (wand: 2, 19)
+    end
+    env.C_Item.GetItemInfoInstant = function(id)
+      if id == 2 and opts.ranged then
+        if opts.ranged == 'unloaded' then return nil end
+        return 2, 'Weapon', 'Wand', 'INVTYPE_RANGEDRIGHT', 135463, opts.ranged[1], opts.ranged[2]
+      end
+    end
     env.GetInventoryItemLink = function(u, slot) if slot == 16 then return 'item:1' end end
     env.UnitDamage = function() return 30, 50 end
     env.UnitAttackSpeed = function() return 3.5 end

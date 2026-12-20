@@ -237,3 +237,60 @@ T.describe('D-020: Druid and Mage by situation', function()
     T.truthy(has(st('quest'), 'Polymorph')); T.falsy(has(st('trash'), 'Polymorph'))
   end)
 end)
+
+T.describe('D-021: the long-fight rule by class fight length, with the guides winning when two agree', function()
+  local function step(spell, extra) local s = { spells = { spell } }; for k, v in pairs(extra or {}) do s[k] = v end return s end
+  T.it('level bands: below 10 counts as 10, 37 as 30, above 60 as 60', function()
+    T.eq(Si.Band(5), 10); T.eq(Si.Band(37), 30); T.eq(Si.Band(60), 60); T.eq(Si.Band(70), 60); T.eq(Si.Band(nil), nil)
+  end)
+  T.it('Learn.lua: every caster candidate has a verdict per band (sim); Corruption pays in every band', function()
+    for _, c in ipairs({ { 'WARLOCK', 'Corruption' }, { 'WARLOCK', 'Bane of Agony' }, { 'WARLOCK', 'Immolate' }, { 'DRUID', 'Moonfire' } }) do
+      local p = LEARN[c[1]].long[c[2]].pays
+      T.truthy(p, c[2]); T.truthy(p[10] ~= nil, c[2] .. ' at 10')
+    end
+    for _, b in ipairs({ 10, 20, 30, 40, 50, 60 }) do T.eq(LEARN.WARLOCK.long['Corruption'].pays[b], true) end
+  end)
+  T.it('Bane of Agony and Siphon Life pay in the Warlock fight, so Questing keeps them; Bane of Doom does not pay at 60', function()
+    T.falsy(Si.Dropped(step('Bane of Agony'), 'WARLOCK', 12)); T.falsy(Si.Dropped(step('Siphon Life'), 'WARLOCK', 35))
+    T.truthy(Si.Dropped(step('Bane of Doom'), 'WARLOCK', 60))
+    T.truthy(Si.Of(step('Siphon Life'), 'WARLOCK', false, 35).quest); T.truthy(Si.Of(step('Bane of Doom'), 'WARLOCK', false, 60).boss)
+  end)
+  T.it('a band with no verdict keeps the D-020 rule: Scorch at 25 is dropped from Questing, at 35 it pays and stays', function()
+    T.truthy(Si.Dropped(step('Scorch'), 'MAGE', 25)); T.falsy(Si.Dropped(step('Scorch'), 'MAGE', 35))
+  end)
+  T.it('Moonfire costs more mana than Wrath below 30 (sim), but Method and Warcraft Tavern both keep it: the guides win', function()
+    T.truthy(Si.Dropped(step('Moonfire'), 'DRUID', 15)); T.falsy(Si.Dropped(step('Moonfire'), 'DRUID', 35))
+    T.falsy(Si.Dropped(step('Moonfire', { keep = { 'method', 'tavern' } }), 'DRUID', 15))
+    local bal = PLAY.DRUID.specs.balance.steps
+    local found
+    for _, st in ipairs(bal) do if st.spells and st.spells[1] == 'Moonfire' then found = st end end
+    T.truthy(found and found.keep); T.falsy(Si.Dropped(found, 'DRUID', 15))
+  end)
+  T.it('two guides must be two different ones that exist: one guide twice, or an unknown one, does not override', function()
+    T.truthy(Si.Dropped(step('Moonfire', { keep = { 'method', 'method' } }), 'DRUID', 15))
+    T.truthy(Si.Dropped(step('Moonfire', { keep = { 'method', 'nosuchguide' } }), 'DRUID', 15))
+    T.truthy(Si.Dropped(step('Moonfire', { keep = { 'method' } }), 'DRUID', 15))
+  end)
+  T.it('without a level the page falls back to the D-020 rule (so the page must pass it: test_play, Affliction at 30)', function()
+    T.truthy(Si.Dropped(step('Bane of Agony'), 'WARLOCK', nil) == (Si.level == nil))
+  end)
+end)
+
+T.describe('D-021: Warlock in a dungeon: group advice from a named guide, and the gaps said plainly', function()
+  T.it('the dungeon step is Warcraft Tavern threat advice, in trash and boss only, with the Fear and Soulstone gap in its tooltip', function()
+    local W = PLAY.WARLOCK
+    T.truthy(W.GUIDES.threat and W.GUIDES.threat.group)
+    local g
+    for _, st in ipairs(W.specs.affliction.steps) do if st.guide == 'threat' then g = st end end
+    T.truthy(g); T.eq(g.noteKey, 'PLAY_GAP_WARLOCK'); T.truthy(g.free)
+    local of = Si.Of(g, 'WARLOCK')
+    T.truthy(of.trash and of.boss); T.falsy(of.quest or of.tough or of.multi)
+    T.truthy(BASE.L.PLAY_GAP_WARLOCK:find('Fear', 1, true)); T.truthy(BASE.L.PLAY_GAP_WARLOCK:find('Soulstone', 1, true))
+    T.eq(W.gaps[1], 'Fear'); T.eq(W.gaps[2], 'Soulstone')
+    for _, spec in pairs(W.specs) do
+      for _, st in ipairs(spec.steps) do
+        T.falsy(st.spells and (st.spells[1] == 'Soulstone' or st.spells[1] == 'Create Soulstone') and st.sits and st.sits[1] == 'trash')
+      end
+    end
+  end)
+end)

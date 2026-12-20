@@ -308,4 +308,28 @@ function Lv.E21()
   return out
 end
 
+-- E-22 (D-022): the ranged slot, as ClassIntel reads it to say "you don't have a wand yet". The item's class and
+-- subclass from GetItemInfoInstant (C_Item first, then the global); a wand is class 2 (weapon), subclass 19.
+Lv.WAND_CLASS, Lv.WAND_SUBCLASS, Lv.RANGED_SLOT = 2, 19, 18
+
+function Lv.E22()
+  if type(NS.env.GetInventoryItemID) ~= 'function' then return { status = 'fail', why = 'missing: GetInventoryItemID' } end
+  local okI, id = NS.call('GetInventoryItemID', 'player', Lv.RANGED_SLOT)
+  local out = { slot = Lv.RANGED_SLOT, item = okI and NS.plain(id) or nil }
+  if not okI then out.status = 'fail'; out.why = 'GetInventoryItemID errors'; return out end
+  if id == nil then out.status = 'pass'; out.empty = true; out.isWand = false; return out end
+  local paths = {}
+  local ok1, r1 = pcall(function() local t = { NS.callIn('C_Item', 'GetItemInfoInstant', id) }; return t end)
+  if ok1 and r1[1] and r1[2] ~= nil then paths['C_Item.GetItemInfoInstant'] = { classID = NS.plain(r1[7]), subclassID = NS.plain(r1[8]), subType = NS.plain(r1[4]) } end
+  local ok2, r2 = pcall(function() local t = { NS.call('GetItemInfoInstant', id) }; return t end)
+  if ok2 and r2[1] and r2[2] ~= nil then paths['GetItemInfoInstant'] = { classID = NS.plain(r2[7]), subclassID = NS.plain(r2[8]), subType = NS.plain(r2[4]) } end
+  out.paths = paths
+  local p = paths['C_Item.GetItemInfoInstant'] or paths['GetItemInfoInstant']
+  if not p or type(p.classID) ~= 'number' then out.status = 'fail'; out.why = 'no item class from GetItemInfoInstant'; return out end
+  out.path = paths['C_Item.GetItemInfoInstant'] and 'C_Item.GetItemInfoInstant' or 'GetItemInfoInstant'
+  out.isWand = p.classID == Lv.WAND_CLASS and p.subclassID == Lv.WAND_SUBCLASS
+  out.status = 'pass'
+  return out
+end
+
 return Lv

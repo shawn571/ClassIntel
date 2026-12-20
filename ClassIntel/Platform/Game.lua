@@ -136,6 +136,21 @@ function G.OpenBiSIntel()
   return (pcall(fn, ''))
 end
 
+G.RANGED_SLOT = 18
+G.WAND_CLASS, G.WAND_SUBCLASS = 2, 19        -- weapon, wand (item class and subclass IDs; E-22 proves them on Forever)
+
+--- D-022: is a wand in the ranged slot? true / false, or nil when the client can't tell (the item's data not loaded,
+--- or a call missing). Reads only; never equips anything.
+function G.HasWand()
+  if type(P.env.GetInventoryItemID) ~= 'function' then return nil end
+  local id = P.Call('GetInventoryItemID', 'player', G.RANGED_SLOT)
+  if id == nil then return false end
+  local _, _, _, _, _, classID, subID = P.CallIn('C_Item', 'GetItemInfoInstant', id)
+  if classID == nil then _, _, _, _, _, classID, subID = P.Call('GetItemInfoInstant', id) end
+  if classID == nil then return nil end
+  return classID == G.WAND_CLASS and subID == G.WAND_SUBCLASS
+end
+
 --- A spell's icon from the game, or nil.
 function G.SpellIcon(id)
   if type(id) ~= 'number' then return nil end

@@ -47,19 +47,53 @@ local function role(class, name)
   return a and a[1] or nil
 end
 
---- Is this step one the short fights drop: its first spell is a damage spell whose value shows only in a long fight?
-function Si.Dropped(step, class)
-  local first = step.spells and step.spells[1]
-  return first ~= nil and class ~= nil and Si.Long(class, first) ~= nil and role(class, first) == 'damage'
+--- D-021: the level band (10..60) a level falls in, for Learn.long[...].pays.
+function Si.Band(level)
+  level = tonumber(level)
+  if not level then return nil end
+  local b = math.floor(level / 10) * 10
+  if b < 10 then b = 10 elseif b > 60 then b = 60 end
+  return b
 end
 
-function Si.Of(step, class, ignoreLong)
+Si.level = nil      -- the player's level, set by the page before it picks steps (D-021: the fight length by level)
+
+--- D-021 point 2: two independent guides that agree on a step win over the long-fight rule.
+local function guidesAgree(step, class)
+  local k = step.keep
+  if type(k) ~= 'table' or #k < 2 then return false end
+  local d = CI.Data.PLAY and CI.Data.PLAY[class]
+  local G = d and d.GUIDES
+  local seen, n = {}, 0
+  for _, g in ipairs(k) do
+    if (not G or G[g]) and not seen[g] then seen[g] = true; n = n + 1 end
+  end
+  return n >= 2
+end
+Si.GuidesAgree = guidesAgree
+
+--- Is this step one the short fights drop: its first spell is a damage spell whose value shows only in a long
+--- fight? D-021: a spell with a verdict for this level band (sim) is dropped only where it doesn't pay; two
+--- guides that agree keep the step.
+function Si.Dropped(step, class, level)
+  local first = step.spells and step.spells[1]
+  if first == nil or class == nil then return false end
+  local long = Si.Long(class, first)
+  if not long or role(class, first) ~= 'damage' then return false end
+  if guidesAgree(step, class) then return false end
+  local band = Si.Band(level or Si.level)
+  if long.pays and band and long.pays[band] ~= nil then return long.pays[band] == false end
+  -- no verdict for this band: the D-020 rule (a damage-over-time only when it outlasts the short fight)
+  return long[1] ~= 'dot' or (long[2] or 0) > 22
+end
+
+function Si.Of(step, class, ignoreLong, level)
   local out
   if step.sits then
     out = {}
     for _, k in ipairs(step.sits) do out[k] = true end
   else out = copy(FROM[step.when] or ALL) end
-  if not ignoreLong and Si.Dropped(step, class) then
+  if not ignoreLong and Si.Dropped(step, class, level) then
     for k in pairs(Si.SHORT) do out[k] = nil end
   end
   return out

@@ -78,19 +78,22 @@ function Id.Known(class, name, known, bought)
   return Id.KnownRank(class, name) ~= nil
 end
 
-local function stepFits(step, mode, variant, class)
+local function stepFits(step, mode, variant, class, extras)
   local Si = CI.Situation                                      -- D-020: mode is the situation
   if Si then
     if not Si.Of(step, class)[mode] then return false end
   elseif step.when and step.when ~= mode then return false end
   if step.vs and not step.vs[variant] then return false end
+  extras = extras or {}
+  if step.with and not extras[step.with] then return false end       -- D-022: a talent on top of the build
+  if step.without and extras[step.without] then return false end
   return true
 end
 
 --- Can the player have this talent now (in the main tree, tier open at this level)?
 local function reachable(tal, main, level) return tal and tal.tree == main and Id.TierLevel(tal.tier) <= level end
 
-function Id.Compute(m, def, class, specKey, mode, current)
+function Id.Compute(m, def, class, specKey, mode, current, extras)
   local L = learn(class)
   local out = { items = {} }
   if not (L and def) then return out end
@@ -136,10 +139,25 @@ function Id.Compute(m, def, class, specKey, mode, current)
     if e.idx < idealIdx and e.opens > level and (not nextB or e.opens < nextB.opens) then nextB = e end
   end
   if nextB then for _, n in ipairs(nextB.v.needs) do if not bought[n] then talentItem(n, false) end end end
+  -- D-022: a talent on top of the build (Wand Specialization) the player can take now in the main tree
+  out.extras = {}
+  for k, v in pairs(extras or {}) do out.extras[k] = v end
+  for _, e in ipairs(def.extras or {}) do
+    local ok, missing = true, {}
+    for _, n in ipairs(e.needs) do
+      if not bought[n] then
+        if reachable(L.talents[n], main, level) then missing[#missing + 1] = n else ok = false; break end
+      end
+    end
+    if ok then
+      out.extras[e.key] = true
+      for _, n in ipairs(missing) do talentItem(n, true) end
+    end
+  end
   -- 3. the ideal variant's steps whose spells are not known: learnable now first, then the soonest to come
   local soon
   for _, st in ipairs(def.steps or {}) do
-    if st.spells and stepFits(st, mode, ideal, class) then
+    if st.spells and stepFits(st, mode, ideal, class, out.extras) then
       local any = false
       for _, s in ipairs(st.spells) do if Id.Known(class, s, known, bought) then any = true; break end end
       if not any then
@@ -162,7 +180,7 @@ end
 
 --- The ideal steps (point 4): the ideal variant's steps for this mode whose spells the player has, or could have
 --- at this level; each with missing = true when none of its spells is known.
-function Id.Steps(m, def, class, specKey, mode, ideal)
+function Id.Steps(m, def, class, specKey, mode, ideal, extras)
   local L = learn(class)
   local out = {}
   if not def then return out end
@@ -172,7 +190,7 @@ function Id.Steps(m, def, class, specKey, mode, ideal)
   local known = {}
   for _, a in ipairs(m.abilities or {}) do known[a.name] = true end
   for _, st in ipairs(def.steps or {}) do
-    if stepFits(st, mode, ideal or 'base', class) then
+    if stepFits(st, mode, ideal or 'base', class, extras) then
       local has, could = not st.spells, false
       for _, s in ipairs(st.spells or {}) do
         if Id.Known(class, s, known, bought) then has = true; break end
@@ -187,9 +205,10 @@ function Id.Steps(m, def, class, specKey, mode, ideal)
 end
 
 --- The note above the steps (D-019 point 3), from Compute's items; nil when nothing is missing.
-function Id.Text(items)
+function Id.Text(items, noWand)
   local L = CI.L
   local parts = {}
+  if noWand then parts[1] = L.IDEAL_NO_WAND end              -- D-022 point 3
   for _, it in ipairs(items or {}) do
     if it.kind == 'talent' and it.now then
       parts[#parts + 1] = string.format(L.IDEAL_TALENT_NOW, it.name, it.treeName, it.tier, it.name)
@@ -203,10 +222,14 @@ function Id.Text(items)
 end
 
 --- The note's tooltip: for each item, what it does, how to get it, and the source.
-function Id.Tip(items, class)
+function Id.Tip(items, class, noWand)
   local L = CI.L
   local D = CI.Data[class]
   local tip = {}
+  if noWand then
+    tip[#tip + 1] = { text = L.IDEAL_TIP_WAND_WHAT }
+    tip[#tip + 1] = { text = L.IDEAL_TIP_SRC_WAND, r = 0.6, g = 0.61, b = 0.65 }
+  end
   for _, it in ipairs(items or {}) do
     tip[#tip + 1] = { text = it.name }
     local a = D and D.abilities and D.abilities[it.name]

@@ -6,7 +6,9 @@ local ADDON, CI = ...
 -- trainer's own levels, E-15, win in game).
 -- long[name] = { why, n }: its value shows only in a long fight (D-020, label sim; highest rank):
 -- "dot" (lasts n s, more than the 25 s short fight after the pull), "stack" (stacks n on the enemy) or
--- "cooldown" (n s; counted for damage spells only).
+-- "cooldown" (n s; counted for damage spells only). pays[band] (D-021, tools/levelsim/fightlen.py): for
+-- a caster damage-over-time or stacking spell, does it beat the filler per global cooldown and per mana
+-- inside this class's Questing fight at that level band (10..60)? A band with no verdict keeps "why".
 CI = CI or {}
 CI.Data = CI.Data or {}
 CI.Data.LEARN = {
@@ -522,6 +524,8 @@ CI.Data.LEARN = {
       ["Nature's Swiftness"] = { "cooldown", 180 },
       ["Rebirth"] = { "cooldown", 1800 },
       ["Tranquility"] = { "cooldown", 300 },
+      ["Insect Swarm"] = { "dot", 12, pays = { [20] = true, [30] = true, [40] = true, [50] = true, [60] = true } },
+      ["Moonfire"] = { "dot", 12, pays = { [10] = false, [20] = false, [30] = true, [40] = true, [50] = true, [60] = true } },
     },
   },
   MAGE = {
@@ -654,7 +658,7 @@ CI.Data.LEARN = {
       ["Fire Vulnerability"] = { "stack", 5 },
       ["Ice Block"] = { "cooldown", 300 },
       ["Presence of Mind"] = { "cooldown", 180 },
-      ["Scorch"] = { "stack", 5 },
+      ["Scorch"] = { "stack", 5, pays = { [30] = true, [40] = true, [50] = true, [60] = true } },
     },
   },
   WARLOCK = {
@@ -802,16 +806,18 @@ CI.Data.LEARN = {
     },
     long = {
       ["Amplify Curse"] = { "cooldown", 180 },
-      ["Bane of Agony"] = { "dot", 24 },
-      ["Bane of Doom"] = { "dot", 60 },
+      ["Bane of Agony"] = { "dot", 24, pays = { [10] = true, [20] = true, [30] = true, [40] = true, [50] = true, [60] = true } },
+      ["Bane of Doom"] = { "dot", 60, pays = { [60] = false } },
       ["Curse of Idiocy"] = { "stack", 15 },
       ["Death Coil"] = { "cooldown", 120 },
       ["Fel Domination"] = { "cooldown", 300 },
       ["Inferno"] = { "cooldown", 3600 },
       ["Portal of Summoning"] = { "cooldown", 3600 },
       ["Ritual of Doom"] = { "cooldown", 3600 },
-      ["Siphon Life"] = { "dot", 30 },
+      ["Siphon Life"] = { "dot", 30, pays = { [30] = true, [40] = true, [50] = true, [60] = true } },
       ["Suffering"] = { "cooldown", 120 },
+      ["Corruption"] = { "dot", 18, pays = { [10] = true, [20] = true, [30] = true, [40] = true, [50] = true, [60] = true } },
+      ["Immolate"] = { "dot", 15, pays = { [10] = true, [20] = true, [30] = true, [40] = true, [50] = true, [60] = true } },
     },
   },
   HUNTER = {

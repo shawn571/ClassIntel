@@ -32,7 +32,8 @@ end
 local function stepTip(owner, line)
   local tip = { { text = line.text } }
   if line.source == 'sim' then tip[#tip + 1] = { text = L.PLAY_TIP_SIM, r = 0.65, g = 0.66, b = 1 }
-  elseif line.guide then tip[#tip + 1] = { text = string.format(L.PLAY_TIP_GUIDE, line.guide.name, line.guide.url), r = 0.65, g = 0.66, b = 1 } end
+  elseif line.guide then tip[#tip + 1] = { text = string.format(line.guide.group and L.PLAY_TIP_GUIDE_GROUP or L.PLAY_TIP_GUIDE, line.guide.name, line.guide.url), r = 0.65, g = 0.66, b = 1 } end
+  if line.note then tip[#tip + 1] = { text = line.note, r = 1, g = 0.82, b = 0 } end
   tip[#tip + 1] = { text = Gl.SOURCES[line.source], r = 0.6, g = 0.61, b = 0.65 }
   local m = CI.Kit.Current()
   for _, g in ipairs(Gl.Find(line.text, m.player and m.player.class)) do
@@ -67,7 +68,7 @@ function PP.Build(pane, head)
   PP.ideal:SetPoint('TOPLEFT', PP.idealBox, 'TOPLEFT', 0, 0)
   PP.idealBox:SetScript('OnEnter', function(self)
     local v, m = PP.view or {}, CI.Kit.Current()
-    UI.Tooltip(self, CI.Ideal.Tip(v.items, m.player and m.player.class), 'below')
+    UI.Tooltip(self, CI.Ideal.Tip(v.items, m.player and m.player.class, v.noWand), 'below')
   end)
   PP.idealBox:SetScript('OnLeave', function() UI.HideTooltip() end)
   PP.idealToggle = W.TabButton(pane, L.PLAY_IDEAL_SHOW)
@@ -221,7 +222,7 @@ function PP.Draw()
   if v.showIdeal then vt = L.PLAY_IDEAL_HEAD end
   PP.variant:SetText(vt or '')
   if vt then PP.variant:Show() else PP.variant:Hide() end
-  local it = v.state == 'list' and not v.showIdeal and CI.Ideal.Text(v.items) or nil
+  local it = v.state == 'list' and not v.showIdeal and CI.Ideal.Text(v.items, v.noWand) or nil
   PP.ideal:SetText(it or '')
   if it then PP.idealBox:Show() else PP.idealBox:Hide() end
   local canIdeal = v.state == 'list' and v.kind == 'spec' and v.ideal ~= nil

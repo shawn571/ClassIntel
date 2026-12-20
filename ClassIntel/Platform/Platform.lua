@@ -18,7 +18,7 @@ CI = CI or {}
 local P = CI.Platform or {}
 CI.Platform = P
 
-P.VERSION = '0.3.8-m3'
+P.VERSION = '0.3.9-m3'
 P.env = P.env or _G
 P.handlers = P.handlers or {}
 P.unexpected = P.unexpected or {}

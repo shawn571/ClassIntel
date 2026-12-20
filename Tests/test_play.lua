@@ -57,7 +57,9 @@ T.describe('M3: the imported WoWSims lists and our steps agree', function()
       for _, st in ipairs(def.steps) do
         for _, s in ipairs(st.spells or {}) do covered[s] = true end
         T.truthy(#st.text <= 160, 'short: ' .. st.text)
-        if st.source == 'sim' then
+        if st.source == 'sim' and not st.spells then
+          T.truthy(st.wand and st.with, key .. ': a sim step with no spell must be the Wand Specialization wand step (D-022)')
+        elseif st.source == 'sim' then
           local idx, opener
           for _, s in ipairs(st.spells) do
             T.truthy(pri[s] or open[s], key .. ': ' .. s .. ' is not in the WoWSims list')
@@ -717,8 +719,9 @@ T.describe('M3 part 5: Mage (D-014, D-019)', function()
     tal[2][3] = 1; W:fire('TRAIT_CONFIG_UPDATED'); W:flush()
     T.eq(CI.PlayPage.view.variant, 'heat'); T.truthy(has(steps(CI), 'Heating Up reaches 3 stacks'))
     tal[3][3] = 3; W:fire('TRAIT_CONFIG_UPDATED'); W:flush()
-    T.eq(CI.PlayPage.view.variant, 'full'); T.falsy(has(steps(CI), '5 stacks of Fire Vulnerability'))
-    T.truthy(has(CI.PlayPage.view.dropped, 'Scorch'))          -- D-020: a long-fight step, left out of Questing (sim)
+    T.eq(CI.PlayPage.view.variant, 'full')
+    -- D-021: at 40 a Mage's Questing fight is long enough for 5 Scorches to pay (sim), so the step stays
+    T.truthy(has(steps(CI), '5 stacks of Fire Vulnerability')); T.falsy(has(CI.PlayPage.view.dropped, 'Scorch'))
     CI.PlayPage.sits.boss.button.scripts.OnClick()
     T.truthy(has(steps(CI), '5 stacks of Fire Vulnerability'))
     T.falsy(has(steps(CI), 'Arcane Blast'))
@@ -770,18 +773,18 @@ T.describe('M3 part 6: Warlock (D-014, D-019, D-020)', function()
     T.eq(by['Bane of Agony'].source, 'sim'); T.eq(by['Wrack'].source, 'sim'); T.eq(by['Life Tap'].role, 'other')
     T.truthy(by['Bane of Agony'].line:find('grows', 1, true))
   end)
-  T.it('Affliction at 30, Questing: Corruption, the wand, Life Tap; Bane of Agony and Siphon Life left out and named (sim)', function()
+  T.it('Affliction at 30, Questing (D-021): Corruption, Bane of Agony and Siphon Life pay in the fight, so they stay', function()
     local W, CI = lock(30, { { 1, 901, 15, FA }, { 2, 901, 0, NF } })
     W:slash('/classintel', 'play')
     local PP, s = CI.PlayPage, steps(CI)
     T.eq(PP.view.specName, 'Affliction'); T.eq(PP.view.sit, 'quest'); T.eq(PP.view.variant, 'base')
-    T.truthy(has(s, 'Corruption on each enemy')); T.truthy(has(s, 'your wand')); T.truthy(has(s, 'Life Tap'))
-    T.falsy(has(s, 'Bane of Agony on')); T.falsy(has(s, 'Shadow Trance'))
-    T.truthy(has(PP.view.dropped, 'Bane of Agony')); T.truthy(has(PP.view.dropped, 'Siphon Life'))
-    T.truthy(PP.dropped.shown); T.truthy(PP.dropped.text:find('(sim)', 1, true))
+    T.truthy(has(s, 'Corruption on each enemy')); T.truthy(has(s, 'Bane of Agony on')); T.truthy(has(s, 'Siphon Life on'))
+    T.truthy(has(s, 'your wand')); T.falsy(has(s, 'Shadow Trance')); T.falsy(has(s, 'In a dungeon'))
+    T.eq(#PP.view.dropped, 0)
     PP.sits.boss.button.scripts.OnClick()
     s = steps(CI)
     T.truthy(has(s, 'Bane of Agony on')); T.falsy(has(s, 'your wand'))   -- the wand is a step for alone
+    T.truthy(has(s, 'Let the tank pull')); T.falsy(has(s, 'send it in first'))
   end)
   T.it('Affliction with Nightfall: the instant Shadow Bolt step; Several enemies: Fear the second', function()
     local tal = { { 1, 901, 15, FA }, { 2, 901, 2, NF } }

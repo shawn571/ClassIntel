@@ -505,3 +505,33 @@ Usual rules: our own words, sources labelled, regression tests, code audit, pack
 - **Scorch (0.3.8-m3):** its long-fight value comes from Improved Scorch's Fire Vulnerability (5 stacks), a talent's trigger, not Scorch's own row; `tools/import_learn.py` reads that debuff's row for Scorch (TRIGGERED), still the sim's numbers.
 - **Version:** 0.3.4-m3 is already the D-019 package, so the Paladin, Warrior and Rogue situations part is 0.3.7-m3. Druid (0.3.5-m3) and Mage (0.3.6-m3) were built before D-020; they get situations next, then Warlock (paused, its importer work kept aside) and the other classes are built with situations from the start.
 - **Fight-length test:** running the level 60 lists at 25 s and 180 s needs the WoWSims Go sim, which runs on the user's PC. It ships as a script for that PC. Until its results come back, the "long fight only" mark comes from the lists themselves: a spell the list casts only while the fight has more than a set time left (its `remainingTime` conditions). That is sim data, labelled sim, and the PC run checks it.
+
+## D-021 (2026-12-20): the long-fight rule judged by class fight length; guides win when two agree
+
+The user's words:
+
+"Bane of Agony: the guides win. Refine the D-020 long-fight rule instead of following it blindly:
+1. Judge a spell by its value per mana and per global cooldown over this class's expected fight length in that situation and level, not a flat 25 s. Take fight lengths from our leveling model (kill_s), and from E-19 data when it exists. Confirm Bane of Agony's tick pattern from WoWSims and state the share of its damage that lands in the class's Questing fight.
+2. When two independent guides agree on a step and the rule disagrees, keep the guides' step, mark it in the report, and recheck the rule's input for that class. Apply this to Bane of Agony and recheck Siphon Life and Corruption the same way.
+3. Re-run the rule for Druid, Mage and Warlock with class fight lengths; report any step that moves.
+Warlock group steps: Dungeon: boss uses the sim list. Add group behaviour (wait for the tank, don't pull aggro, Fear alone only, Soulstone) from a sourced general dungeon guide. If none is usable, say so in the step's reason rather than leaving the situation thin. No invented advice.
+Hold Hunter until I've tested 0.3.8 in game; I'll send results for Paladin, Warrior, Rogue and Druid first. Fix those before part 7. Usual rules: regression tests, code audit, package blocks, compact reports, one-line replies."
+
+### Claude, within D-021
+- **Fight length:** the existing leveling model covers only Retribution, so `tools/levelsim/fightlen.py` adds a small caster model of our own for Druid (Balance), Mage and Warlock. The Questing fight is a normal mob of your level (WoWSims CreatureStatsByLevel health) killed by the class's filler (base damage at the trained rank, cast time, 96% hit), with no spell power, pet, wand or talents. It is an upper bound on real fight length; E-19's measured fight seconds per level replace it when given (`--e19`).
+- **Dungeon: trash** uses the Questing fight length until there is dungeon data.
+
+## D-022 (2026-12-20): wands for casters
+
+The user's words:
+
+"Wands (casters):
+1. Steps: keep the Mage and Warlock wand steps. Priest must have them from the start: Shadow Word: Pain, then wand while mana lasts, the early-level pattern the guides describe (cite them). Each wand step says when (after the opening spells, or below a mana level the guides give). No numbers that no source gives.
+2. Talents: Wand Specialization (Mage and Priest trees, WoWSims 784897e) becomes a variant. With it, the wand step moves up, and the D-019 note can recommend it.
+3. D-019: when a class that can use a wand has none equipped (read the ranged slot, proven by a probe check), the note says "You don't have a wand yet; your steps would use one to save mana. Get one." No item names unless a guide gives them.
+4. Leveling sim: add a wand as a no-mana filler (wand DPS by level from the M5 gear estimate; Wand Specialization's bonus from WoWSims). The rotation decides between spells and the wand on mana per kill, so rest time drops. Show Mage and Warlock before and after.
+5. Tests: a Priest at 10 gets the wand step; a caster without a wand gets the "get one" note; a Druid or Shaman never gets a wand step; Wand Specialization picks its variant."
+
+### Claude, within D-022
+- **Priest:** Priest is not built yet (D-015 order: Hunter, then Priest; D-021 holds Hunter). Its wand steps, its Wand Specialization variant and the Priest test are written into the Priest part from the start. This part builds the wand reader, the note, the variant for Mage and the sim side.
+- **Wand DPS by level:** M5 (the gear estimate) is not built. Its first piece is added here: a typical wand's DPS by level, from the wands in WoWSims' item database (`assets/database/db.json`, MIT; required level and DPS only), labelled sim.

@@ -30,7 +30,16 @@ local function set(...) local t = {}; for _, k in ipairs({ ... }) do t[k] = true
 
 local BUFF = guide('method', { 'Arcane Intellect', 'Frost Armor', 'Ice Armor', 'Mage Armor' }, 'Before you pull: Arcane Intellect and your armor spell on yourself.')
 local REST = guide('tavern', { 'Conjure Water' }, 'Between fights: drink your conjured water (and eat) to get your mana and health back.')
+REST.free = true      -- between fights, not a rotation step: not counted in the 7 steps
 local NOVA = guide('tavern', { 'Frost Nova' }, 'If an enemy reaches you: Frost Nova, step away, and keep casting.')
+-- D-022: the wand. Warcraft Tavern: finish with the wand when your mana is low. With Wand Specialization (Arcane,
+-- tier 1: +13% / +25% wand damage, sim) the wand step moves up: after the opening spells (our leveling model,
+-- tools/levelsim/fightlen.py: with it the wand takes a larger share of each kill and the rest gets shorter).
+local WAND = guide('tavern', nil, 'When your mana is low: finish the enemy with your wand.', { 'quest', 'tough' })
+WAND.wand, WAND.without = true, 'wandspec'
+local WANDUP = sim(nil, 'Once your opening spells are on: finish the enemy with your wand to save mana (Wand Specialization makes it hit harder).', { 'quest', 'tough' })
+WANDUP.wand, WANDUP.with = true, 'wandspec'
+local WANDSPEC = { { key = 'wandspec', needs = { 'Wand Specialization' }, label = 'Wand Specialization' } }
 local SKY = 'a race\'s own spell (Skyborne) the list uses before Evocation; not a class step'
 local ITEMS = 'a level 60 item (Headmaster\'s Charge) the list uses before the pull; gear, not a leveling step'
 
@@ -45,7 +54,7 @@ CI.Data.PLAY.MAGE = {
     guide('tavern', { 'Fire Blast' }, 'Fire Blast whenever it is ready.'),
     NOVA,
     guide('tavern', { 'Polymorph' }, 'If two enemies come: Polymorph one and fight the other.', 'solo'),
-    guide('tavern', nil, 'When your mana is low: finish the enemy with your wand.'),
+    WAND,
     REST,
   },
   specs = {
@@ -56,8 +65,10 @@ CI.Data.PLAY.MAGE = {
         sim({ 'Arcane Missiles' }, 'Arcane Missiles when Missile Barrage lights up: it is fast and free then.', nil, set('full', 'barrage')),
         sim({ 'Arcane Wrath' }, 'Arcane Wrath whenever it is ready (Presence of Mind first, if you have it).'),
         sim({ 'Fire Blast' }, 'Fire Blast whenever it is ready.'),
+        WANDUP,
         sim({ 'Arcane Blast' }, 'Arcane Blast the rest of the time.', nil, set('full', 'blast')),
         guide('tavern', { 'Frostbolt' }, 'Frostbolt the rest of the time, until you have Arcane Blast.', nil, set('barrage', 'base')),
+        WAND,
         NOVA,
         REST,
       },
@@ -66,6 +77,7 @@ CI.Data.PLAY.MAGE = {
         { key = 'blast', needs = { 'Arcane Blast' }, label = 'Arcane Blast build' },
         { key = 'barrage', needs = { 'Missile Barrage' }, label = 'Missile Barrage build' },
       },
+      extras = WANDSPEC,
       branches = {
         spellReasons = { ['1259705'] = SKY },
         gearItems = ITEMS,
@@ -82,6 +94,7 @@ CI.Data.PLAY.MAGE = {
         sim({ 'Fire Blast' }, 'Fire Blast whenever it is ready.'),
         sim({ 'Scorch' }, 'On enemies that live a while: Scorch until they have 5 stacks of Fire Vulnerability.', nil, set('full', 'scorch')),
         sim({ 'Fireball' }, 'Fireball the rest of the time.'),
+        WAND,
         NOVA,
         REST,
       },
@@ -90,6 +103,7 @@ CI.Data.PLAY.MAGE = {
         { key = 'heat', needs = { 'Heating Up' }, label = 'Heating Up build' },
         { key = 'scorch', needs = { 'Improved Scorch' }, label = 'Improved Scorch build' },
       },
+      extras = WANDSPEC,
       branches = {
         spellReasons = { ['1259705'] = SKY },
         gearItems = ITEMS,
@@ -109,6 +123,7 @@ CI.Data.PLAY.MAGE = {
         sim({ 'Ice Barrier' }, 'Keep Ice Barrier up: cast it again when it is about to end.'),
         sim({ 'Blizzard' }, 'With three or more enemies: Blizzard.', 'multi'),
         sim({ 'Frostbolt' }, 'Frostbolt the rest of the time.'),
+        WAND,
         guide('tavern', { 'Frost Nova' }, 'If an enemy reaches you: Frost Nova, then Ice Lance or step away.'),
         REST,
       },
@@ -117,6 +132,7 @@ CI.Data.PLAY.MAGE = {
         { key = 'fof', needs = { 'Fingers of Frost' }, label = 'Fingers of Frost build' },
         { key = 'chill', needs = { 'Winter\'s Chill' }, label = 'Winter\'s Chill build' },
       },
+      extras = WANDSPEC,
       branches = {
         spellReasons = { ['1259705'] = SKY },
         gearItems = ITEMS,

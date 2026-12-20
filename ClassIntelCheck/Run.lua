@@ -135,6 +135,7 @@ function R.RunAll(reason)
     for _, svc in ipairs(src or {}) do if svc.name and svc.level then tr[#tr + 1] = { n = svc.name, l = svc.level } end end
     safe('E20', Lv.E20, class, tr)
     safe('E21', Lv.E21)
+    safe('E22', Lv.E22)
   end
   local e17 = safe('E17', C.E17)
   R.RecordStats(e17, class, raceFile, raceID, level, reason)

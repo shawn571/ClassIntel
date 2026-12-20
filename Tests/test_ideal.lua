@@ -32,6 +32,7 @@ end
 local function treeIndex(class, key)
   for i, k in ipairs(LEARN[class].trees) do if k == key then return i end end
 end
+local WAND_IN_SLOT = { 2, 19 }      -- D-022: these characters carry a wand unless a test says otherwise
 -- a character: `filler` points in the spec's tree, plus the named talents (bought or not), and a book
 local function char(class, key, level, bought, unbought, bookNames, filler)
   local L, names, tal = LEARN[class], {}, {}
@@ -53,7 +54,7 @@ local function char(class, key, level, bought, unbought, bookNames, filler)
   local book = {}
   for i, n in ipairs(bookNames or {}) do book[#book + 1] = { 70000 + i, n, 1, false, '', LOC[class] } end
   return session({ class = class, classLoc = LOC[class], level = level, groups = groups(class), talents = tal,
-    names = names, book = book })
+    names = names, book = book, ranged = WAND_IN_SLOT })
 end
 -- every spell a spec's steps name (a full book at 60)
 local function allSpells(class, key)
@@ -78,7 +79,7 @@ local CASES = {
   { class = 'ROGUE', key = 'assassination', talent = 'Blood Splatter', also = { 'Mutilate' } },
   { class = 'DRUID', key = 'feral', talent = 'Shredding Attacks' },
   { class = 'DRUID', key = 'balance', talent = 'Eclipse' },
-  { class = 'MAGE', key = 'arcane', talent = 'Arcane Blast', also = { 'Missile Barrage' } },
+  { class = 'MAGE', key = 'arcane', talent = 'Arcane Blast', also = { 'Missile Barrage', 'Wand Specialization' } },
   { class = 'MAGE', key = 'fire', talent = 'Heating Up', also = { 'Improved Scorch' } },
   { class = 'MAGE', key = 'frost', talent = 'Fingers of Frost', also = { 'Winter\'s Chill' } },
   { class = 'WARLOCK', key = 'affliction', talent = 'Nightfall' },
@@ -196,5 +197,75 @@ T.describe('D-019: the ideal rotation for the level', function()
     local W, CI = session({ level = 5, talents = false })
     local PP = play(W, CI)
     T.falsy(PP.idealBox.shown); T.falsy(PP.idealToggle.button.shown)
+  end)
+end)
+
+T.describe('D-022: wands for casters', function()
+  local function noWand(fn) local old = WAND_IN_SLOT; WAND_IN_SLOT = nil; local ok, e = pcall(fn); WAND_IN_SLOT = old; if not ok then error(e, 0) end end
+  local NO = BASE.L.IDEAL_NO_WAND
+  local ARC = { 'Arcane Intellect', 'Frost Armor', 'Frostbolt', 'Fire Blast', 'Frost Nova', 'Conjure Water', 'Evocation' }
+  T.it('a Mage with no wand in the ranged slot gets the "get one" note, in the user\'s words; with a wand, not', function()
+    noWand(function()
+      local W, CI = char('MAGE', 'arcane', 20, {}, {}, ARC)
+      local PP = play(W, CI)
+      T.truthy(PP.view.noWand); T.truthy(PP.ideal.text:find(NO, 1, true))
+      T.eq(NO, "You don't have a wand yet; your steps would use one to save mana. Get one.")
+    end)
+    local W, CI = char('MAGE', 'arcane', 20, {}, {}, ARC)
+    local PP = play(W, CI)
+    T.falsy(PP.view.noWand); T.falsy((PP.ideal.text or ''):find(NO, 1, true))
+  end)
+  T.it('a Warlock with no wand gets the note; an item the client has not loaded yet says nothing (not known)', function()
+    noWand(function()
+      local W, CI = char('WARLOCK', 'affliction', 20, {}, {}, { 'Demon Skin', 'Corruption', 'Bane of Agony', 'Shadow Bolt', 'Life Tap' })
+      T.truthy(play(W, CI).view.noWand)
+    end)
+    local old = WAND_IN_SLOT; WAND_IN_SLOT = 'unloaded'
+    local W, CI = char('WARLOCK', 'affliction', 20, {}, {}, { 'Demon Skin', 'Corruption', 'Bane of Agony', 'Shadow Bolt', 'Life Tap' })
+    WAND_IN_SLOT = old
+    T.falsy(play(W, CI).view.noWand)
+  end)
+  T.it('a ranged slot that holds something else (a bow) counts as no wand', function()
+    local old = WAND_IN_SLOT; WAND_IN_SLOT = { 2, 2 }
+    local W, CI = char('MAGE', 'arcane', 20, {}, {}, ARC)
+    WAND_IN_SLOT = old
+    T.truthy(play(W, CI).view.noWand)
+  end)
+  T.it('a Druid or Shaman never gets a wand step or the wand note', function()
+    for _, cls in ipairs({ 'DRUID', 'SHAMAN' }) do
+      local d = BASE.Data.PLAY[cls]
+      local function scan(list) for _, st in ipairs(list or {}) do T.falsy(st.wand, cls); T.falsy(st.text:lower():find('wand', 1, true), cls .. ': ' .. st.text) end end
+      if d then scan(d.starter); for _, sp in pairs(d.specs) do scan(sp.steps) end end
+      T.falsy(BASE.PlayLogic and false)
+    end
+    T.falsy(BASE.Play.WAND_CLASSES.DRUID); T.falsy(BASE.Play.WAND_CLASSES.SHAMAN)
+    noWand(function()
+      local W, CI = char('DRUID', 'balance', 20, {}, {}, { 'Wrath', 'Moonfire', 'Rejuvenation' })
+      T.falsy(play(W, CI).view.noWand)
+    end)
+  end)
+  T.it('Wand Specialization picks its variant: the wand step moves up, the label and the change line say so', function()
+    local W, CI = char('MAGE', 'arcane', 20, {}, { 'Wand Specialization' }, ARC)
+    local PP = play(W, CI)
+    T.truthy(has(steps(CI), 'When your mana is low: finish the enemy with your wand')); T.falsy(has(steps(CI), 'Wand Specialization makes'))
+    W, CI = char('MAGE', 'arcane', 20, { 'Wand Specialization' }, {}, ARC)
+    PP = play(W, CI)
+    local s = steps(CI)
+    T.truthy(has(s, 'Wand Specialization makes it hit harder')); T.falsy(has(s, 'When your mana is low: finish'))
+    local up, fill
+    for i, x in ipairs(s) do if x:find('Wand Specialization makes', 1, true) then up = i elseif x:find('Frostbolt the rest', 1, true) then fill = i end end
+    T.truthy(up and fill and up < fill, 'the wand step comes before the filler')
+    T.truthy(PP.view.variantLabel:find('Wand Specialization', 1, true))
+  end)
+  T.it('the note recommends Wand Specialization to an Arcane Mage who can take it; never to a Fire Mage (another tree)', function()
+    -- at 12 the build talents are not open yet (the soonest, Missile Barrage, at 15), so Wand Specialization is named
+    local W, CI = char('MAGE', 'arcane', 12, {}, { 'Wand Specialization' }, ARC)
+    local PP = play(W, CI)
+    local named = false
+    for _, it in ipairs(PP.view.items) do if it.name == 'Wand Specialization' then named = true end end
+    T.truthy(named); T.truthy(#PP.view.items <= 2)
+    W, CI = char('MAGE', 'fire', 20, {}, { 'Wand Specialization' }, { 'Arcane Intellect', 'Fireball', 'Fire Blast', 'Frost Nova' })
+    PP = play(W, CI)
+    for _, it in ipairs(PP.view.items or {}) do T.falsy(it.name == 'Wand Specialization') end
   end)
 end)

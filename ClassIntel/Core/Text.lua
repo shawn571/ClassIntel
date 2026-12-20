@@ -101,6 +101,8 @@ L.SIT_DROPPED = 'Left out for a short fight: %s. It only pays off in a long figh
 L.PLAY_MISSING_ONE = '1 spell of the level 60 list comes later. See My kit, Trainer.'
 L.PLAY_MISSING = '%s spells of the level 60 list come later. See My kit, Trainer.'
 L.PLAY_VARIANT = 'These steps are for your %s (your talents).'
+L.PLAY_WITH = '%s, with %s'                 -- D-022: a talent on top of the build (Wand Specialization)
+L.PLAY_WITH_ONLY = 'build with %s'
 L.PLAY_CHANGE_GAINED = 'You picked up %s: your steps changed.'
 L.PLAY_CHANGE_LOST = 'You no longer have %s: your steps changed.'
 -- D-019: your rotation now, and the ideal one
@@ -111,6 +113,9 @@ L.IDEAL_SPELL_LATER = '%s comes at level %d; until then, use these steps.'
 L.IDEAL_TIP_TALENT_WHAT = 'A talent in your %s tree, tier %d.'
 L.IDEAL_TIP_TALENT_HOW = 'How to get it: spend talent points in your %s tree. Tier %d opens once %d points are in that tree (level %d).'
 L.IDEAL_TIP_TRAINER_HOW = 'How to get it: your class trainer, from level %d.'
+L.IDEAL_NO_WAND = "You don't have a wand yet; your steps would use one to save mana. Get one."   -- D-022, the user's words
+L.IDEAL_TIP_WAND_WHAT = 'A wand goes in your ranged slot and shoots without mana. Your ranged slot is empty or holds something else.'
+L.IDEAL_TIP_SRC_WAND = 'Source: game (your ranged slot).'
 L.IDEAL_TIP_SRC = { game = 'Source: game (your class trainer).', sim = 'Source: sim (the WoWSims Forever talent trees and spell levels).' }
 L.PLAY_IDEAL_SHOW = 'Show the ideal rotation'
 L.PLAY_IDEAL_HIDE = 'Show my rotation'
@@ -123,6 +128,9 @@ L.PLAY_BIS_BUTTON = 'Open BiSIntel'
 L.PLAY_BIS_TYPE = 'Type /bisintel to open it.'
 L.PLAY_TIP_SIM = 'This step is in the WoWSims level 60 list for your spec. The words are ours.'
 L.PLAY_TIP_GUIDE = 'A leveling change, from %s (%s). The words are ours.'
+L.PLAY_TIP_GUIDE_GROUP = 'Group advice, from %s (%s). The words are ours.'
+-- D-021: group advice no guide we use gives yet; said in the step's tooltip, not guessed
+L.PLAY_GAP_WARLOCK = 'Not covered yet: when to Fear in a group, and who to Soulstone. No guide we use gives advice on these, so we say nothing rather than guess.'
 
 -- the Trainer section at the top of My kit (D-012 UX change), and its line on Home
 L.TRAINER_HEAD = 'TRAINER'

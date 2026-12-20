@@ -94,3 +94,9 @@
 - Your rotation now and the ideal one also cover the Warlock.
 - ClassIntel now supports Paladin, Warrior, Rogue, Druid, Mage and Warlock.
 - ClassIntelCheck: E-18 and E-20 also cover the Warlock talents.
+
+## 0.3.9-m3 (2026-12-20)
+- How to play judges a damage over time or stacking spell by your class's fight length at your level (sim): Bane of Agony and Siphon Life are back in Questing; Fire's Scorch is back from level 30; Bane of Doom stays for long fights. Moonfire stays in Questing because two leveling guides agree on it.
+- Warlock in a dungeon: a "let the tank pull, slow down if an enemy turns on you" step (Warcraft Tavern's threat guide); its tooltip says plainly that no guide we use covers Fear or Soulstone in a group.
+- Wands: Mage steps finish with the wand when mana is low; with Wand Specialization the wand step moves up, after your opening spells. A Mage or Warlock with no wand in the ranged slot is told: "You don't have a wand yet; your steps would use one to save mana. Get one." The note can recommend Wand Specialization to an Arcane Mage.
+- ClassIntelCheck: new E-22 reads the ranged slot (item ID, item class and subclass).

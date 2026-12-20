@@ -34,14 +34,23 @@ local function sim(spells, text, when, vs) local w, s = sits(when); return { spe
 local function guide(g, spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'guide', guide = g, when = w, sits = s, vs = vs } end
 local function set(...) local o = {}; for _, k in ipairs({ ... }) do o[k] = true end return o end
 
-local BUFF = guide('tavern', { 'Demon Armor', 'Demon Skin' }, 'Before you pull: Demon Skin (Demon Armor from 20) on, your demon out; send it in first.')
+local BUFF = guide('tavern', { 'Demon Armor', 'Demon Skin' }, 'Before you pull: Demon Skin (Demon Armor from 20) on, your demon out; send it in first.', { 'quest', 'tough', 'multi' })
+-- D-021: in a dungeon, from Warcraft Tavern's threat guide (keep your threat below the tank's; slow down if needed)
+-- and its healing guide (the tank pulls). No guide we use covers Fear or Soulstone in a group: PLAY_GAP_WARLOCK.
+local GROUP = guide('threat', { 'Demon Armor', 'Demon Skin' }, 'In a dungeon: Demon Armor (Demon Skin before 20) on and your demon out. Let the tank pull and hit first, and slow down if an enemy turns on you.', { 'trash', 'boss' })
+GROUP.noteKey = 'PLAY_GAP_WARLOCK'
+GROUP.free = true      -- how to behave in the group, not a rotation step: not counted in the 7 steps
 local PET = guide('tavern', { 'Summon Voidwalker', 'Summon Imp' }, 'Send your demon at the enemy first; the Voidwalker holds it on itself.', 'solo')
-local WAND = guide('method', nil, 'Finish the enemy with your wand to save mana (Shadow Bolt until you have a wand).', { 'quest', 'tough' })
+local WAND = guide('method', nil, 'Once your damage over time spells are on: finish the enemy with your wand to save mana (Shadow Bolt until you have a wand).', { 'quest', 'tough' })
+WAND.wand = true      -- D-022: a wand step (the note says so when the ranged slot holds no wand)
+local WANDSTART = guide('tavern', { 'Shadow Bolt' }, 'Shadow Bolt until it dies, or your wand once you have one.')
+WANDSTART.wand = true
 local FEAR = guide('tavern', { 'Fear' }, 'If a second enemy comes: Fear it, put your damage over time on it, and finish the first.', { 'multi' })
 local REST = guide('tavern', { 'Life Tap' }, 'Between fights: Life Tap for mana, then eat to get your health back.', 'solo')
 local DOOM = sim({ 'Bane of Doom' }, 'On an enemy that will live a minute or more, like a boss: Bane of Doom.')
 local CORR = sim({ 'Corruption' }, 'Corruption on each enemy that will live a while.')
 local AGONY = sim({ 'Bane of Agony' }, 'Bane of Agony on an enemy that will live a while (Amplify Curse first, if you have it).')
+AGONY.keep = { 'method', 'tavern' }   -- D-021 point 2: both guides put it on every quest enemy
 local TAP = sim({ 'Life Tap' }, 'When your mana is low and your health high: Life Tap.')
 local HELL = sim({ 'Hellfire' }, 'With three or more enemies close around you: Hellfire (it burns you too).', 'multi')
 local LEVEL60 = 'a level 60 item the list uses before the pull or in a long fight; gear, not a leveling step'
@@ -51,13 +60,15 @@ CI.Data.PLAY.WARLOCK = {
   GUIDES = {
     method = { name = 'Method', url = 'method.gg/wow-forever/wow-forever-warlock-leveling-guide-and-talents' },
     tavern = { name = 'Warcraft Tavern', url = 'warcrafttavern.com/forever/guides/warlock-leveling' },
+    threat = { name = 'Warcraft Tavern threat guide', url = 'warcrafttavern.com/wow-classic/guides/threat-guide-reference-table', group = true },
   },
+  gaps = { 'Fear', 'Soulstone' },     -- D-021: group advice no guide we use gives (PLAY_GAP_WARLOCK)
   starter = {
     guide('method', { 'Demon Skin', 'Summon Imp' }, 'Before you pull: Demon Skin on, and your Imp out.'),
     PET,
     guide('method', { 'Immolate' }, 'Immolate the enemy as it comes: it is cheap.'),
     guide('tavern', { 'Corruption' }, 'Corruption on it once you have it (level 4).'),
-    guide('tavern', { 'Shadow Bolt' }, 'Shadow Bolt until it dies, or your wand once you have one.'),
+    WANDSTART,
     FEAR,
     REST,
   },
@@ -65,6 +76,7 @@ CI.Data.PLAY.WARLOCK = {
     affliction = {
       steps = {
         BUFF,
+        GROUP,
         FEAR,
         DOOM,
         CORR,
@@ -96,6 +108,7 @@ CI.Data.PLAY.WARLOCK = {
     demonology = {
       steps = {
         BUFF,
+        GROUP,
         FEAR,
         DOOM,
         sim({ 'Searing Pain' }, 'Searing Pain when the enemy has no Demonic Brand: your demon\'s next hits on it deal more.', nil, set('brand')),
@@ -125,6 +138,7 @@ CI.Data.PLAY.WARLOCK = {
     destruction = {
       steps = {
         BUFF,
+        GROUP,
         FEAR,
         sim({ 'Immolate' }, 'Pull with Immolate, and keep it on the enemy.'),
         DOOM,
