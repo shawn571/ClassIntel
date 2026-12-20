@@ -1123,7 +1123,7 @@ CI.Data.LEARN = {
       ["Contingency Plan"] = { "cooldown", 600 },
       ["Dark Sacrifice"] = { "cooldown", 600 },
       ["Desperate Prayer"] = { "cooldown", 600 },
-      ["Devouring Plague"] = { "dot", 24 },
+      ["Devouring Plague"] = { "dot", 24, pays = { [20] = false, [30] = true, [40] = true, [50] = true, [60] = true } },
       ["Divine Grace"] = { "cooldown", 600 },
       ["Elune's Grace"] = { "cooldown", 300 },
       ["Fear Ward"] = { "cooldown", 180 },
@@ -1132,6 +1132,7 @@ CI.Data.LEARN = {
       ["Lightwell"] = { "cooldown", 600 },
       ["Power Infusion"] = { "cooldown", 180 },
       ["Shadowfiend"] = { "cooldown", 300 },
+      ["Shadow Word: Pain"] = { "dot", 18, pays = { [10] = false, [20] = true, [30] = true, [40] = true, [50] = true, [60] = true } },
     },
   },
   SHAMAN = {

@@ -73,16 +73,24 @@ FILES = {
     'marksmanship': ('ui/specs/hunter/dps/apls/turret.apl.siml', 'siml', False),
     'survival': ('ui/specs/hunter/dps/apls/turret.apl.siml', 'siml', False),
   },
+  # Priest (part 8): Shadow's list sits in its defaults file; Discipline and Holy have healer "testing" builds
+  # only (label: test build, as Holy Paladin), read from their player.rotation
+  'PRIEST': {
+    'shadow': ('ui/specs/priest/dps/defaults.siml', 'siml', False),
+    'discipline': ('ui/specs/priest/healer/builds/disc_testing.build.json', 'buildapl', True),
+    'holy': ('ui/specs/priest/healer/builds/holy_testing.build.json', 'buildapl', True),
+  },
 }
-CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE', 'DRUID', 'MAGE', 'WARLOCK', 'HUNTER')
+CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE', 'DRUID', 'MAGE', 'WARLOCK', 'HUNTER', 'PRIEST')
 # siml casts that are not class steps: racials (sim/core/racials.go) and Forever's race spells
 SIML_SKIP = {'elunes_light', 'read_leyline', 'blood_fury', 'berserking', 'stoneform', 'eureka', 'war_stomp',
              'shadowmeld', 'perception', 'will_of_the_forsaken', 'cannibalize', 'escape_artist'}
 # siml names that differ from the game's (one spell in two forms)
 SIML_NAMES = {'feral_charge_bear': 'Feral Charge', 'feral_charge_cat': 'Feral Charge', 'hunters_mark': "Hunter's Mark",
-              'multi_shot': 'Multi-Shot'}
+              'multi_shot': 'Multi-Shot', 'shadow_word_pain': 'Shadow Word: Pain',
+              'shadow_word_death': 'Shadow Word: Death'}
 # the sim reports Sweeping Strikes under its hit's ID (sim/warrior/talents_arms.go sweepingStrikesHitID)
-EXTRA_IDS = {12723: 'Sweeping Strikes'}
+EXTRA_IDS = {12723: 'Sweeping Strikes', 1240772: 'Binding Heal'}   # Binding Heal rank 4: not in the spell rows; named in sim/siml/names.json
 # racial cooldowns in the lists (sim/core/racials.go): not class steps
 RACIALS = {20554, 20572, 20594, 1259705, 1259799, 1259812, 1259813, 1259817, 1259821, 1259823, 1299026}
 # trinket and item uses in the lists: gear, not class steps (29602 Jom Gabbar)

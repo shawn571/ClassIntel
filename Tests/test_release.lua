@@ -116,7 +116,7 @@ T.describe('release rules: what a player sees (A-8b, A-8d)', function()
       talents = { { 101, { 12835, 503 }, 2, 1 }, { 102, { 503 }, 2, 2 } } })
     for _, s in ipairs(all) do
       T.isnil(banned(s, false), 'Hunter sees: "' .. s .. '"')
-      for _, c in ipairs({ 'priest', 'shaman' }) do
+      for _, c in ipairs({ 'shaman' }) do
         T.falsy(string.lower(s):find('%f[%a]' .. c .. '%f[%A]'), 'Hunter sees ' .. c .. ': "' .. s .. '"')
       end
     end

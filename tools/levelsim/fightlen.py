@@ -35,6 +35,7 @@ CANDIDATES = {
                                'Bane of Doom': ('BaneOfDoom', 'dot')}),
     'MAGE': ('Frostbolt', {'Scorch': ('Scorch', 'stack')}),
     'DRUID': ('Wrath', {'Moonfire': ('Moonfire', 'dot'), 'Insect Swarm': ('InsectSwarm', 'dot')}),
+    'PRIEST': ('Smite', {'Shadow Word: Pain': ('ShadowWordPain', 'dot'), 'Devouring Plague': ('DevouringPlague', 'dot')}),
 }
 # Fire Vulnerability (22959, Improved Scorch's debuff): +3% fire damage taken per stack, 5 stacks (sim row)
 FIRE_VULN = {'per_stack': 0.03, 'stacks': 5}

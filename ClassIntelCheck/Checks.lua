@@ -400,6 +400,7 @@ C.BRANCH_TALENTS = {
   MAGE = { 'Arcane Blast', 'Missile Barrage', 'Heating Up', 'Improved Scorch', 'Fingers of Frost', 'Winter\'s Chill' },
   WARLOCK = { 'Nightfall', 'Demonic Brand' },
   HUNTER = { 'Summon Hawk', 'Bestial Wrath', 'Sniper Shot' },     -- talent spells the Hunter steps show once known
+  PRIEST = { 'Wand Specialization', 'Mind Flay', 'Shadowform', 'Penance' },   -- the wand extra and talent spells the Priest steps show
 }
 C.E18_MAX_NODES = 500
 
