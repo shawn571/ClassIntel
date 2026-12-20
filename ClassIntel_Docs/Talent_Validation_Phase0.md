@@ -1,4 +1,4 @@
-# Talent validation: Phase 0 (D-026). Docs only; no code until approved
+# Talent validation: Phase 0 (D-026), approved with limits (D-027)
 
 ## 1. Calibration and talents are kept apart
 
@@ -64,7 +64,18 @@ What calibration fits in each band (`bandsim.py fit`, D-025):
   - **Weighting:** one file counts as at most 200 fights, and the weight drops as an uploader's numbers stray from the median.
   - **Trust:** our own E-19 data is the reference. A band is refitted with and without community data, and the community data is used only when the two fits agree within 10%.
   - **Robust fit:** squared-log error with the worst 5% of fights dropped.
-- **Blizzard add-on policy:** as far as I know, the UI Add-On Development Policy asks that add-ons are free, not obfuscated, show no in-game ads, and don't harm performance. Nothing there forbids a user exporting their own SavedVariables. WoW Forever's own terms are not checked yet, so read them before any public opt-in. Not verified: check the current policy texts before release.
+- **Blizzard add-on policy** (checked by the user, D-027): Blizzard's UI Add-On Development Policy (https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534) has 8 rules:
+  1. add-ons are free;
+  2. their code is visible;
+  3. no harm to realm or game performance;
+  4. no ads;
+  5. no in-game donation requests;
+  6. a "T" rating;
+  7. the Terms of Use apply;
+  8. Blizzard may disable functionality.
+
+  It says nothing on data collection or privacy, so a manual export of the player's own saved file is consistent with it. **Still open before any public opt-in:** WoW Forever's own terms, and Blizzard's privacy terms.
+- **Not built before a public release** (D-027): nothing that collects or accepts other players' data. This section stays design only.
 
 ## 4. Effort and order
 

@@ -616,3 +616,19 @@ Usual rules: compact report, one-line reply."
 ### Claude, within D-026
 - The plan is in Talent_Validation_Phase0.md. No talent-search or community-data code is written.
 - The Blizzard policy notes are from memory, not checked against the current texts; they are marked so.
+
+## D-027 (2026-12-20): D-026 approved, with limits
+
+The user's words:
+
+"D-026 plan approved, with two limits:
+1. Band 2 work is approved now: E-19 records the talent loadout per level, plus the model and comparison steps for 10–19. The community upload stays design-only until after a public release; nothing that collects or accepts other players' data gets built before then.
+2. Policy, checked: Blizzard's UI Add-On Development Policy (us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534) has 8 rules (free, visible code, no harm to realm or game performance, no ads, no in-game donation requests, "T" rating, Terms of Use apply, Blizzard may disable functionality) and nothing on data collection or privacy, so a manual export of the player's own saved file is consistent with it. Replace the "as far as I know" line with that and the link. Still open before any public opt-in: WoW Forever's own terms and Blizzard's privacy terms.
+3. Performance: add a test or measurement of E-19's cost per fight (memory and CPU at combat end), and keep its saved data bounded (a cap per class and band, with the oldest dropped).
+Usual rules: regression tests, code audit, package blocks, compact reports, one-line replies."
+
+### Claude, within D-027
+- **Build per fight:** each fight is counted under its talent build: node IDs and ranks only, read on login, on a talent event and on level up. A fight's start and end make no talent calls.
+- **Bounds:** at most 8 builds per class and band; the build used longest ago goes, with its rows. Level rows are fixed counters, the recent-fights log is capped at 30, and spells cast are capped at 60 IDs per level.
+- **Cost:** in the test client, a fight costs about 0.05 ms, and 3,000 more fights at one level and build add nothing to the saved data. Both are tests. A test client is not the game, so the in-game cost is not measured.
+- **Order:** part 1 is this probe change (0.3.16-m3). Part 2 is the band 2 model and the comparison steps.

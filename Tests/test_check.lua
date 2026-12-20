@@ -815,6 +815,84 @@ T.describe('E-19: the leveling log (D-018)', function()
     T.eq(r.hpLost, 60); T.eq(r.manaUsed, 75)
     T.eq(W.env.ClassIntelCheckDB.leveling.recent[2].hpLost, 10)
   end)
+  T.it('the talent build of each fight (D-026): read on login and on a talent event, never in a fight', function()
+    local W, NS, set = lvl({ level = 12, talents = { { 301, 1, 2, 1001 }, { 205, 1, 1, 1002 }, { 400, 2, 0, 1003 } } })
+    local C = function() return W.env.ClassIntelCheckDB.leveling.byClass.PALADIN end
+    T.eq(NS.Leveling.build, '205:1,301:2')
+    local calls, real = 0, W.env.C_Traits.GetNodeInfo
+    W.env.C_Traits.GetNodeInfo = function(...) calls = calls + 1; return real(...) end
+    W:fire('PLAYER_REGEN_DISABLED'); set(110, 60, 150); W:fire('PLAYER_REGEN_ENABLED')
+    T.eq(calls, 0, 'no talent read at a fight\'s start or end')
+    local id = next(C().byBuild['12'])
+    T.eq(C().builds[id].s, '205:1,301:2'); T.eq(C().builds[id].band, 2); T.eq(C().byBuild['12'][id].fights, 1)
+    T.eq(C().byBuild['12'][id].hpLost, 50)
+    set(200, nil, 300); W:fire('UNIT_HEALTH', 'player')
+    T.eq(C().byBuild['12'][id].rests, 1)
+    W.env.C_Traits.GetNodeInfo = function(c, n) local r = real(c, n); if r and n == 400 then r.ranksPurchased = 1 end; return r end
+    W:fire('TRAIT_CONFIG_UPDATED')
+    T.eq(NS.Leveling.build, '205:1,301:2,400:1')
+    W:fire('PLAYER_REGEN_DISABLED'); set(210, nil, 150); W:fire('PLAYER_REGEN_ENABLED')
+    local n = 0; for _ in pairs(C().byBuild['12']) do n = n + 1 end
+    T.eq(n, 2, 'the new build has its own row'); T.eq(C().byLevel['12'].fights, 2)
+    W:fire('PLAYER_REGEN_DISABLED')            -- the rest after it is cut short by the next pull: still counted
+    local new; for i, b in pairs(C().builds) do if b.s == '205:1,301:2,400:1' then new = i end end
+    T.eq(C().byBuild['12'][new].rests, 1)
+  end)
+  T.it('below level 10 the build is none; level bands match bandsim.py', function()
+    local _, NS = lvl({ level = 5, talents = false })
+    T.eq(NS.Leveling.build, 'none')
+    T.eq(NS.Leveling.Band(1), 1); T.eq(NS.Leveling.Band(9), 1); T.eq(NS.Leveling.Band(10), 2); T.eq(NS.Leveling.Band(19), 2)
+    T.eq(NS.Leveling.Band(50), 6); T.eq(NS.Leveling.Band(60), 6)
+  end)
+  T.it('bounded: at most BUILDS_MAX builds per class and band, the oldest used dropped with its rows', function()
+    local W, NS, set = lvl({ level = 12 })
+    local Lv, t = NS.Leveling, 1000
+    for i = 1, Lv.BUILDS_MAX + 4 do
+      Lv.build = 'b' .. i
+      t = t + 20; set(t); W:fire('PLAYER_REGEN_DISABLED'); t = t + 10; set(t); W:fire('PLAYER_REGEN_ENABLED')
+    end
+    local C = W.env.ClassIntelCheckDB.leveling.byClass.PALADIN
+    local n, names = 0, {}
+    for id, b in pairs(C.builds) do n = n + 1; names[b.s] = id end
+    T.eq(n, Lv.BUILDS_MAX)
+    T.isnil(names.b1); T.isnil(names.b4); T.truthy(names.b5); T.truthy(names['b' .. (Lv.BUILDS_MAX + 4)])
+    local rows = 0; for _ in pairs(C.byBuild['12']) do rows = rows + 1 end
+    T.eq(rows, Lv.BUILDS_MAX, 'a dropped build\'s rows go too')
+    -- a build used again is kept over older ones
+    Lv.build = 'b5'; t = t + 20; set(t); W:fire('PLAYER_REGEN_DISABLED'); t = t + 10; set(t); W:fire('PLAYER_REGEN_ENABLED')
+    Lv.build = 'new'; t = t + 20; set(t); W:fire('PLAYER_REGEN_DISABLED'); t = t + 10; set(t); W:fire('PLAYER_REGEN_ENABLED')
+    names = {}; for id, b in pairs(C.builds) do names[b.s] = id end
+    T.truthy(names.b5, 'used recently: kept'); T.isnil(names.b6, 'the oldest used went instead')
+  end)
+  T.it('cost per fight (D-026): a fight\'s start and end stay small in time and saved size', function()
+    local W, NS, set = lvl({ level = 12 })
+    local t = 1000
+    collectgarbage('collect')
+    local t0 = os.clock()
+    for i = 1, 3000 do
+      t = t + 20; set(t, nil, 300); W:fire('PLAYER_REGEN_DISABLED')
+      W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g', 20000 + (i % 100))
+      t = t + 10; set(t, nil, 200); W:fire('PLAYER_REGEN_ENABLED')
+    end
+    local per = (os.clock() - t0) / 3000
+    T.truthy(per < 0.002, string.format('%.3f ms a fight in the test client', per * 1000))
+    if os.getenv('CI_COST') then print(string.format('E-19 cost: %.4f ms a fight', per * 1000)) end
+    local L = W.env.ClassIntelCheckDB.leveling
+    T.eq(#L.recent, NS.Leveling.LOG_MAX)
+    local ids = 0; for _ in pairs(L.byClass.PALADIN.casts['12']) do ids = ids + 1 end
+    T.eq(ids, NS.Leveling.CAST_IDS_MAX, 'spells cast per level are capped')
+    local function size(x, seen)
+      if type(x) ~= 'table' then return 1 end
+      local n = 1
+      for k, v in pairs(x) do n = n + size(k) + size(v) end
+      return n
+    end
+    local s1 = size(L)
+    for i = 1, 3000 do
+      t = t + 20; set(t, nil, 300); W:fire('PLAYER_REGEN_DISABLED'); t = t + 10; set(t, nil, 200); W:fire('PLAYER_REGEN_ENABLED')
+    end
+    T.eq(size(L), s1, 'the saved data does not grow with more fights at one level and build')
+  end)
   T.it('no fight yet: not yet; a secret health is never used', function()
     local W, NS = lvl({ level = 12 })
     T.truthy(NS.Leveling.E19().status:find('not yet', 1, true))

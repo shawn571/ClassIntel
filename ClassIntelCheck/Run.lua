@@ -419,6 +419,10 @@ function R.OnEvent(_, event, a1, a2, a3)      -- a2 of UNIT_SPELLCAST_SUCCEEDED 
     elseif event == 'UNIT_SPELLCAST_SUCCEEDED' and a1 == 'player' then pcall(NS.Leveling.Cast, a3) end
   end
   if event == 'PLAYER_LOGIN' then R.loggedIn = true end
+  -- E-19 (D-026): the talent build is read here, out of combat, never at a fight's start or end
+  if NS.Leveling and (event == 'PLAYER_LOGIN' or R.TALENT_EVENTS[event] or event == 'PLAYER_LEVEL_UP') then
+    if not NS.plain(NS.val('InCombatLockdown')) then pcall(NS.Leveling.ReadBuild) end
+  end
 end
 
 function R.Command(msg)

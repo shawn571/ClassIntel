@@ -101,6 +101,10 @@
 - Wands: Mage steps finish with the wand when mana is low; with Wand Specialization the wand step moves up, after your opening spells. A Mage or Warlock with no wand in the ranged slot is told: "You don't have a wand yet; your steps would use one to save mana. Get one." The note can recommend Wand Specialization to an Arcane Mage.
 - ClassIntelCheck: new E-22 reads the ranged slot (item ID, item class and subclass).
 
+## 0.3.16-m3 (2026-12-20)
+- ClassIntelCheck: the leveling log also notes which talents you had for each fight, keeping up to 8 builds per class for each 10 levels.
+- No change to ClassIntel's pages.
+
 ## 0.3.15-m3 (2026-12-20)
 - ClassIntelCheck: the leveling log also records how much health and mana each fight cost you.
 - No change to ClassIntel's pages.

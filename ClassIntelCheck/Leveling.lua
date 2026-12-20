@@ -12,6 +12,10 @@ local ADDON, NS = ...
 --   next fight, capped at TRAVEL_CAP so a break is not counted), the fights against a tough target (elite, rare,
 --   boss or 3+ levels above), and the spells cast in fights (casts[level][spellID]), so the sim is fitted to the
 --   way the character was played.
+--   Talent build per level (D-026): each fight is also counted under the talent build it was fought with
+--   (byBuild[level][id], with builds[id] = the build: "nodeID:rank" for each node with ranks, sorted). The build
+--   is read on login and on a talent event, never at combat start or end. Bounded: at most BUILDS_MAX builds per
+--   class and level band; a new one drops the build used longest ago, with its rows.
 --   E-20, D-019's data against the game: for the talents that pick a step variant, the game's tier (its row:
 --   the order of the node's posY among the nodes of its group) and max ranks against Data/Learn.lua's; and the
 --   trainer's level (the saved E-15 visit) against Data/Learn.lua's learn level for the spells in LEARN_LEVELS.
@@ -23,6 +27,15 @@ local Lv = {}
 NS.Leveling = Lv
 Lv.LOG_MAX = 30
 Lv.SCHEMA, Lv.TRAVEL_CAP, Lv.CAST_IDS_MAX = 2, 120, 60
+Lv.BUILDS_MAX = 8
+Lv.build = 'none'                     -- the build the next fight counts under; read by Lv.ReadBuild
+
+--- The level band of a level, as tools/levelsim/bandsim.py's BANDS: 1-9, 10-19, ... 50-60.
+function Lv.Band(level)
+  level = tonumber(level) or 0
+  if level < 10 then return 1 end
+  return math.min(6, math.floor(level / 10) + 1)
+end
 
 local function now() return NS.plain(NS.val('GetTime')) end
 local function num(v) v = NS.plain(v); return type(v) == 'number' and v or nil end
@@ -48,6 +61,66 @@ local function classDB(L)
   local t = L.byClass[c]
   if not t then t = { byLevel = {}, casts = {} }; L.byClass[c] = t end
   return t
+end
+
+local BUILD_ROW = { 'fights', 'fightSec', 'rests', 'restSec', 'deaths', 'hpFights', 'hpLost', 'manaFights', 'manaUsed', 'toughFights' }
+
+--- The id of a build in a class's table, made if new; at most BUILDS_MAX per band (the oldest used is dropped).
+local function buildID(C, str, level)
+  C.builds = C.builds or {}; C.byBuild = C.byBuild or {}; C.buildSeq = (C.buildSeq or 0) + 1
+  local b = Lv.Band(level)
+  local n, oldest = 0, nil
+  for id, x in pairs(C.builds) do
+    if x.band == b then
+      if x.s == str then x.last = C.buildSeq; return id end
+      n = n + 1
+      if not oldest or x.last < C.builds[oldest].last then oldest = id end
+    end
+  end
+  if n >= Lv.BUILDS_MAX and oldest then
+    C.builds[oldest] = nil
+    for _, rows in pairs(C.byBuild) do rows[oldest] = nil end
+  end
+  C.nextBuild = (C.nextBuild or 0) + 1
+  local id = C.nextBuild
+  C.builds[id] = { s = str, band = b, last = C.buildSeq }
+  return id
+end
+
+local function buildRow(L, level, str)
+  local C = classDB(L)
+  local id = buildID(C, str or 'none', level)
+  local k = tostring(level or '?')
+  C.byBuild[k] = C.byBuild[k] or {}
+  local r = C.byBuild[k][id]
+  if not r then
+    r = {}
+    for _, f in ipairs(BUILD_ROW) do r[f] = 0 end
+    C.byBuild[k][id] = r
+  end
+  return r
+end
+
+--- Read the talent build now (login, talent event): "nodeID:rank,..." sorted by node ID; 'none' below 10.
+function Lv.ReadBuild()
+  local okC, configID = NS.callIn('C_ClassTalents', 'GetActiveConfigID')
+  if not (okC and configID) then Lv.build = 'none'; return Lv.build end
+  local okI, info = NS.callIn('C_Traits', 'GetConfigInfo', configID)
+  local treeID = okI and type(info) == 'table' and type(info.treeIDs) == 'table' and info.treeIDs[1] or nil
+  if not treeID then Lv.build = 'none'; return Lv.build end
+  local okN, nodes = NS.callIn('C_Traits', 'GetTreeNodes', treeID)
+  local parts = {}
+  for i, nodeID in ipairs(okN and type(nodes) == 'table' and nodes or {}) do
+    if i > 500 then break end
+    local okG, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
+    local rp = okG and type(n) == 'table' and num(n.ranksPurchased) or 0
+    local id = num(nodeID)
+    if rp and rp > 0 and id then parts[#parts + 1] = id * 100 + rp end
+  end
+  table.sort(parts)
+  for i, v in ipairs(parts) do parts[i] = string.format('%d:%d', math.floor(v / 100), v % 100) end
+  Lv.build = #parts > 0 and table.concat(parts, ',') or 'none'
+  return Lv.build
 end
 
 local function lvRow(L, level)
@@ -89,6 +162,7 @@ function Lv.FightStart()
   if Lv.rest and t then                                -- the next fight came before health and mana were full
     local r = lvRow(L, Lv.rest.level)
     r.rests = r.rests + 1; r.restsCut = r.restsCut + 1; r.restSec = r.restSec + (t - Lv.rest.t)
+    local br = buildRow(L, Lv.rest.level, Lv.rest.build); br.rests = br.rests + 1; br.restSec = br.restSec + (t - Lv.rest.t)
     if Lv.rest.entry then Lv.rest.entry.rest = t - Lv.rest.t; Lv.rest.entry.cut = true end
     Lv.rest = nil
   end
@@ -101,7 +175,7 @@ function Lv.FightStart()
   local _, h, hm, mp = full()
   local ok, isTough = pcall(tough)
   Lv.fight = { tough = ok and isTough or nil, t = t, level = num(NS.val('UnitLevel', 'player')), xp = num(NS.val('UnitXP', 'player')),
-    xpMax = num(NS.val('UnitXPMax', 'player')), hp0 = pct(h, hm), mp0 = mp }
+    xpMax = num(NS.val('UnitXPMax', 'player')), hp0 = pct(h, hm), mp0 = mp, build = Lv.build }
 end
 
 function Lv.FightEnd()
@@ -117,7 +191,10 @@ function Lv.FightEnd()
     if level and f.level and level > f.level and f.xpMax then gained = (f.xpMax - f.xp) + xp else gained = xp - f.xp end
   end
   local r = lvRow(L, f.level)
+  local br = buildRow(L, f.level, f.build)
   local sec = t - f.t
+  br.fights = br.fights + 1; br.fightSec = br.fightSec + sec
+  if f.tough then br.toughFights = br.toughFights + 1 end
   r.fights = r.fights + 1; r.fightSec = r.fightSec + sec
   if gained and gained > 0 then r.xpFights = r.xpFights + 1 end
   if f.tough then r.toughFights = r.toughFights + 1 end
@@ -129,9 +206,17 @@ function Lv.FightEnd()
   if h == nil then L.secret.health = true end
   -- health and mana used in the fight, in % of max (D-025): health lost sets enemy damage apart from food speed
   local hp1 = f.died and 0 or pct(h, hm)
-  if f.hp0 and hp1 then r.hpFights = r.hpFights + 1; r.hpLost = r.hpLost + math.max(0, f.hp0 - hp1); e.hpLost = math.max(0, f.hp0 - hp1) end
-  if f.mp0 and mp then r.manaFights = r.manaFights + 1; r.manaUsed = r.manaUsed + math.max(0, f.mp0 - mp) end
-  if isFull == false and not f.died then Lv.rest = { t = t, level = f.level, entry = e }
+  if f.hp0 and hp1 then
+    local d = math.max(0, f.hp0 - hp1)
+    r.hpFights = r.hpFights + 1; r.hpLost = r.hpLost + d; e.hpLost = d
+    br.hpFights = br.hpFights + 1; br.hpLost = br.hpLost + d
+  end
+  if f.mp0 and mp then
+    local d = math.max(0, f.mp0 - mp)
+    r.manaFights = r.manaFights + 1; r.manaUsed = r.manaUsed + d
+    br.manaFights = br.manaFights + 1; br.manaUsed = br.manaUsed + d
+  end
+  if isFull == false and not f.died then Lv.rest = { t = t, level = f.level, entry = e, build = f.build }
   elseif isFull and not f.died then Lv.idle = { t = t, level = f.level } end
 end
 
@@ -161,6 +246,7 @@ function Lv.Changed()
   if not t then return end
   local r = lvRow(L, Lv.rest.level)
   r.rests = r.rests + 1; r.restSec = r.restSec + (t - Lv.rest.t)
+  local br = buildRow(L, Lv.rest.level, Lv.rest.build); br.rests = br.rests + 1; br.restSec = br.restSec + (t - Lv.rest.t)
   if Lv.rest.entry then Lv.rest.entry.rest = math.floor((t - Lv.rest.t) * 10 + 0.5) / 10 end
   Lv.idle = { t = t, level = Lv.rest.level }
   Lv.rest = nil
@@ -168,8 +254,10 @@ end
 
 function Lv.Died()
   local L = db(); if not L then return end
-  local r = lvRow(L, num(NS.val('UnitLevel', 'player')))
+  local lvl = num(NS.val('UnitLevel', 'player'))
+  local r = lvRow(L, lvl)
   r.deaths = r.deaths + 1
+  local br = buildRow(L, lvl, Lv.fight and Lv.fight.build or Lv.build); br.deaths = br.deaths + 1
   if Lv.fight then Lv.fight.died = true end
   Lv.rest, Lv.idle = nil, nil
 end
