@@ -41,8 +41,20 @@ FILES = {
     'combat': ('ui/specs/rogue/dps/apls/default.apl.json', 'apl', False),
     'subtlety': ('ui/specs/rogue/dps/apls/default.apl.json', 'apl', False),
   },
+  # Druid (part 4): Balance's list sits in its defaults file; Feral has a Cat and a Bear list (feral_bear is the
+  # Feral page's Bear Form steps, not a spec of its own); Restoration has no list (guide steps only)
+  'DRUID': {
+    'balance': ('ui/specs/druid/balance/defaults.siml', 'siml', False),
+    'feral': ('ui/specs/druid/feralcat/apls/adaptive.apl.siml', 'siml', False),
+    'feral_bear': ('ui/specs/druid/feralbear/apls/adaptive.apl.siml', 'siml', False),
+  },
 }
-CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE')
+CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE', 'DRUID')
+# siml casts that are not class steps: racials (sim/core/racials.go) and Forever's race spells
+SIML_SKIP = {'elunes_light', 'read_leyline', 'blood_fury', 'berserking', 'stoneform', 'eureka', 'war_stomp',
+             'shadowmeld', 'perception', 'will_of_the_forsaken', 'cannibalize', 'escape_artist'}
+# siml names that differ from the game's (one spell in two forms)
+SIML_NAMES = {'feral_charge_bear': 'Feral Charge', 'feral_charge_cat': 'Feral Charge'}
 # the sim reports Sweeping Strikes under its hit's ID (sim/warrior/talents_arms.go sweepingStrikesHitID)
 EXTRA_IDS = {12723: 'Sweeping Strikes'}
 # racial cooldowns in the lists (sim/core/racials.go): not class steps
@@ -84,9 +96,12 @@ def parse_siml(text):
         out = []
         for item in blocks.get(block, []):
             item = re.sub(r'^-?[\d.]+s\s+', '', item)  # prepull time
-            m = re.match(r'^cast ([a-z_]+)\b', item)
+            m = re.match(r'^(?:cast|multidot\() *([a-z_.]+)', item)
             if m:
-                out.append(title(m.group(1)))
+                n = m.group(1)
+                if '.' in n or n in SIML_SKIP:
+                    continue                           # item., other. (potions, trinkets) and racials: not steps
+                out.append(SIML_NAMES.get(n) or title(n))
                 continue
             g = re.match(r'^group "([^"]+)"', item)
             if g and g.group(1) not in seen_groups:

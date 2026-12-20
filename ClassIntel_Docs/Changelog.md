@@ -69,3 +69,9 @@
 - Warrior: My kit explains your Warrior abilities, and How to play gives steps for Arms, Fury and Protection at your level (starter steps below 10). Arms: Improved Slam changes when to Slam. Fury: Improved Berserker Rage adds Berserker Rage for rage. Spearing Strike: much more damage to Giants and Dragonkin.
 - ClassIntel now supports Paladin and Warrior.
 - ClassIntelCheck: E-18 also finds the Warrior talents.
+
+## 0.3.5-m3 (2026-12-20)
+- Druid: My kit explains your Druid abilities, and How to play gives steps for Balance, Feral and Restoration at your level (starter steps below 10). Balance: Eclipse brings Starfire. Feral: Cat Form and Bear Form buttons; Shredding Attacks makes Shred your builder. Restoration: guide steps only (WoWSims has no list), Alone and In a group.
+- Your rotation now and the ideal one also cover the Druid.
+- ClassIntel now supports Paladin, Warrior, Rogue and Druid.
+- ClassIntelCheck: E-18 and E-20 also cover the Druid talents.

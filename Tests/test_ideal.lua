@@ -20,7 +20,7 @@ local function has(list, s) for _, x in ipairs(list) do if x:find(s, 1, true) th
 -- the data, read once from a plain session
 local _, BASE = session()
 local LEARN, SPECS, PLAY = BASE.Data.LEARN, BASE.Data.SPECS, BASE.Data.PLAY
-local LOC = { PALADIN = 'Paladin', WARRIOR = 'Warrior', ROGUE = 'Rogue' }
+local LOC = { PALADIN = 'Paladin', WARRIOR = 'Warrior', ROGUE = 'Rogue', DRUID = 'Druid' }
 
 local function groups(class)
   local out = {}
@@ -76,6 +76,8 @@ local CASES = {
   { class = 'PALADIN', key = 'retribution', talent = 'Seal of Command', also = { 'Unsealed Wrath' } },
   { class = 'WARRIOR', key = 'arms', talent = 'Improved Slam' },
   { class = 'ROGUE', key = 'assassination', talent = 'Blood Splatter', also = { 'Mutilate' } },
+  { class = 'DRUID', key = 'feral', talent = 'Shredding Attacks' },
+  { class = 'DRUID', key = 'balance', talent = 'Eclipse' },
 }
 
 T.describe('D-019: the ideal rotation for the level', function()

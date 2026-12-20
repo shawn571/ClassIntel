@@ -29,7 +29,7 @@ Pl.MAX = 7
 Pl.mode = nil                 -- 'single' | 'multi' | 'solo' | 'group'; nil = the first of the spec's toggle
 Pl.BIS_LEVEL = 60
 
-local MODES = { enemies = { 'single', 'multi' }, party = { 'solo', 'group' } }
+local MODES = { enemies = { 'single', 'multi' }, party = { 'solo', 'group' }, form = { 'cat', 'bear' } }
 Pl.MODES = MODES
 
 local function knownNames(m)
@@ -127,34 +127,42 @@ function Pl.Build(m, mode)
   local sp = m.spec or {}
   local ctx = { class = p.class, bought = sp.state == 'found' and sp.bought or nil, ranks = ranks }
   local def = sp.state == 'found' and data.specs[sp.key] or nil
-  if def then
-    out.kind, out.specName = 'spec', sp.name
-    if level >= Pl.BIS_LEVEL and G.AddonLoaded('BiSIntel') then out.state = 'bis'; return out end
-    local rot = CI.Data.ROTATIONS and CI.Data.ROTATIONS[p.class] and CI.Data.ROTATIONS[p.class][sp.key]
-    out.test = rot and rot.test == true or false
-    out.missing = missing(rot, def.skip, known)
-    local v
-    out.variant, v = Pl.Variant(def, sp.bought)
-    out.variantLabel = v and v.label or nil
-    local c = noteVariant(sp.key, def, out.variant)
-    out.change = c and { verb = c.verb, talent = c.talent } or nil
-  else
-    out.kind = (sp.state == 'below10' or level < 10) and 'starter' or 'nospec'
-  end
+  -- the page's toggle first: a spec may swap its steps by it (Feral: Cat Form or Bear Form, def.modeSpecs)
   out.toggle = def and def.toggle or 'enemies'
   local modes = MODES[out.toggle]
   mode = mode or Pl.mode
   if mode ~= modes[1] and mode ~= modes[2] then mode = modes[1] end
   out.mode = mode
+  local defKey = sp.key
+  if def and def.modeSpecs and def.modeSpecs[mode] and data.specs[def.modeSpecs[mode]] then
+    defKey = def.modeSpecs[mode]; def = data.specs[defKey]
+  end
+  if def then
+    out.kind, out.specName = 'spec', sp.name
+    if level >= Pl.BIS_LEVEL and G.AddonLoaded('BiSIntel') then out.state = 'bis'; return out end
+    local rot = CI.Data.ROTATIONS and CI.Data.ROTATIONS[p.class] and CI.Data.ROTATIONS[p.class][defKey]
+    out.test = rot and rot.test == true or false
+    out.guideOnly = def.noList == true                             -- no WoWSims list: guide steps only
+    out.missing = missing(rot, def.skip, known)
+    local v
+    out.variant, v = Pl.Variant(def, sp.bought)
+    out.variantLabel = v and v.label or nil
+    local c = noteVariant(defKey, def, out.variant)
+    out.change = c and { verb = c.verb, talent = c.talent } or nil
+  else
+    out.kind = (sp.state == 'below10' or level < 10) and 'starter' or 'nospec'
+  end
+  -- a toggle-less mode (Feral's Cat and Bear steps) fits every step; 'single' / 'multi' steps then show as one enemy
+  local stepMode = (out.toggle == 'form') and 'single' or mode
   local steps = def and def.steps or data.starter
   local Id = CI.Ideal
   if def and Id then                                               -- D-019: the ideal for the level
-    local r = Id.Compute(m, def, p.class, sp.key, mode, out.variant)
+    local r = Id.Compute(m, def, p.class, sp.key, stepMode, out.variant)
     out.ideal, out.items = r.ideal, r.items
   end
   if def and Id and Pl.showIdeal then
     out.showIdeal = true
-    for _, e in ipairs(Id.Steps(m, def, p.class, sp.key, mode, out.ideal)) do
+    for _, e in ipairs(Id.Steps(m, def, p.class, sp.key, stepMode, out.ideal)) do
       if #out.lines >= Pl.MAX then break end
       local st = e.step
       out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide], missing = e.missing }
@@ -162,7 +170,7 @@ function Pl.Build(m, mode)
   else
     for _, st in ipairs(steps) do
       if #out.lines >= Pl.MAX then break end
-      if fits(st, known, mode, out.variant or 'base', ctx) then
+      if fits(st, known, stepMode, out.variant or 'base', ctx) then
         out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide] }
       end
     end

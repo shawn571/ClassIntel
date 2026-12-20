@@ -67,16 +67,20 @@ L.KIT_TIP_NEW_RANK = 'NEW RANK: you learned a higher rank of this since you last
 L.KIT_RANK = '%s (Rank %s)'
 -- How to play right now (M3, FR-NOW)
 L.PLAY_BASED = 'Based on: the WoWSims level 60 list for %s, trimmed to what you know at level %s, changed for leveling (guide).'
+L.PLAY_BASED_GUIDE = 'Based on: the leveling guides (WoWSims has no list for %s), trimmed to what you know at level %s.'
 L.PLAY_BASED_TEST = 'WoWSims has only a test list for %s, so this one may be weaker.'
 L.PLAY_STARTER = 'You get talents at level 10. Until then, these steps are for you (guide).'
 L.PLAY_NOSPEC = 'Your talents do not point to one spec yet, so these are the first steps (guide).'
 L.PLAY_UNSUPPORTED = 'ClassIntel supports %s for now. How to play for your class comes later.'
-L.PLAY_MODE = { single = 'One enemy', multi = 'Several enemies', solo = 'Alone', group = 'In a group' }
+L.PLAY_MODE = { single = 'One enemy', multi = 'Several enemies', solo = 'Alone', group = 'In a group',
+  cat = 'Cat Form (damage)', bear = 'Bear Form (tanking)' }
 L.PLAY_MODE_TIP = {
   single = 'The steps for fighting one enemy at a time.',
   multi = 'The steps when two or more enemies fight you at once.',
   solo = 'The steps when you fight alone.',
   group = 'The steps when you heal a group.',
+  cat = 'The steps in Cat Form, for dealing damage.',
+  bear = 'The steps in Bear Form, for tanking a group or surviving a hard fight.',
 }
 L.PLAY_MISSING_ONE = '1 spell of the level 60 list comes later. See My kit, Trainer.'
 L.PLAY_MISSING = '%s spells of the level 60 list come later. See My kit, Trainer.'

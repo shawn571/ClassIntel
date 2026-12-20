@@ -128,12 +128,14 @@ Lv.TIERS = {
   WARRIOR = { ['Improved Slam'] = { 6, 2 }, ['Improved Berserker Rage'] = { 5, 2 }, ['Spearing Strike'] = { 4, 1 } },
   ROGUE = { ['Mutilate'] = { 7, 1 }, ['Blood Splatter'] = { 3, 1 }, ['Flawless Execution'] = { 4, 1 },
     ['Boot Knife'] = { 6, 5 }, ['Hemorrhage'] = { 5, 1 } },
+  DRUID = { ['Eclipse'] = { 5, 3 }, ['Shredding Attacks'] = { 3, 3 } },
 }
 -- rank 1 learn levels of some trainer spells (Data/Learn.lua, sim), to compare with the trainer's (game)
 Lv.LEARN_LEVELS = {
   PALADIN = { ['Exorcism'] = 20, ['Hammer of Wrath'] = 44, ['Seal of Fury'] = 10, ['Holy Strike'] = 6 },
   WARRIOR = { ['Slam'] = 20, ['Whirlwind'] = 36, ['Execute'] = 24, ['Overpower'] = 12 },
   ROGUE = { ['Shank'] = 24, ['Slice and Dice'] = 10, ['Rupture'] = 20, ['Garrote'] = 14 },
+  DRUID = { ['Moonfire'] = 4, ['Starfire'] = 20, ['Cat Form'] = 20, ['Rake'] = 24 },
 }
 
 local function treeNodes()

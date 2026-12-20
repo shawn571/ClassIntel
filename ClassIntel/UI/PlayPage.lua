@@ -76,7 +76,7 @@ function PP.Build(pane, head)
   PP.idealToggle.button:SetScript('OnEnter', function(self) UI.Tooltip(self, { { text = L.PLAY_IDEAL_SHOW }, { text = L.PLAY_IDEAL_TIP } }, 'below') end)
   PP.idealToggle.button:SetScript('OnLeave', function() UI.HideTooltip() end)
   PP.modes = {}
-  for _, key in ipairs({ 'single', 'multi', 'solo', 'group' }) do
+  for _, key in ipairs({ 'single', 'multi', 'solo', 'group', 'cat', 'bear' }) do
     local o = W.TabButton(pane, L.PLAY_MODE[key])
     o.button:SetSize(math.max(70, 16 + string.len(L.PLAY_MODE[key]) * 7), T.TAB_H)
     o.button:SetScript('OnClick', function() Pl.mode = key; PP.Draw() end)
@@ -123,7 +123,7 @@ function PP.Layout()
   end
   local v = PP.view or {}
   local x, any = pad, false
-  for _, key in ipairs({ 'single', 'multi', 'solo', 'group' }) do
+  for _, key in ipairs({ 'single', 'multi', 'solo', 'group', 'cat', 'bear' }) do
     local o = PP.modes[key]
     if o.button:IsShown() then
       o.button:ClearAllPoints(); o.button:SetPoint('TOPLEFT', PP.pane, 'TOPLEFT', x, -y)
@@ -178,7 +178,7 @@ function PP.Draw()
   if v.state == 'unsupported' then based = string.format(L.PLAY_UNSUPPORTED, CI.Data.Supported())
   elseif v.state == 'bis' then based = nil
   elseif v.kind == 'spec' then
-    based = string.format(L.PLAY_BASED, tostring(v.specName), tostring(v.level))
+    based = string.format(v.guideOnly and L.PLAY_BASED_GUIDE or L.PLAY_BASED, tostring(v.specName), tostring(v.level))
     if v.test then based = based .. ' ' .. string.format(L.PLAY_BASED_TEST, tostring(v.specName)) end
   elseif v.kind == 'starter' then based = L.PLAY_STARTER
   else based = L.PLAY_NOSPEC end
