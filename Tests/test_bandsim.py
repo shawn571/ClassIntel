@@ -23,8 +23,8 @@ def run(args, env=None, **kw):
 RUN = ['run', '--band', '1', '--wowsims', ':tiny', '--workers', '1', '--normal-priority', '--iterations', '1', '--pulls', '3']
 
 def results(folder):
-    d = os.path.join(folder, 'band_01')
-    return {f: json.load(open(os.path.join(d, f))) for f in sorted(os.listdir(d)) if f.endswith('.json')}
+    d = B.band_dir(folder, 1)
+    return {f: json.load(open(os.path.join(d, f))) for f in sorted(os.listdir(d)) if f.endswith('.json') and f != 'model.json'}
 
 D = B.tiny_data()
 P = dict(B.PH, iterations=1, pulls=3)
@@ -121,7 +121,8 @@ try:
     check('a level outside the built bands is refused (band 2 comes after band 1 is calibrated)', ok)
 
     # ---- the verdict: wins at every gear, depends on gear, or a tie
-    v = os.path.join(tmp, 'v', 'band_01'); os.makedirs(v)
+    v = B.band_dir(os.path.join(tmp, 'v'), 1); os.makedirs(v)
+    json.dump({'model': B.MODEL_VERSION}, open(os.path.join(v, 'model.json'), 'w'))
     for cls in B.CLASSES:
         keys = [x[0] for x in B.WAYS[1][cls]]
         for L in range(1, 10):
@@ -136,7 +137,8 @@ try:
                             if cls == 'PRIEST' and n == 1 and tk == 'high' and i == 1: base = 10.0   # travel flips it
                             res['%s|%s|%d|%s|walk' % (key, g, n, tk)] = {'per_mob': base}
             json.dump(res, open(os.path.join(v, '%s_%02d.json' % (cls, L)), 'w'))
-    V = B.verdict(os.path.dirname(v), 1)
+    VOUT = os.path.join(tmp, 'v')
+    V = B.verdict(VOUT, 1)
     check('verdict: a way that wins at every gear level wins', V['WARRIOR']['1']['kind'] == 'wins' and V['WARRIOR']['1']['winner'] == 'hs', V['WARRIOR']['1']['kind'])
     check('verdict: a winner that changes with gear says "depends on gear"', V['SHAMAN']['1']['kind'] == 'depends on gear')
     lines = B.plain('SHAMAN', 1, V['SHAMAN'])
@@ -156,8 +158,8 @@ try:
           and any('changes with travel' in b for b in V['PRIEST']['1']['by_gear']['typical']['broke']), V['PRIEST']['1'])
     check('verdict: uncalibrated without a calib file (D-028: sim first)', not any(V[c]['calibrated'] for c in B.CLASSES))
     cal = {'1': {'shared': {'travel_s': 12}, 'classes': {'WARRIOR': {'dmg_mult': 1, 'calibrated': True}}}}
-    check('verdict: calibrated only for the class the fit passed', B.verdict(os.path.dirname(v), 1, cal)['WARRIOR']['calibrated']
-          and not B.verdict(os.path.dirname(v), 1, cal)['ROGUE']['calibrated'])
+    check('verdict: calibrated only for the class the fit passed', B.verdict(VOUT, 1, cal)['WARRIOR']['calibrated']
+          and not B.verdict(VOUT, 1, cal)['ROGUE']['calibrated'])
 
     # ---- calibration: the SavedVariables reader and the fit
     sv = '''
@@ -346,7 +348,9 @@ ClassIntelCheckDB = {
     check('Pursuit of Justice changes the kill time not at all, and the travel time down', a_['kill'] == b_['kill'] and b_['travel'] < a_['travel'], (a_, b_))
     check('a fitted trip time scales the whole distance range', abs(B.params_for({'1': {'shared': {'travel_s': 24.0}}}, 1, 'ROGUE')[0]['travel_scale'] - 2.0) < 1e-9)
     # the move verdict (point 6: across the distance range)
-    mvdir = os.path.join(tmp, 'mv', 'band_01'); os.makedirs(mvdir)
+    MVOUT = os.path.join(tmp, 'mv')
+    mvdir = B.band_dir(MVOUT, 1); os.makedirs(mvdir)
+    json.dump({'model': B.MODEL_VERSION}, open(os.path.join(mvdir, 'model.json'), 'w'))
     for cls in B.CLASSES:
         for L in range(1, 10):
             res = {}
@@ -359,14 +363,42 @@ ClassIntelCheckDB = {
                             if cls == 'DRUID': res['%s|%s|%d|%s|travel' % (key, g, n, tk)] = {'per_mob': 25.0 if tk == 'high' else 31.0}
                             if cls == 'MAGE' and L >= 5: res['%s|%s|%d|%s|blink' % (key, g, n, tk)] = {'per_mob': 29.5}
             json.dump(res, open(os.path.join(mvdir, '%s_%02d.json' % (cls, L)), 'w'))
-    MV = B.move_verdict(os.path.dirname(mvdir), 1)
+    MV = B.move_verdict(MVOUT, 1)
     check('move verdict: a move that wins at every distance wins', MV['ROGUE']['1']['kind'] == 'wins' and MV['ROGUE']['1']['winner'] == 'sprint')
     check('move verdict: a move that wins far but loses near "depends on how far you travel between pulls"',
           MV['DRUID']['1']['kind'] == 'depends on distance' and 'depends on how far you travel between pulls' in B.move_plain('DRUID', MV['DRUID'])[0])
     check('move verdict: within tie_pct of walking is no clear winner, and only levels that have the move count',
           MV['MAGE']['1']['kind'] == 'tie' and MV['MAGE']['1']['moves'] == ['blink'])
     check('move verdict: a class with nothing but walking says nothing', MV['WARRIOR']['1']['kind'] == 'none' and B.move_plain('WARRIOR', MV['WARRIOR']) == [])
-    check('the fighting-way verdict reads the walking rows', B.verdict(os.path.dirname(mvdir), 1)['ROGUE']['1']['kind'] == 'tie')
+    check('the fighting-way verdict reads the walking rows', B.verdict(MVOUT, 1)['ROGUE']['1']['kind'] == 'tie')
+    # ---- 0.3.17 bug: results of an older model (no stamp, old keys) next to a new run
+    oldf = os.path.join(tmp, 'old'); od = os.path.join(oldf, 'band_01'); os.makedirs(od)
+    for cls in B.CLASSES:
+        for L in range(1, 10): json.dump({'hs|weak|1': {'per_mob': 1.0}}, open(os.path.join(od, '%s_%02d.json' % (cls, L)), 'w'))
+    r = run(['verdict', '--band', '1', '--out', oldf])
+    check('an old-format folder: the verdict stops with a plain message, no traceback',
+          r.returncode != 0 and 'Traceback' not in r.stderr and 'run the band first' in r.stderr and od in r.stderr, r.stderr[-400:])
+    r = run(['export', '--band', '1', '--out', oldf, '--lua', os.path.join(tmp, 'x.lua')])
+    check('...and so does the export, writing nothing', r.returncode != 0 and 'Traceback' not in r.stderr and not os.path.exists(os.path.join(tmp, 'x.lua')))
+    r = run(RUN + ['--out', oldf])
+    check('a run next to old results starts fresh in its own model folder, never resuming them',
+          r.returncode == 0 and 'starts fresh' in r.stdout and len(results(oldf)) == 81 and os.path.exists(B.stamp_path(oldf, 1)), r.stdout[-300:] + r.stderr[-300:])
+    check('the old results are kept as they were', len(os.listdir(od)) == 81 and json.load(open(os.path.join(od, 'MAGE_01.json'))) == {'hs|weak|1': {'per_mob': 1.0}})
+    r = run(['verdict', '--band', '1', '--out', oldf])
+    check('the verdict reads the new results only', r.returncode == 0 and 'Traceback' not in r.stderr, r.stderr[-300:])
+    r = run(RUN + ['--out', oldf])
+    check('a refused run (results of this model, no --resume) says so plainly and exits non-zero',
+          r.returncode != 0 and 'add --resume' in r.stderr and 'Traceback' not in r.stderr, r.stderr[-300:])
+    stale = os.path.join(tmp, 'stale'); sd = os.path.join(stale, 'model_old0', 'band_01'); os.makedirs(sd)
+    json.dump({'model': 'old0'}, open(os.path.join(sd, 'model.json'), 'w'))
+    for cls in B.CLASSES:
+        for L in range(1, 10): json.dump({}, open(os.path.join(sd, '%s_%02d.json' % (cls, L)), 'w'))
+    r = run(RUN + ['--out', stale, '--resume'])
+    check('--resume never goes on from another model version', r.returncode == 0 and '81 class levels to run' in r.stdout and len(results(stale)) == 81, r.stdout[-300:])
+    sh_ = open(os.path.join(ROOT, 'tools', 'levelsim', 'run_band.sh'), encoding='utf-8').read()
+    ps_ = open(os.path.join(ROOT, 'tools', 'levelsim', 'run_band.ps1'), encoding='utf-8').read()
+    check('ps1 and sh: steps 5 and 6 are skipped, said so, when step 4 did not run',
+          'skipped: steps 5 and 6' in ps_ and 'skipped: steps 5 and 6' in sh_ and '$script:lastCode' in ps_ and 'LAST' in sh_)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

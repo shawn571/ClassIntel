@@ -26,6 +26,7 @@ function Step([string]$title, [scriptblock]$body) {
   $lines | ForEach-Object { Write-Host $_ }
   $text = @("== $title") + $lines + @(("-- exit code {0}, {1:N1} s" -f $code, $sw.Elapsed.TotalSeconds))
   Add-Content -Path $results -Value $text -Encoding UTF8
+  $script:lastCode = $code
   if ($code -ne 0) { $script:failed = $script:failed + 1 }
 }
 
@@ -52,10 +53,14 @@ $extra = @(); if ($Resume) { $extra = @("--resume") }
 Step "4. band $Band run (every class and way, 3 gear levels, 1-4 enemies, 3 travel distances, each way to travel)" {
   python -I tools\levelsim\bandsim.py run --band $Band --wowsims $ws --levelstats $csv --workers $Workers --out $Out @cal @extra
 }
-Step "5. band $Band verdict" { python -I tools\levelsim\bandsim.py verdict --band $Band --out $Out @cal }
-$lua = Join-Path $Out "BandSim.lua"
-Step "6. band $Band guide check and export (D-028)" {
-  python -I tools\levelsim\bandsim.py export --band $Band --out $Out --lua $lua --pin 784897e @cal
+if ($script:lastCode -eq 0) {
+  Step "5. band $Band verdict" { python -I tools\levelsim\bandsim.py verdict --band $Band --out $Out @cal }
+  $lua = Join-Path $Out "BandSim.lua"
+  Step "6. band $Band guide check and export (D-028)" {
+    python -I tools\levelsim\bandsim.py export --band $Band --out $Out --lua $lua --pin 784897e @cal
+  }
+} else {
+  Step "5. skipped" { "skipped: steps 5 and 6, because step 4 did not run (see its message above)" }
 }
 Write-Host ""
 Write-Host "done ($failed step(s) failed): send $results"

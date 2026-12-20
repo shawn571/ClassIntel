@@ -14,7 +14,7 @@ step() {  # a title, then the command: its output is collected, timed and writte
   T="$1"; shift; echo "== $T"; S=$(date +%s)
   OUT=$("$@" 2>&1); CODE=$?; echo "$OUT"
   printf '== %s\n%s\n-- exit code %s, %s s\n' "$T" "$OUT" "$CODE" "$(( $(date +%s) - S ))" >> "$RES"
-  [ "$CODE" -ne 0 ] && FAILED=$((FAILED + 1))
+  LAST=$CODE; [ "$CODE" -ne 0 ] && FAILED=$((FAILED + 1))
 }
 wowsims() { [ -d "$WS" ] || git clone --quiet https://github.com/wowsims/forever "$WS"
   git -C "$WS" fetch --quiet origin 784897e1083b0a2cb0cc1bba9c969c92bdd29cf6 && git -C "$WS" checkout --quiet 784897e1083b0a2cb0cc1bba9c969c92bdd29cf6 && git -C "$WS" rev-parse HEAD; }
@@ -26,6 +26,10 @@ step "1. levelstats CSV (CMaNGOS 1.12 tables + Forever racials, made on this PC)
 step "2. selftest" python3 -I tools/levelsim/bandsim.py selftest
 [ -n "$E19" ] && step "3. fit band $BAND to your leveling data (E-19)" python3 -I tools/levelsim/bandsim.py fit --band "$BAND" --wowsims "$WS" --levelstats "$CSV" --e19 "$E19" --out "$OUTDIR"
 step "4. band $BAND run" python3 -I tools/levelsim/bandsim.py run --band "$BAND" --wowsims "$WS" --levelstats "$CSV" --workers "$WK" --out "$OUTDIR" $(cal) $RESUME
-step "5. band $BAND verdict" python3 -I tools/levelsim/bandsim.py verdict --band "$BAND" --out "$OUTDIR" $(cal)
-step "6. band $BAND guide check and export (D-028)" python3 -I tools/levelsim/bandsim.py export --band "$BAND" --out "$OUTDIR" --lua "$OUTDIR/BandSim.lua" --pin 784897e $(cal)
+if [ "$LAST" -eq 0 ]; then
+  step "5. band $BAND verdict" python3 -I tools/levelsim/bandsim.py verdict --band "$BAND" --out "$OUTDIR" $(cal)
+  step "6. band $BAND guide check and export (D-028)" python3 -I tools/levelsim/bandsim.py export --band "$BAND" --out "$OUTDIR" --lua "$OUTDIR/BandSim.lua" --pin 784897e $(cal)
+else
+  step "5. skipped" echo "skipped: steps 5 and 6, because step 4 did not run (see its message above)"
+fi
 echo "done ($FAILED step(s) failed): send $RES"

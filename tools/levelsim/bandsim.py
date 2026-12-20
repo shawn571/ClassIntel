@@ -923,7 +923,34 @@ def params_for(calib, band, cls):
     return P, bool(c and c.get('calibrated'))
 
 # ---------------------------------------------------------------------------------------------- runs
-def task_path(out, band, cls, L): return os.path.join(out, 'band_%02d' % band, '%s_%02d.json' % (cls, L))
+# Saved results are stamped with the model version. A new version runs into its own subfolder, so results of
+# an older model are never resumed or read by a newer one (0.3.17 bug: 0.3.14 results crashed the verdict).
+MODEL_VERSION = 'd028-1'      # raise when a change alters what a result file holds or means
+
+def band_dir(out, band): return os.path.join(out, 'model_' + MODEL_VERSION, 'band_%02d' % band)
+def task_path(out, band, cls, L): return os.path.join(band_dir(out, band), '%s_%02d.json' % (cls, L))
+def stamp_path(out, band): return os.path.join(band_dir(out, band), 'model.json')
+
+def other_results(out, band):
+    """Folders under out that hold band results of another model version (or of none: before the stamp)."""
+    found = []
+    old = os.path.join(out, 'band_%02d' % band)
+    if os.path.isdir(old) and any(f.endswith('.json') for f in os.listdir(old)): found.append(old)
+    if os.path.isdir(out):
+        for d in sorted(os.listdir(out)):
+            p = os.path.join(out, d, 'band_%02d' % band)
+            if d.startswith('model_') and d != 'model_' + MODEL_VERSION and os.path.isdir(p): found.append(p)
+    return found
+
+def require_results(out, band):
+    """Stop with a plain message, not a traceback, when this model version has no band results in out."""
+    sp = stamp_path(out, band)
+    stamp = json.load(open(sp)) if os.path.exists(sp) else None
+    if stamp and stamp.get('model') == MODEL_VERSION: return True
+    old = other_results(out, band)
+    msg = 'no band %d results of model %s in %s: run the band first (step 4)' % (band, MODEL_VERSION, out)
+    if old: msg += '; results of another model version are kept, not read: ' + ', '.join(old)
+    raise SystemExit(msg)
 
 def run_task(args):
     root, learn, cls, L, band, levelstats, calib, seed, over = args
@@ -960,13 +987,16 @@ def cmd_run(a, say=print):
     lo, hi = BANDS[a.band]
     calib = json.load(open(a.calib)) if a.calib else None
     levelstats = load_levelstats(a.levelstats)
-    os.makedirs(os.path.join(a.out, 'band_%02d' % a.band), exist_ok=True)
+    for o in other_results(a.out, a.band):
+        say('results of another model version kept in %s, not used: model %s starts fresh in %s' % (o, MODEL_VERSION, band_dir(a.out, a.band)))
+    os.makedirs(band_dir(a.out, a.band), exist_ok=True)
     todo = [(cls, L) for cls in (a.classes or CLASSES) for L in range(lo, hi + 1)
             if not (a.resume and os.path.exists(task_path(a.out, a.band, cls, L)))]
     have = [1 for cls in CLASSES for L in range(lo, hi + 1) if os.path.exists(task_path(a.out, a.band, cls, L))]
     if have and not a.resume:
         raise SystemExit('%s already holds band %d results: add --resume to go on from them, or use another --out folder'
                          % (a.out, a.band))
+    LS.save_json(stamp_path(a.out, a.band), {'model': MODEL_VERSION, 'band': a.band})
     say('band %d (levels %d-%d): %d class levels to run, %d workers' % (a.band, lo, hi, len(todo), a.workers))
     t0 = time.time()
     over = {k: v for k, v in (('iterations', a.iterations), ('pulls', a.pulls)) if v}
@@ -997,6 +1027,7 @@ def verdict(out, band, calib=None):
     travel time and pull size by tie_pct, else no winner for that gear (D-028 point 2). kind 'wins' only when one
     way wins at every gear level. Seconds per mob are averaged over the band's levels."""
     lo, hi = BANDS[band]
+    require_results(out, band)
     res = {}
     for cls in CLASSES:
         rows = {}
@@ -1048,6 +1079,7 @@ def move_verdict(out, band):
     """Per class and situation: the way to travel that wins against walking and every other move, at every level of
     the band where it is learned, every fighting way, gear level, pull size and travel distance, by tie_pct. A move
     that wins at short distances and loses at long ones (or the reverse) 'depends on how far you travel'."""
+    require_results(out, band)
     res = {}
     for cls in CLASSES:
         rows = load_rows(out, band, cls)
