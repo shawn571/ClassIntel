@@ -478,6 +478,26 @@ T.describe('ClassIntelCheck: race, stats records and mobs (E-17, D-009)', functi
     T.eq(e.maxHealth, 500); T.eq(e.maxMana, 400); T.eq(e.meleeCrit, 5.5); T.eq(e.dodge, 4.25)
     T.eq(e.spellCrit.holy, 3.2); T.eq(e.form, 0)
   end)
+  T.it('E-17 (D-031): armor from UnitArmor, and Stamina, Intellect and armor summed from the worn items', function()
+    local W, NS, db = boot({ worn = { [5] = 'item:5', [16] = 'item:1' } })
+    local e = db.runs[1].results.E17
+    T.eq(e.armor.base, 300); T.eq(e.armor.effective, 330); T.eq(e.armor.pos, 30)
+    T.eq(e.gear.worn, 2); T.eq(e.gear.sta, 16); T.eq(e.gear.int, 3); T.eq(e.gear.armor, 90); T.eq(e.gear.notLoaded, 0)
+    T.eq(e.gear.noGear, false)
+    local rec
+    for _, r in pairs(db.stats) do rec = r end
+    T.eq(rec.gear.sta, 16); T.eq(rec.armor.effective, 330)
+  end)
+  T.it('E-17 (D-031): a character wearing nothing is marked noGear, with zero gear stats', function()
+    local W, NS, db = boot({ naked = true })
+    local e = db.runs[1].results.E17
+    T.eq(e.gear.worn, 0); T.eq(e.gear.noGear, true); T.eq(e.gear.sta, 0)
+  end)
+  T.it('E-17 (D-031): an item not loaded yet is counted, and its stats are left out of the sums', function()
+    local W, NS, db = boot({ itemLate = true, worn = { [5] = 'item:5', [16] = 'item:1' } })
+    local e = db.runs[1].results.E17
+    T.eq(e.gear.worn, 2); T.eq(e.gear.notLoaded, 1); T.eq(e.gear.sta, 12)
+  end)
   local K24, K25 = 'PALADIN:Human:24:spec Retribution:cfg77:form0', 'PALADIN:Human:25:spec Retribution:cfg77:form0'
   T.it('one stats record per class, race, level and form, kept apart from the 12-run cap', function()
     local W, NS, db = boot()

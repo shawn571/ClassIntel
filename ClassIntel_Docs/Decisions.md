@@ -720,3 +720,22 @@ Usual rules: regression tests, code audit, compact reports, one-line replies."
 - **Potions** are an option, off by default, so scores stay comparable until the user says leveling should count them.
 - **Windfury:** no bug in the imbue math; it matches WoWSims. What was missing: procs from melee abilities, Stormstrike, Flurry, and gear Strength. With those, Windfury overtakes Rockbiter at about 900–1,300 attack power at 50–60, so the guide claim reads "depends on gear". The sweep's Enhancement build is our own order (MODEL), not a guide build.
 - **Old quirk kept:** after the last kill the old loop could start one wasted cast. It is kept so band 1 still matches the d028 scores exactly with the d030 options off, and is noted for its own fix.
+
+## D-031 (2026-12-20): the enemy damage source, the Mage's casts, and player health
+
+The user's words:
+
+"D-030 sanity check, run with my levelstats (8492dfd, WoWSims 784897e, level 15, 60 fights a case). With two enemies 3 s apart: Warrior (329 HP) dies 100% with 0 kills, survives half up to ×0.58; Paladin (311 HP) dies 38% (15% with a potion), ×0.97; Mage (252 HP) dies 100% with 0 kills even with Frost Nova holding both for 10 s, ×0.35. With three enemies, all die 100%.
+Check the mob damage source before more runs: WoWSims uses CreatureStatsByLevel as the base for Hunter pets, summoned guardians and the Onyxia adds (hunter/pets.go, common/shared/item_guardians.go, encounters/onyxia_ai.go), not as average quest-mob melee. Compare its level 10–20 AutoAttackDps with normal, non-elite quest mobs' melee damage from CMaNGOS creature_template (min/max damage, attack time, damage multiplier, armor; median by level), used locally like the levelstats file and never committed. If it's a guardian base, switch the mob damage to the quest-mob figures (label the source), rerun the sanity check, and report both.
+Also check the Mage: 0 kills in 17 s at level 15 against 385-health mobs. List its casts and damage per cast for one fight, and compare them with the spell rows."
+
+"Bigger than mob damage: player health is about 2–3× too low. My probe recorded real max health: Human Warrior 13 Prot 783 and Tauren Warrior 13 586 (stats, reason "trainer"), and Undead Priest 19 882. The model gives a Human Warrior at 13 288 (basehp 118 + Stamina 35, Classic formula, no gear). Gear Stamina can't explain +495 at 13, so Forever's base health or the health per Stamina likely differs from Classic.
+• Add to the probe: UnitStat Stamina (base and from gear separately), UnitArmor (base and effective), UnitHealthMax with no gear, if one test character can strip their gear, and the same for mana and Intellect.
+• Fit base health and health per Stamina by class and level from those records. Use the recorded values as the check until then.
+• Then rerun the sanity check at 13, 15 and 19 with health matched to my characters, and report how much of the deaths health explains before touching mob damage. Armor stays a placeholder until M5; say how sensitive the deaths are to it (±50%)"
+
+### Claude, within D-031
+- **Not a guardian base:** WoWSims treats CreatureStatsByLevel as the game's per-level creature base, with a class mod from ExpectedStatMod (Warrior-class creatures 1.0, Paladin-class 0.93; EV-0303). 84% of CMaNGOS's normal level 10–20 spawns are Warrior-class, so mob damage stays on it at 1.0. Both CMaNGOS readings are reported for comparison only. CMaNGOS data is read in a scratch folder and never committed.
+- **CMaNGOS's swing formula** (BaseDamage + AP/14, no attack-time factor in UpdateDamagePhysical) is ambiguous between per swing and per second, so it can't be the source until E-19 says which.
+- **Health:** the user's 3 records are kept in the sim tools as `RECORDED_HP` (class, level, health: no names). The model uses them where it has one and otherwise scales by their ratio, as PLACEHOLDERs (`hp_at`, `hp_mult`), until the new E-17 fields allow the fit. `armor_mult` is the ±50% check.
+- **Gear Stamina** is read from the worn items' stats, because UnitStat's base includes gear. A record with `noGear` gives health and mana with no gear.

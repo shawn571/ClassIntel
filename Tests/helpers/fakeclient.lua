@@ -180,10 +180,13 @@ function F.new(opts)
       GetTalentInfo = function() W.calls.badTalentInfo = (W.calls.badTalentInfo or 0) + 1; error('GetTalentInfo errors on 1.60.1 (fake)') end,
     }
     W.itemLoaded = not opts.itemLate
+    -- D-031: worn items by slot (opts.worn = { [slot] = link }, opts.naked: none); 'item:5' is a chest piece
+    W.worn = opts.naked and {} or (opts.worn or { [16] = 'item:1' })
     local function stats(link)
+      if link == 'item:5' then return { ITEM_MOD_STAMINA_SHORT = 12, ITEM_MOD_INTELLECT_SHORT = 3, RESISTANCE0_NAME = 90 } end
       if link ~= 'item:1' then return nil end
       if not W.itemLoaded then return {} end
-      return { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 18.4, ITEM_MOD_STRENGTH_SHORT = 7 }
+      return { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 18.4, ITEM_MOD_STRENGTH_SHORT = 7, ITEM_MOD_STAMINA_SHORT = 4 }
     end
     env.C_Item = { RequestLoadItemDataByID = function(id) W.calls.requested = id end }
     if opts.oldItemStats then env.GetItemStats = stats else env.C_Item.GetItemStats = stats end
@@ -198,7 +201,8 @@ function F.new(opts)
         return 2, 'Weapon', 'Wand', 'INVTYPE_RANGEDRIGHT', 135463, opts.ranged[1], opts.ranged[2]
       end
     end
-    env.GetInventoryItemLink = function(u, slot) if slot == 16 then return 'item:1' end end
+    env.GetInventoryItemLink = function(u, slot) if u == 'player' then return W.worn[slot] end end
+    env.UnitArmor = function(u) if u == 'player' then return 300, 330, 330, 30, 0 end end
     env.UnitDamage = function() return 30, 50 end
     env.UnitAttackSpeed = function() return 3.5 end
     env.UnitStat = function(u, i)

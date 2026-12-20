@@ -135,3 +135,7 @@
 - Hunter: My kit explains your Hunter abilities, and How to play gives steps for Beast Mastery, Marksmanship and Survival at your level (starter steps below 10): your pet goes in first, Hunter's Mark, Serpent Sting, Arcane Shot and Aimed Shot; Summon Hawk, Sniper Shot and Bestial Wrath once you have them; Multi-Shot and Freezing Trap with several enemies; Mend Pet on a tough enemy; in a dungeon, let the tank pull.
 - ClassIntel now supports Paladin, Warrior, Rogue, Druid, Mage, Warlock and Hunter.
 - ClassIntelCheck: E-18 and E-20 also cover the Hunter talents and spells.
+
+## 0.3.18-m3 (2026-12-20)
+- ClassIntelCheck: E-17 also saves armor (UnitArmor: base and effective), the Stamina, Intellect and armor summed from your worn items, how many items you wear, and whether you wear none, to work out Forever's base health and health per Stamina (and mana per Intellect).
+- ClassIntel: only the version number changed.

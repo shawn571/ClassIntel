@@ -214,7 +214,7 @@ function R.RecordStats(e17, class, race, raceID, level, reason)
   local rec = { class = class, race = race, raceID = raceID, level = level, form = e17.form, formSpell = e17.formSpell,
     formName = e17.formName, spec = lo.spec, configID = lo.configID, points = lo.points, stats = e17.stats,
     maxHealth = e17.maxHealth, maxMana = e17.maxMana, meleeCrit = e17.meleeCrit, spellCrit = e17.spellCrit,
-    dodge = e17.dodge, reason = reason, v = NS.VERSION }
+    dodge = e17.dodge, armor = e17.armor, gear = e17.gear, reason = reason, v = NS.VERSION }
   if (e17.form or 0) ~= 0 then
     local base = d.stats[keyFor(0)]
     if base and type(base.stats) == 'table' then

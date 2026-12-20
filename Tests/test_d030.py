@@ -180,6 +180,22 @@ def swings(fast):
 check('a SWING_SPEED hook that halves the wait about doubles the swings in a fight', 1.7 < n1 / n0 < 2.3, (n0, n1))
 check('a faster swing hits as hard (haste shortens the wait, not the damage)', abs(d1 - d0) / d0 < 0.15, (d0, d1))
 
+# ---- D-031: health matched to the probe records, and the armor check
+k0 = B.Kit(D, 'WARRIOR', 13, P=P)
+check('hp_mult scales the model\'s health; 1.0 leaves it', abs(B.Kit(D, 'WARRIOR', 13, P=dict(P, hp_mult=2.0)).max_hp - 2 * k0.max_hp) < 1e-9 and k0.max_hp == k0.model_hp)
+k = B.Kit(D, 'WARRIOR', 13, P=dict(P, hp_at={('WARRIOR', 13): 586}, hp_mult=9.0))
+check('hp_at sets the health outright at its class and level, before hp_mult', k.max_hp == 586.0 and k.model_hp == k0.max_hp, k.max_hp)
+check('hp_at at another level leaves this one to hp_mult', B.Kit(D, 'WARRIOR', 14, P=dict(P, hp_at={('WARRIOR', 13): 586})).max_hp == B.Kit(D, 'WARRIOR', 14, P=P).max_hp)
+a1, a2 = B.Kit(D, 'WARRIOR', 13, P=P), B.Kit(D, 'WARRIOR', 13, P=dict(P, armor_mult=0.5))
+check('armor_mult scales the armor (the +-50% check)', abs(a2.armor - 0.5 * a1.armor) < 1e-9 and a2.my_arm < a1.my_arm)
+lo_r, hi_r = B.recorded_ratios(D, None)
+check('the recorded ratios are the records over the model\'s health at the same class and level',
+      abs(lo_r - 586 / B.Kit(D, 'WARRIOR', 13).max_hp) < 1e-9 and hi_r >= lo_r, (lo_r, hi_r))
+def deaths(**o):
+    k = B.Kit(D, 'WARRIOR', 13, P=dict(P, **quiet, **o))
+    return sum(B.fight(k, lambda f: None, 3, random.Random(s_), k.max_hp, 0)[3] for s_ in range(10))
+check('more health means fewer or equal deaths', deaths(hp_mult=3.0) <= deaths(hp_mult=1.0), (deaths(hp_mult=1.0), deaths(hp_mult=3.0)))
+
 # ---- gear Strength
 a0 = B.Kit(D, 'SHAMAN', 30, P=P).ap; a2 = B.Kit(D, 'SHAMAN', 30, P=dict(P, gear_str_pl=2)).ap
 check('gear Strength +2 a level adds 2 attack power per Strength (Shaman 30: +120)', abs((a2 - a0) - 120) < 1e-9, (a0, a2))

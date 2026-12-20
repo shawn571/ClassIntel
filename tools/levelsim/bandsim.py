@@ -94,6 +94,10 @@ PH = {
     'root_hold_s': 5.0,                # PLACEHOLDER: seconds Frost Nova keeps the enemies off (damage may break it)
     'fear_hold_s': 8.0,                # PLACEHOLDER: seconds a fear keeps an enemy off (damage breaks it)
     'arrive_gap_s': 3.0,               # PLACEHOLDER: seconds between one enemy of a pull reaching you and the next
+    # D-031: the model's health is 2-3x below the user's probe records (Classic base health and Stamina rule, no gear).
+    # hp_at {(class, level): health} sets it outright; hp_mult scales it elsewhere (1.0: the model as it is), until
+    # E-17's new fields fit base health and health per Stamina. armor_mult: the +-50% check on the armor PLACEHOLDER.
+    'hp_at': {}, 'hp_mult': 1.0, 'armor_mult': 1.0,
     'potions': False,                  # True: a healing or mana potion when low, one per 2 minutes (WoWSims db)
 }
 # classes with the Parry skill, and from which level. PLACEHOLDER (classic trainer levels as remembered, not read from
@@ -384,6 +388,10 @@ class Kit:
         self.max_mana = (st['basemana'] + min(it, 20) + max(it - 20, 0) * 15) if self.res == 'mana' else 0
         self.max_hp *= 1 + self.fx.hp_pct / 100.0
         self.max_mana *= 1 + self.fx.power_pct / 100.0
+        self.model_hp = self.max_hp
+        hp_at = P.get('hp_at') or {}
+        if (cls, L) in hp_at: self.max_hp = float(hp_at[(cls, L)])
+        else: self.max_hp *= P.get('hp_mult', 1.0)
         self.spi = st['spi']
         self.base_mana = st['basemana']
         melee_cls = cls in ('WARRIOR', 'PALADIN', 'ROGUE', 'SHAMAN')
@@ -404,6 +412,7 @@ class Kit:
         a = P['armor'][cls] * L
         if self.style == '1h_shield': a += P['shield_armor'](L)
         a *= 1 + self.fx.armor_pct / 100.0
+        a *= P.get('armor_mult', 1.0)
         self.armor = a
         self.my_arm = a / (a + 400 + 85 * L)
         self.can_parry = L >= PARRY_FROM.get(cls, 999)
@@ -1619,6 +1628,53 @@ def selftest(say=print):
 
 SANITY_WAYS = {'WARRIOR': ('tc', 'rend', 'sunder2'), 'PALADIN': ('strike',), 'MAGE': ('frostbolt', 'blast')}
 
+# D-031: max health the user's probe recorded (UnitHealthMax, with the gear the character wore; no names). The
+# sanity grid uses them as the check until E-17's new fields let base health and health per Stamina be fitted.
+RECORDED_HP = {('WARRIOR', 13): (586, 783), ('PRIEST', 19): (882,)}
+
+def recorded_ratios(D, levelstats):
+    """Recorded health over the model's at the same class and level: the low and high ratio over every record."""
+    r = []
+    for (cls, L), hps in RECORDED_HP.items():
+        m = Kit(D, cls, L, 'typical', levelstats).max_hp
+        r += [h / m for h in hps]
+    return min(r), max(r)
+
+def sanity_grid(a, D, levelstats, say):
+    """D-031: deaths at each level with the model's health, then health matched to the records (low and high), and
+    the armor PLACEHOLDER at -50% and +50% with the low recorded health. Two and three enemies 3 s apart, no potions."""
+    lo_r, hi_r = recorded_ratios(D, levelstats)
+    n_f = a.iterations or 60
+    say('sanity grid (D-031): recorded health over the model\'s, %.2f to %.2f (%s)' % (
+        lo_r, hi_r, ', '.join('%s %d: %s' % (c, L, '/'.join(map(str, h))) for (c, L), h in RECORDED_HP.items())))
+    say('died %% of %d fights, enemies 3 s apart, no potions; health used in brackets' % n_f)
+    for cls in (a.classes or ('WARRIOR', 'PALADIN', 'MAGE')):
+        for L in (a.levels or [13, 15, 19]):
+            rec = RECORDED_HP.get((cls, L))
+            cases = [('model health', {})]
+            if rec:
+                cases += [('recorded %d' % h, {'hp_at': {(cls, L): h}}) for h in rec]
+                low = {'hp_at': {(cls, L): min(rec)}}
+            else:
+                cases += [('x%.2f' % lo_r, {'hp_mult': lo_r}), ('x%.2f' % hi_r, {'hp_mult': hi_r})]
+                low = {'hp_mult': lo_r}
+            cases += [('low, armor -50%', dict(low, armor_mult=0.5)), ('low, armor +50%', dict(low, armor_mult=1.5))]
+            cells = []
+            for label, over in cases:
+                P = dict(PH, **over); k = Kit(D, cls, L, 'typical', levelstats, P)
+                res = []
+                for e in (2, 3):
+                    best = None
+                    for key in SANITY_WAYS.get(cls, (WAYS[band_of(L)][cls][0][0],)):
+                        way = dict((w[0], w[2]) for w in WAYS[band_of(L)][cls])[key]
+                        d = sum(fight(k, way, e, random.Random(seed_of(a.seed, cls, L, key, e, it)), k.max_hp, k.max_mana, {'pet_hp': 0.0})[3]
+                                for it in range(n_f))
+                        if best is None or d < best: best = d
+                    res.append(100.0 * best / n_f)
+                cells.append('%s [%d]: %.0f%% / %.0f%%' % (label, k.max_hp, res[0], res[1]))
+            say('  %s %d (2 / 3 enemies): %s' % (cls, L, '; '.join(cells)))
+    return 0
+
 def cmd_sanity(a, say=print):
     """d030 point 1: a level L Warrior, Paladin and Mage (or --classes) against 2 and 3 same-level enemies, from full
     health and mana: how often they die, health over a typical fight, and what kills them, with the d029 enemy side
@@ -1626,6 +1682,7 @@ def cmd_sanity(a, say=print):
     global TRACE
     D = load(a.wowsims, a.learn)
     levelstats = load_levelstats(a.levelstats)
+    if getattr(a, 'grid', False): return sanity_grid(a, D, levelstats, say)
     L = (a.levels or [15])[0]
     n_f = a.iterations or 60
     old = {'hit_table': 'd029', 'heal_cast': False, 'use_cc': False, 'arrive_gap_s': 0.0, 'potions': False}
@@ -1696,6 +1753,7 @@ def main(argv=None):
         s.add_argument('--e19'); s.add_argument('--lua'); s.add_argument('--pin'); s.add_argument('--compare')
         s.add_argument('--classes', nargs='*'); s.add_argument('--normal-priority', action='store_true')
         s.add_argument('--beam', type=int); s.add_argument('--levels', type=int, nargs='*')
+        s.add_argument('--grid', action='store_true')      # sanity: D-031 health and armor grid
     a = p.parse_args(argv)
     if a.cmd == 'selftest': return selftest()
     if a.band not in BANDS: raise SystemExit('band %d is not built yet (D-025: 1 = levels 1-9 first)' % a.band)

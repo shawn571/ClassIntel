@@ -30,7 +30,7 @@ C.NAMESPACES = { 'C_SpellBook', 'C_Spell', 'C_Traits', 'C_ClassTalents', 'C_Spec
 C.GLOBALS = { 'GetMaxPlayerLevel', 'GetNumTrainerServices', 'GetTrainerServiceInfo', 'GetTrainerServiceLevelReq',
   'GetTrainerServiceTypeFilter', 'GetSpellInfo', 'GetSpellBookItemInfo', 'GetSpellBookItemName', 'GetNumSpellTabs', 'GetSpellTabInfo',
   'IsSpellKnown', 'IsPlayerSpell', 'GetSpellLevelLearned', 'GetNumTalentTabs', 'GetTalentInfo', 'GetSpecialization',
-  'GetNumSpecializations', 'GetItemStats', 'UnitDamage', 'UnitAttackSpeed', 'UnitStat', 'GetInventoryItemLink',
+  'GetNumSpecializations', 'GetItemStats', 'UnitDamage', 'UnitAttackSpeed', 'UnitStat', 'GetInventoryItemLink', 'UnitArmor',
   'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded', 'issecretvalue', 'canaccessvalue' }
 
 local MAX_BOOK = 200
@@ -462,7 +462,7 @@ C.STATS = { 'str', 'agi', 'sta', 'int', 'spi' }
 C.SCHOOLS = { 'physical', 'holy', 'fire', 'nature', 'frost', 'shadow', 'arcane' }   -- GetSpellCritChance(1..7)
 
 function C.E17()
-  local r = { path = 'UnitStat 1-5, UnitHealthMax, UnitPowerMax, GetCritChance, GetSpellCritChance, GetDodgeChance, GetShapeshiftForm' }
+  local r = { path = 'UnitStat 1-5, UnitArmor, worn items (GetItemStats), UnitHealthMax, UnitPowerMax, GetCritChance, GetSpellCritChance, GetDodgeChance, GetShapeshiftForm' }
   r.stats = {}
   local any = false
   for i, k in ipairs(C.STATS) do
@@ -471,6 +471,13 @@ function C.E17()
       r.stats[k] = { base = NS.plain(base), stat = NS.plain(stat), pos = NS.plain(pos), neg = NS.plain(neg) }; any = true
     else r.stats[k] = 'n/a' end
   end
+  -- D-031: Stamina and Intellect from gear apart from the rest (UnitStat's base counts gear), armor, and whether
+  -- anything is worn, to fit base health and health per Stamina (and mana per Intellect) by class and level
+  r.gear = C.GearStats()
+  local okA, aBase, aEff, aArm, aPos, aNeg = NS.call('UnitArmor', 'player')
+  if okA and aBase ~= nil then
+    r.armor = { base = NS.plain(aBase), effective = NS.plain(aEff), armor = NS.plain(aArm), pos = NS.plain(aPos), neg = NS.plain(aNeg) }
+  else r.armor = 'n/a' end
   r.maxHealth = NS.orNA(NS.call('UnitHealthMax', 'player'))
   r.maxMana = NS.orNA(NS.call('UnitPowerMax', 'player', 0))
   r.meleeCrit = NS.orNA(NS.call('GetCritChance'))
@@ -483,6 +490,26 @@ function C.E17()
   r.status = any and 'pass' or 'fail'
   if not any then r.why = 'UnitStat gave nothing' end
   return r
+end
+
+--- D-031: Stamina, Intellect and armor summed over the worn items (slots 1-19), how many are worn, and how many
+--- were not loaded yet (their stats are then missing from the sums: the record says so). No item names.
+C.GEAR_KEYS = { sta = 'ITEM_MOD_STAMINA_SHORT', int = 'ITEM_MOD_INTELLECT_SHORT', armor = 'RESISTANCE0_NAME' }
+function C.GearStats()
+  local g = { worn = 0, notLoaded = 0, sta = 0, int = 0, armor = 0 }
+  for slot = 1, 19 do
+    local ok, link = NS.call('GetInventoryItemLink', 'player', slot)
+    if ok and link then
+      g.worn = g.worn + 1
+      local okS, st = NS.callIn('C_Item', 'GetItemStats', link)
+      if not (okS and type(st) == 'table' and next(st) ~= nil) then okS, st = NS.call('GetItemStats', link) end
+      if okS and type(st) == 'table' and next(st) ~= nil then
+        for k, key in pairs(C.GEAR_KEYS) do g[k] = g[k] + (tonumber(NS.plain(st[key])) or 0) end
+      else g.notLoaded = g.notLoaded + 1 end
+    end
+  end
+  g.noGear = g.worn == 0
+  return g
 end
 
 --- The target, for mob level / classification / health (E-17); nil for a player or no target. No name, no GUID.
