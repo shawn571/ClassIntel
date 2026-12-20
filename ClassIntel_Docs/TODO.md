@@ -21,3 +21,5 @@
 
 ## Later
 - A class-table fallback for "Coming soon" (guide) needs a named source for Forever's levels (D-007).
+
+- D-025 (0.3.14-m3): band 1 built (every class, 1-9) and E-19 schema 2. Next: the user's 1-9 leveling file -> `bandsim.py fit`, report each class's error; band 1 sim steps only once calibrated. Then band 2 (10-19): talents in the band, Warrior Sunder stacks, Hunter pet, Shaman Rockbiter vs Flametongue at three weapon speeds (Frostbrand at 20, Windfury at 30), the three Enhancement Flame Shock options. Add-on: a "when an enemy reaches you" step per ranged class (Mage, Warlock, Priest, Hunter, caster Druid), guide or sim sourced, gaps flagged.

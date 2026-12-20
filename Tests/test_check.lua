@@ -753,7 +753,7 @@ T.describe('E-19: the leveling log (D-018)', function()
     set(130, nil, 300)
     W:fire('UNIT_HEALTH', 'player')
     local L = W.env.ClassIntelCheckDB.leveling
-    local r = L.byLevel['12']
+    local r = L.byClass.PALADIN.byLevel['12']
     T.eq(r.fights, 1); T.eq(r.xpFights, 1); T.eq(r.fightSec, 12); T.eq(r.rests, 1); T.eq(r.restSec, 18)
     T.eq(L.recent[1].xp, 30); T.eq(L.recent[1].rest, 18)
     T.eq(NS.Leveling.E19().status, 'pass')
@@ -763,9 +763,44 @@ T.describe('E-19: the leveling log (D-018)', function()
     W:fire('PLAYER_REGEN_DISABLED'); set(110, 60, 100); W:fire('PLAYER_REGEN_ENABLED')
     set(115); W:fire('PLAYER_REGEN_DISABLED')
     set(120, nil, 0); W:fire('PLAYER_DEAD'); W:fire('PLAYER_REGEN_ENABLED')
-    local r = W.env.ClassIntelCheckDB.leveling.byLevel['12']
+    local r = W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.byLevel['12']
     T.eq(r.restsCut, 1); T.eq(r.restSec, 5); T.eq(r.deaths, 1); T.eq(r.fights, 2)
     T.truthy(W.env.ClassIntelCheckDB.leveling.recent[2].died)
+  end)
+  T.it('schema 2 (D-025): per class, kept across probe versions; schema 1 rows kept under legacy', function()
+    local W = F.new({ level = 5, class = 'MAGE', classLoc = 'Mage' })
+    W.env.ClassIntelCheckDB = { leveling = { version = '0.3.0-m3', byLevel = { ['4'] = { fights = 3 } }, recent = {}, secret = {} } }
+    local t, hp = 100, 300
+    W.env.GetTime = function() return t end
+    W.env.UnitHealth = function() return hp end
+    W.env.UnitHealthMax = function() return 300 end
+    W.env.UnitPower = function() return 400 end
+    W.env.UnitPowerMax = function() return 400 end
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    W:fire('PLAYER_LOGIN'); W:flush()
+    W:fire('PLAYER_REGEN_DISABLED'); t = 110; hp = 200; W:fire('PLAYER_REGEN_ENABLED')
+    local L = W.env.ClassIntelCheckDB.leveling
+    T.eq(L.schema, 2); T.eq(L.legacy['4'].fights, 3)
+    T.eq(L.byClass.MAGE.byLevel['5'].fights, 1); T.isnil(L.byClass.PALADIN)
+    L.version = 'an older probe'                       -- a new probe version keeps the log
+    W:fire('PLAYER_REGEN_DISABLED'); t = 120; W:fire('PLAYER_REGEN_ENABLED')
+    T.eq(W.env.ClassIntelCheckDB.leveling.byClass.MAGE.byLevel['5'].fights, 2)
+    T.eq(NS.Leveling.E19().classes, 'MAGE')
+  end)
+  T.it('travel from full health and mana to the next pull (capped), tough fights and the spells cast', function()
+    local W, NS, set = lvl({ level = 12 })
+    W:fire('PLAYER_REGEN_DISABLED'); set(110, 60, 300); W:fire('PLAYER_REGEN_ENABLED')   -- ends full: travel starts
+    set(130); W:setTarget({ 16, 'normal', 500 }); W:fire('PLAYER_REGEN_DISABLED')
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'Cast-guid-1', 20271)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'Cast-guid-2', 20271)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'target', 'Cast-guid-3', 9999)        -- not the player's: not counted
+    set(140, 90, 300); W:fire('PLAYER_REGEN_ENABLED')
+    set(1000); W:fire('PLAYER_REGEN_DISABLED')                                 -- a long break: capped
+    local C = W.env.ClassIntelCheckDB.leveling.byClass.PALADIN
+    local r = C.byLevel['12']
+    T.eq(r.travels, 2); T.eq(r.travelSec, 20 + NS.Leveling.TRAVEL_CAP); T.eq(r.toughFights, 1)
+    T.eq(C.casts['12'][20271], 2); T.isnil(C.casts['12'][9999])
+    for k in pairs(C.casts['12']) do T.eq(type(k), 'number') end
   end)
   T.it('no fight yet: not yet; a secret health is never used', function()
     local W, NS = lvl({ level = 12 })

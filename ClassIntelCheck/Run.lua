@@ -374,7 +374,7 @@ local function later(sec, reason, event)
 end
 R.Later = later
 
-function R.OnEvent(_, event, a1, a2)
+function R.OnEvent(_, event, a1, a2, a3)      -- a2 of UNIT_SPELLCAST_SUCCEEDED is a cast GUID: never saved
   if R.counts[event] ~= nil then R.counts[event] = R.counts[event] + 1 end
   if event == 'PLAYER_LOGIN' then later(5, 'login', event)
   elseif event == 'PLAYER_LEVEL_UP' then later(3, 'level up', event)
@@ -415,7 +415,8 @@ function R.OnEvent(_, event, a1, a2)
   -- E-19: the leveling log (Leveling.lua) times each fight and the rest after it
   if NS.Leveling and R.loggedIn then
     if event == 'PLAYER_REGEN_DISABLED' then pcall(NS.Leveling.FightStart)
-    elseif event == 'PLAYER_REGEN_ENABLED' then pcall(NS.Leveling.FightEnd) end
+    elseif event == 'PLAYER_REGEN_ENABLED' then pcall(NS.Leveling.FightEnd)
+    elseif event == 'UNIT_SPELLCAST_SUCCEEDED' and a1 == 'player' then pcall(NS.Leveling.Cast, a3) end
   end
   if event == 'PLAYER_LOGIN' then R.loggedIn = true end
 end
@@ -440,7 +441,7 @@ function R.Start()
   R.frame = f
   for _, e in ipairs(R.EVENTS) do R.counts[e] = 0; pcall(f.RegisterEvent, f, e) end
   for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'TRAINER_SHOW', 'TRAINER_UPDATE', 'TRAINER_CLOSED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED',
-    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM', 'PLAYER_DEAD', 'UNIT_HEALTH', 'UNIT_POWER_UPDATE' }) do
+    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM', 'PLAYER_DEAD', 'UNIT_HEALTH', 'UNIT_POWER_UPDATE', 'UNIT_SPELLCAST_SUCCEEDED' }) do
     pcall(f.RegisterEvent, f, e)
   end
   pcall(f.SetScript, f, 'OnEvent', R.OnEvent)

@@ -555,3 +555,36 @@ The user's words:
 - Flame Shock stays in every Shaman situation, and the Shaman stays out of the fight-length model (the 0.3.12-m3 question).
 - The Flame Shock steps (Enhancement and Elemental) say to leave it off an enemy that casts spells and keep Earth Shock ready. The Earth Shock steps say to save it for each spell, because the Shocks share one wait. This applies to Elemental too, because the shared wait is the same for every spec.
 - ClassIntel can't tell in advance whether an enemy casts spells, so the steps say it in words; nothing is auto-picked from it.
+
+## D-025 (2026-12-20): the leveling model for every class, by level band
+
+The user's words:
+
+"Build the leveling model for every class, by level band (D-025). Start with levels 1–9 for all 9 classes: no talents, few spells.
+1. Shared core plus one kit per class: spells and ranks by level (from Learn.lua and WoWSims spell rows), the resource (mana, rage, energy, combo points), shared cooldowns (e.g. Shocks), and a simple pet model (Warlock Imp now; Hunter pet from 10).
+2. Ways of playing compared per class, scored by seconds per mob (kill, rest, travel, deaths), for 1 and 3 mobs, with gear as an input (weak, typical and good weapon or wand). Use the wand rules from D-022. Include your three Enhancement options when Shaman reaches the bands where they apply.
+3. Into the steps: a way of playing goes into a step (labelled sim) only if it wins at every gear level; if the winner changes with gear, say so in plain words. Until a band is calibrated, its sim steps stay off, and the guide steps (and the D-024 rule) stand.
+4. Calibration per band: E-19 records kill time, rest time and deaths. I'll level new characters of each class through 1–9 and send the file. Fit mob damage and drink rates to that data, and report the model's error per class before using it.
+5. Then expand: 10–19 (talents start; search only within the band), then 20–29 and so on, each band calibrated before the next. The Ret level 60 check becomes the 50–60 band's check.
+6. Compute: the runs happen on my PC with the pause and resume script. Give me a per-band run command and a time estimate.
+Usual rules: regression tests, code audit, compact reports, one-line replies. Keep building the add-on classes alongside this."
+
+Added while it was being built (the user's words):
+
+"Are we going to see what weapon imbues work best for shaman, based on weapon speed I think there's a difference right?"
+
+"Well windfury isn't available in the 10-19 band so don't do that"
+
+"what imbues are available in the 1-9 band"
+
+"For warrior can we tell how many stacks of sunder (when they get it) is ideal? For mage whether they should use frostbolt or fireball (maybe depends on cast speed at lower levels?) Just want to make sure we're covering all the scenarios. Druid 1-9 they're caster so how much they should wrath and moonfire, vs just thorns and melee, etc. Hunters if we should assume their playstyle will be to kite and use shot timers to know when to stop and shoot until they get a pet. Priests probably need to just smite and shadow word pain until they get a wand, because they can't melee very well."
+
+"Oh and what each ranged class should do if a mob gets into melee range should be discussed in the how to play"
+
+### Claude, within D-025
+- **E-19 fix:** the leveling log was account-wide and was wiped on every probe version. Schema 2 keeps it per class and across versions (the old rows move to `legacy`), and adds travel time, tough fights and the spells cast per level, so the fit can tell which way the character was played.
+- **Band 1 has no talents:** talent names in Learn.lua are left out of the kit below level 10.
+- **Imbues:** in 1–9 the Shaman has only Rockbiter Weapon (Rank 1 at 1, Rank 2 at 8; on Forever it adds flat attack power). Band 2 compares Rockbiter with Flametongue Weapon (from 10) at three weapon speeds; Frostbrand joins at 20 and Windfury at 30. No imbue is ever offered before its learn level.
+- **Scenarios in band 1:** Mage Fireball only against Frostbolt (its slow is modelled) and Fire Blast mixes; Druid Wrath, Moonfire then Wrath, two Wraths then melee, Thorns then melee; Hunter with and without kiting (Concussive Shot from 8); Priest Smite, Shadow Word: Pain then the wand, Smite with Pain, with Power Word: Shield. Warrior Sunder stacks (Sunder Armor at 10) and the Hunter pet come in band 2.
+- **Ranged classes in melee:** a "when an enemy reaches you" step per ranged class (Mage, Warlock, Priest, Hunter, caster Druid), sourced from the guides or the sim; queued as the next add-on part.
+- **No step from the model yet:** no band is calibrated, so nothing is exported to the add-on; a test checks this.

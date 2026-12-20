@@ -6,6 +6,12 @@ local ADDON, NS = ...
 --   start to end), the experience it gave (a kill that gave experience), the rest after it (until health and
 --   mana are full, or cut short by the next fight) and deaths, per level, plus the last LOG_MAX fights. Only the
 --   player's own values; a secret value is saved as 'secret' and never used (D-012). No names, no GUIDs.
+--   Schema 2 (D-025): kept per class (byClass[CLASS]), because ClassIntelCheckDB is account-wide and the user
+--   levels one character of each class; kept across probe versions (only a new SCHEMA starts it again, and the
+--   schema 1 rows are kept under legacy). Each level also has the travel time (from full health and mana to the
+--   next fight, capped at TRAVEL_CAP so a break is not counted), the fights against a tough target (elite, rare,
+--   boss or 3+ levels above), and the spells cast in fights (casts[level][spellID]), so the sim is fitted to the
+--   way the character was played.
 --   E-20, D-019's data against the game: for the talents that pick a step variant, the game's tier (its row:
 --   the order of the node's posY among the nodes of its group) and max ranks against Data/Learn.lua's; and the
 --   trainer's level (the saved E-15 visit) against Data/Learn.lua's learn level for the spells in LEARN_LEVELS.
@@ -16,6 +22,7 @@ NS = NS or {}
 local Lv = {}
 NS.Leveling = Lv
 Lv.LOG_MAX = 30
+Lv.SCHEMA, Lv.TRAVEL_CAP, Lv.CAST_IDS_MAX = 2, 120, 60
 
 local function now() return NS.plain(NS.val('GetTime')) end
 local function num(v) v = NS.plain(v); return type(v) == 'number' and v or nil end
@@ -23,16 +30,34 @@ local function num(v) v = NS.plain(v); return type(v) == 'number' and v or nil e
 local function db()
   local d = NS.env.ClassIntelCheckDB
   if type(d) ~= 'table' then return nil end
-  if type(d.leveling) ~= 'table' or d.leveling.version ~= NS.VERSION then
-    d.leveling = { version = NS.VERSION, byLevel = {}, recent = {}, secret = {} }
+  if type(d.leveling) ~= 'table' or d.leveling.schema ~= Lv.SCHEMA then
+    local old = type(d.leveling) == 'table' and d.leveling.byLevel or nil
+    d.leveling = { schema = Lv.SCHEMA, byClass = {}, recent = {}, secret = {}, legacy = old }
   end
+  d.leveling.version = NS.VERSION
   return d.leveling
 end
 
+local function myClass()
+  local _, c = NS.val('UnitClass', 'player')
+  return type(c) == 'string' and c or '?'
+end
+
+local function classDB(L)
+  local c = myClass()
+  local t = L.byClass[c]
+  if not t then t = { byLevel = {}, casts = {} }; L.byClass[c] = t end
+  return t
+end
+
 local function lvRow(L, level)
+  local C = classDB(L)
   local k = tostring(level or '?')
-  local r = L.byLevel[k]
-  if not r then r = { fights = 0, xpFights = 0, fightSec = 0, rests = 0, restSec = 0, restsCut = 0, deaths = 0 }; L.byLevel[k] = r end
+  local r = C.byLevel[k]
+  if not r then
+    r = { fights = 0, xpFights = 0, fightSec = 0, rests = 0, restSec = 0, restsCut = 0, deaths = 0, travels = 0, travelSec = 0, toughFights = 0 }
+    C.byLevel[k] = r
+  end
   return r
 end
 
@@ -45,7 +70,14 @@ local function full()
   return h >= hm and (not usesMana or not (p and pm) or pm == 0 or p >= pm), h, hm
 end
 
-Lv.fight, Lv.rest = nil, nil
+Lv.fight, Lv.rest, Lv.idle = nil, nil, nil
+
+local function tough()
+  local lv, me = num(NS.val('UnitLevel', 'target')), num(NS.val('UnitLevel', 'player'))
+  local cl = NS.plain(NS.val('UnitClassification', 'target'))
+  if cl == 'elite' or cl == 'rareelite' or cl == 'rare' or cl == 'worldboss' then return true end
+  return lv ~= nil and me ~= nil and (lv == -1 or lv - me >= 3)
+end
 
 function Lv.FightStart()
   local L = db(); if not L then return end
@@ -56,8 +88,15 @@ function Lv.FightStart()
     if Lv.rest.entry then Lv.rest.entry.rest = t - Lv.rest.t; Lv.rest.entry.cut = true end
     Lv.rest = nil
   end
+  local level0 = num(NS.val('UnitLevel', 'player'))
+  if Lv.idle and t and Lv.idle.level == level0 then        -- travel: from full health and mana to this pull
+    local r = lvRow(L, level0)
+    r.travels = r.travels + 1; r.travelSec = r.travelSec + math.min(Lv.TRAVEL_CAP, t - Lv.idle.t)
+  end
+  Lv.idle = nil
   local _, h, hm = full()
-  Lv.fight = { t = t, level = num(NS.val('UnitLevel', 'player')), xp = num(NS.val('UnitXP', 'player')),
+  local ok, isTough = pcall(tough)
+  Lv.fight = { tough = ok and isTough or nil, t = t, level = num(NS.val('UnitLevel', 'player')), xp = num(NS.val('UnitXP', 'player')),
     xpMax = num(NS.val('UnitXPMax', 'player')), hp0 = (h and hm and hm > 0) and math.floor(100 * h / hm + 0.5) or nil }
 end
 
@@ -77,12 +116,32 @@ function Lv.FightEnd()
   local sec = t - f.t
   r.fights = r.fights + 1; r.fightSec = r.fightSec + sec
   if gained and gained > 0 then r.xpFights = r.xpFights + 1 end
-  local e = { lv = f.level, sec = math.floor(sec * 10 + 0.5) / 10, xp = gained, hp0 = f.hp0, died = f.died or nil }
+  if f.tough then r.toughFights = r.toughFights + 1 end
+  local e = { lv = f.level, sec = math.floor(sec * 10 + 0.5) / 10, xp = gained, hp0 = f.hp0, died = f.died or nil,
+    class = myClass(), tough = f.tough }
   table.insert(L.recent, e)
   while #L.recent > Lv.LOG_MAX do table.remove(L.recent, 1) end
   local isFull, h = full()
   if h == nil then L.secret.health = true end
-  if isFull == false and not f.died then Lv.rest = { t = t, level = f.level, entry = e } end
+  if isFull == false and not f.died then Lv.rest = { t = t, level = f.level, entry = e }
+  elseif isFull and not f.died then Lv.idle = { t = t, level = f.level } end
+end
+
+--- A spell the player cast (UNIT_SPELLCAST_SUCCEEDED, unit player) during a fight: counted per level and spell ID.
+function Lv.Cast(spellID)
+  local L, f = db(), Lv.fight
+  spellID = num(spellID)
+  if not (L and f and spellID) then return end
+  local C = classDB(L)
+  local k = tostring(f.level or '?')
+  local t = C.casts[k]
+  if not t then t = {}; C.casts[k] = t end
+  if t[spellID] == nil then
+    local n = 0
+    for _ in pairs(t) do n = n + 1 end
+    if n >= Lv.CAST_IDS_MAX then return end
+  end
+  t[spellID] = (t[spellID] or 0) + 1
 end
 
 --- Health or mana changed: the rest ends when both are full.
@@ -95,6 +154,7 @@ function Lv.Changed()
   local r = lvRow(L, Lv.rest.level)
   r.rests = r.rests + 1; r.restSec = r.restSec + (t - Lv.rest.t)
   if Lv.rest.entry then Lv.rest.entry.rest = math.floor((t - Lv.rest.t) * 10 + 0.5) / 10 end
+  Lv.idle = { t = t, level = Lv.rest.level }
   Lv.rest = nil
 end
 
@@ -103,17 +163,22 @@ function Lv.Died()
   local r = lvRow(L, num(NS.val('UnitLevel', 'player')))
   r.deaths = r.deaths + 1
   if Lv.fight then Lv.fight.died = true end
-  Lv.rest = nil
+  Lv.rest, Lv.idle = nil, nil
 end
 
 --- E-19's result in a run: the log so far.
 function Lv.E19()
   local L = db()
   if not L then return { status = 'n/a', why = 'no saved table yet' } end
-  local fights, xp, deaths = 0, 0, 0
-  for _, r in pairs(L.byLevel) do fights = fights + r.fights; xp = xp + r.xpFights; deaths = deaths + r.deaths end
-  local out = { fights = fights, xpFights = xp, deaths = deaths, levels = 0, secretHealth = L.secret.health or nil }
-  for _ in pairs(L.byLevel) do out.levels = out.levels + 1 end
+  local fights, xp, deaths, levels = 0, 0, 0, 0
+  local classes = {}
+  for c, C in pairs(L.byClass) do
+    classes[#classes + 1] = c
+    for _, r in pairs(C.byLevel) do fights = fights + r.fights; xp = xp + r.xpFights; deaths = deaths + r.deaths; levels = levels + 1 end
+  end
+  table.sort(classes)
+  local out = { fights = fights, xpFights = xp, deaths = deaths, levels = levels, classes = table.concat(classes, ','),
+    schema = L.schema, secretHealth = L.secret.health or nil }
   if xp > 0 then out.status = 'pass' elseif fights > 0 then out.status = 'not yet (no fight that gave experience)'
   else out.status = 'not yet (no fight seen)' end
   return out
