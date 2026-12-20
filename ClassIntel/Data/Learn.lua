@@ -654,6 +654,7 @@ CI.Data.LEARN = {
       ["Fire Vulnerability"] = { "stack", 5 },
       ["Ice Block"] = { "cooldown", 300 },
       ["Presence of Mind"] = { "cooldown", 180 },
+      ["Scorch"] = { "stack", 5 },
     },
   },
   WARLOCK = {

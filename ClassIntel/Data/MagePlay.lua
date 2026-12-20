@@ -44,7 +44,7 @@ CI.Data.PLAY.MAGE = {
     guide('tavern', { 'Frostbolt', 'Fireball' }, 'Frostbolt as your main spell (Fireball until you learn it at level 4).'),
     guide('tavern', { 'Fire Blast' }, 'Fire Blast whenever it is ready.'),
     NOVA,
-    guide('tavern', { 'Polymorph' }, 'If two enemies come: Polymorph one and fight the other.'),
+    guide('tavern', { 'Polymorph' }, 'If two enemies come: Polymorph one and fight the other.', 'solo'),
     guide('tavern', nil, 'When your mana is low: finish the enemy with your wand.'),
     REST,
   },

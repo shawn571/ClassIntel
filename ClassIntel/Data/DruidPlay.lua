@@ -115,7 +115,7 @@ CI.Data.PLAY.DRUID = {
         sim({ 'Demoralizing Roar' }, 'Demoralizing Roar so the enemies near you hit softer.'),
         sim({ 'Primal Bite' }, 'Primal Bite whenever it is ready, to hold the enemy on you.'),
         sim({ 'Lacerate' }, 'Lacerate on the enemy you tank.'),
-        sim({ 'Swipe' }, 'Swipe when two or more enemies are on you.'),
+        sim({ 'Swipe' }, 'Swipe when two or more enemies are on you.', 'multi'),
         sim({ 'Maul' }, 'Maul when your rage is high.'),
         REST,
       },

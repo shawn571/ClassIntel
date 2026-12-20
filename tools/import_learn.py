@@ -79,6 +79,11 @@ def long_fight(e):
     return None
 
 
+# D-020: a spell whose long-fight debuff comes from a talent's trigger, not its own row: the debuff row is read
+# instead (still the sim's numbers). Scorch builds Fire Vulnerability (22959, 5 stacks) through Improved Scorch.
+TRIGGERED = {'MAGE': {'Scorch': 22959}}
+
+
 def build(root):
     R = rows(root)
     E = effects(root)
@@ -125,6 +130,8 @@ def build(root):
             seen.add(name); ns += 1
             lines.append('      [%s] = { %s },' % (json.dumps(name), ', '.join('{ %d, %d }' % (i, lv) for lv, i in ranks)))
             lf = long_fight(E[ranks[-1][1]]) if ranks[-1][1] in E else None
+            if not lf and name in TRIGGERED.get(cls, {}) and TRIGGERED[cls][name] in E:
+                lf = long_fight(E[TRIGGERED[cls][name]])
             if lf: longs.append((name, lf))
         lines.append('    },')
         lines.append('    long = {')

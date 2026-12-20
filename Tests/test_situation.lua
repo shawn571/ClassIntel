@@ -208,3 +208,32 @@ T.describe('D-020: which steps each situation shows', function()
     end
   end)
 end)
+
+T.describe('D-020: Druid and Mage by situation', function()
+  local function texts(class, key, sit)
+    local out = {}
+    for _, st in ipairs(PLAY[class].specs[key].steps) do if Si.Of(st, class)[sit] then out[#out + 1] = st.text end end
+    return out
+  end
+  T.it('Fire: Scorch (it builds 5 stacks of Fire Vulnerability, sim) is left out of Questing and trash, kept for a boss', function()
+    T.eq(Si.Long('MAGE', 'Scorch')[1], 'stack'); T.eq(Si.Long('MAGE', 'Scorch')[2], 5)
+    T.falsy(has(texts('MAGE', 'fire', 'quest'), 'Scorch until'))
+    T.falsy(has(texts('MAGE', 'fire', 'trash'), 'Scorch until'))
+    T.truthy(has(texts('MAGE', 'fire', 'boss'), 'Scorch until'))
+    T.truthy(has(texts('MAGE', 'fire', 'tough'), 'Scorch until'))
+  end)
+  T.it('Bear: Swipe for several enemies and trash, not a boss; Frost and Balance: Blizzard and Hurricane the same', function()
+    T.truthy(has(texts('DRUID', 'feral_bear', 'trash'), 'Swipe')); T.falsy(has(texts('DRUID', 'feral_bear', 'boss'), 'Swipe'))
+    T.truthy(has(texts('MAGE', 'frost', 'multi'), 'Blizzard')); T.falsy(has(texts('MAGE', 'frost', 'quest'), 'Blizzard'))
+    T.truthy(has(texts('DRUID', 'balance', 'trash'), 'Hurricane')); T.falsy(has(texts('DRUID', 'balance', 'boss'), 'Hurricane'))
+  end)
+  T.it('Restoration: the alone step only alone; the heals in every situation; no Alone / In a group toggle', function()
+    T.truthy(has(texts('DRUID', 'restoration', 'quest'), 'Alone:')); T.falsy(has(texts('DRUID', 'restoration', 'trash'), 'Alone:'))
+    T.truthy(has(texts('DRUID', 'restoration', 'boss'), 'Rejuvenation'))
+    T.falsy(PLAY.DRUID.specs.restoration.toggle)
+  end)
+  T.it('the Mage starter: Polymorph for a second enemy only alone', function()
+    local function st(sit) local o = {} for _, s in ipairs(PLAY.MAGE.starter) do if Si.Of(s, 'MAGE')[sit] then o[#o + 1] = s.text end end return o end
+    T.truthy(has(st('quest'), 'Polymorph')); T.falsy(has(st('trash'), 'Polymorph'))
+  end)
+end)
