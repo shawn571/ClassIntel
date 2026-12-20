@@ -31,10 +31,15 @@ def eq(a, b, what):
     if a != b: fails += 1; print('FAIL', what, a, '!=', b)
 eq(pre, ['Alpha'], 'opener')
 eq(pri, ['Beta', 'Gamma', 'Sweeping Strikes', 'Delta'], 'priority: hidden, constant-false, racial and item skipped; groups, sequences, schedules expanded; first use kept')
+# a channelled spell (the Mage lists' Evocation) counts as a step, inside a group's sequence too
+ch = {'priorityList': [{'action': {'groupReference': {'groupName': 'E'}}}, {'action': {'castSpell': {'spellId': {'spellId': 2}}}}],
+      'groups': [{'name': 'E', 'actions': [{'action': {'strictSequence': {'actions': [{'castSpell': {'spellId': {'spellId': 1259705}}},
+        {'channelSpell': {'spellId': {'spellId': 4}}}]}}}]}]}
+eq(w.parse_apl(json.dumps(ch), root)[1], ['Delta', 'Beta'], 'channelSpell read; the Skyborne racial skipped')
 try:
     w.parse_apl(json.dumps({'priorityList': [{'action': {'castSpell': {'spellId': {'spellId': 99}}}}]}), root)
     fails += 1; print('FAIL an unknown ID must stop the import')
 except SystemExit:
     pass
-print('%d passed, %d failed' % (3 - fails, fails))
+print('%d passed, %d failed' % (4 - fails, fails))
 sys.exit(1 if fails else 0)

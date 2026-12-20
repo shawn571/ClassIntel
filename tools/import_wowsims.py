@@ -48,8 +48,16 @@ FILES = {
     'feral': ('ui/specs/druid/feralcat/apls/adaptive.apl.siml', 'siml', False),
     'feral_bear': ('ui/specs/druid/feralbear/apls/adaptive.apl.siml', 'siml', False),
   },
+  # Mage (part 5): one list per build and no talent checks in them; each spec takes the list of the preset
+  # whose points sit in its tree (presets.ts: Arcane, Fire -> deepFire, Frost). ffb and arcaneFireFill are
+  # two-tree level 60 builds (Fire+Frost, Arcane+Fire): not a leveling spec's list (Talent_Branches.md)
+  'MAGE': {
+    'arcane': ('ui/specs/mage/dps/apls/arcane.apl.json', 'apl', False),
+    'fire': ('ui/specs/mage/dps/apls/deepFire.apl.json', 'apl', False),
+    'frost': ('ui/specs/mage/dps/apls/frost.apl.json', 'apl', False),
+  },
 }
-CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE', 'DRUID')
+CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE', 'DRUID', 'MAGE')
 # siml casts that are not class steps: racials (sim/core/racials.go) and Forever's race spells
 SIML_SKIP = {'elunes_light', 'read_leyline', 'blood_fury', 'berserking', 'stoneform', 'eureka', 'war_stomp',
              'shadowmeld', 'perception', 'will_of_the_forsaken', 'cannibalize', 'escape_artist'}
@@ -58,7 +66,7 @@ SIML_NAMES = {'feral_charge_bear': 'Feral Charge', 'feral_charge_cat': 'Feral Ch
 # the sim reports Sweeping Strikes under its hit's ID (sim/warrior/talents_arms.go sweepingStrikesHitID)
 EXTRA_IDS = {12723: 'Sweeping Strikes'}
 # racial cooldowns in the lists (sim/core/racials.go): not class steps
-RACIALS = {20554, 20572, 20594, 1259799, 1259812, 1259813, 1299026}
+RACIALS = {20554, 20572, 20594, 1259705, 1259799, 1259812, 1259813, 1299026}
 # trinket and item uses in the lists: gear, not class steps (29602 Jom Gabbar)
 ITEM_SPELLS = {29602}
 # spell IDs in the Holy build -> the game's English name (sim/paladin/holy/holy_test.go names the Forever ones)
@@ -166,9 +174,10 @@ def parse_apl(text, root):
         cond = action.get('condition')
         if cond == {'const': {'val': 'false'}}:
             return
-        cs = action.get('castSpell')
-        if cs and 'spellId' in cs.get('spellId', {}):
-            out.append(cs['spellId']['spellId'])
+        for kind in ('castSpell', 'channelSpell'):                 # Evocation is a channel (Mage lists)
+            cs = action.get(kind)
+            if cs and 'spellId' in cs.get('spellId', {}):
+                out.append(cs['spellId']['spellId'])
         g = action.get('groupReference', {}).get('groupName')
         if g and g not in seen:
             for e in groups.get(g, []):

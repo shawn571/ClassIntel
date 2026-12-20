@@ -75,3 +75,9 @@
 - Your rotation now and the ideal one also cover the Druid.
 - ClassIntel now supports Paladin, Warrior, Rogue and Druid.
 - ClassIntelCheck: E-18 and E-20 also cover the Druid talents.
+
+## 0.3.6-m3 (2026-12-20)
+- Mage: My kit explains your Mage abilities, and How to play gives steps for Arcane, Fire and Frost at your level (starter steps below 10). Arcane: Frostbolt until Arcane Blast; Missile Barrage brings a fast, free Arcane Missiles. Fire: Heating Up brings Pyroblast at 3 stacks; Improved Scorch brings Scorch for Fire Vulnerability. Frost: Fingers of Frost brings Ice Lance; Winter's Chill brings Cone of Cold; Blizzard with several enemies.
+- Your rotation now and the ideal one also cover the Mage.
+- ClassIntel now supports Paladin, Warrior, Rogue, Druid and Mage.
+- ClassIntelCheck: E-18 and E-20 also cover the Mage talents.

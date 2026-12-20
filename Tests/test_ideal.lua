@@ -78,6 +78,9 @@ local CASES = {
   { class = 'ROGUE', key = 'assassination', talent = 'Blood Splatter', also = { 'Mutilate' } },
   { class = 'DRUID', key = 'feral', talent = 'Shredding Attacks' },
   { class = 'DRUID', key = 'balance', talent = 'Eclipse' },
+  { class = 'MAGE', key = 'arcane', talent = 'Arcane Blast', also = { 'Missile Barrage' } },
+  { class = 'MAGE', key = 'fire', talent = 'Heating Up', also = { 'Improved Scorch' } },
+  { class = 'MAGE', key = 'frost', talent = 'Fingers of Frost', also = { 'Winter\'s Chill' } },
 }
 
 T.describe('D-019: the ideal rotation for the level', function()

@@ -108,16 +108,16 @@ T.describe('release rules: what a player sees (A-8b, A-8d)', function()
     T.truthy(#all > 30)
     for _, s in ipairs(all) do T.isnil(banned(s, false), 'Paladin sees: "' .. s .. '"') end
   end)
-  T.it('a class with no data (Mage): no banned word, no other class named but the supported ones', function()
-    local book = { { 133, 'Fireball', 1, false, '', 'Mage' }, { 168, 'Frost Armor', 1, false, '', 'Mage' } }
-    local groups = { { groupID = 501, displayName = 'Arcane', orderIndex = 0 }, { groupID = 502, displayName = 'Fire', orderIndex = 1 },
-      { groupID = 503, displayName = 'Frost', orderIndex = 2 } }
-    local all, CI = seen({ class = 'MAGE', classLoc = 'Mage', level = 13, book = book, groups = groups,
+  T.it('a class with no data (Warlock): no banned word, no other class named but the supported ones', function()
+    local book = { { 686, 'Shadow Bolt', 1, false, '', 'Warlock' }, { 687, 'Demon Skin', 1, false, '', 'Warlock' } }
+    local groups = { { groupID = 501, displayName = 'Affliction', orderIndex = 0 }, { groupID = 502, displayName = 'Demonology', orderIndex = 1 },
+      { groupID = 503, displayName = 'Destruction', orderIndex = 2 } }
+    local all, CI = seen({ class = 'WARLOCK', classLoc = 'Warlock', level = 13, book = book, groups = groups,
       talents = { { 101, { 12835, 503 }, 2, 1 }, { 102, { 503 }, 2, 2 } } })
     for _, s in ipairs(all) do
-      T.isnil(banned(s, false), 'Mage sees: "' .. s .. '"')
-      for _, c in ipairs({ 'hunter', 'priest', 'shaman', 'warlock' }) do
-        T.falsy(string.lower(s):find('%f[%a]' .. c .. '%f[%A]'), 'Mage sees ' .. c .. ': "' .. s .. '"')
+      T.isnil(banned(s, false), 'Warlock sees: "' .. s .. '"')
+      for _, c in ipairs({ 'hunter', 'priest', 'shaman' }) do
+        T.falsy(string.lower(s):find('%f[%a]' .. c .. '%f[%A]'), 'Warlock sees ' .. c .. ': "' .. s .. '"')
       end
     end
     for _, o in pairs(CI.Home.pageButtons) do T.falsy(o.on) end

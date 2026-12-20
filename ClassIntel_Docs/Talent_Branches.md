@@ -61,7 +61,7 @@ WoWSims Forever `784897e`. The first table was made by `python3 tools/wowsims_sc
 | Druid Balance | `balance/defaults.siml` (not under ui/specs) | talent Eclipse; racial | variant Eclipse | trait tree names | names | written (0.3.5-m3) |
 | Druid Restoration | none | - | - | - | - | guide only (Method, Warcraft Tavern) |
 | Hunter (all) | 11 lists: `default`, `clean_weave`, `normal_weave`, `melee`, `turret*`, `track`, `walk_in`, `pull`, `common`, `weave_common`; builds bm, mm, sv | spell known Strider Kick; the build files pick a list | the build (spec) picks the list | spec (game) | which list each build file names | to write |
-| Mage (all) | `arcane`, `arcaneFireFill`, `deepFire`, `ffb`, `frost` | spell 1259705 (a Skyborne racial); item 13937 | one list per build: the spec picks it | spec (game) | n/a | to write |
+| Mage (all) | `arcane`, `arcaneFireFill`, `deepFire`, `ffb`, `frost` | spell 1259705 (a Skyborne racial); item 13937 | one list per build: Arcane -> `arcane`, Fire -> `deepFire`, Frost -> `frost` (presets.ts); `ffb` and `arcaneFireFill` are two-tree level 60 builds, not used. The lists' proc auras pick our variants: Arcane Blast and Missile Barrage; Heating Up and Improved Scorch; Fingers of Frost and Winter's Chill | spec (game); talents by name | names | written (0.3.6-m3) |
 | Warlock (all) | builds `aff_wrack`, `demo_fire_brand`, `demo_shadow_brand`, `destro`, `sm_ruin` | Siphon Life 18881; auras; items | one list per build: the spec (and the pet) picks it | spec, pet (game) | pet read | to write |
 | Priest Disc / Holy | `healer/builds/disc_testing`, `holy_testing` (test builds) | items | one list per spec | spec | n/a | to write |
 | Priest Shadow | none (`dps/defaults.siml` only) | - | - | - | - | guide |

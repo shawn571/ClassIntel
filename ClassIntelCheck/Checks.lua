@@ -397,6 +397,7 @@ C.BRANCH_TALENTS = {
   WARRIOR = { 'Improved Slam', 'Improved Berserker Rage', 'Spearing Strike' },
   ROGUE = { 'Mutilate', 'Blood Splatter', 'Flawless Execution', 'Boot Knife', 'Hemorrhage' },
   DRUID = { 'Eclipse', 'Shredding Attacks' },
+  MAGE = { 'Arcane Blast', 'Missile Barrage', 'Heating Up', 'Improved Scorch', 'Fingers of Frost', 'Winter\'s Chill' },
 }
 C.E18_MAX_NODES = 500
 

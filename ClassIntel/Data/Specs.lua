@@ -67,7 +67,7 @@ CI.Data.SPECS = {
 }
 
 --- The classes ClassIntel explains, from the Data/<Class>.lua files, in the order they were added (for
---- "ClassIntel supports %s for now"): "Paladin, Warrior, Rogue and Druid".
+--- "ClassIntel supports %s for now"): "Paladin, Warrior, Rogue, Druid and Mage".
 function CI.Data.Supported()
   local names = { PALADIN = 'Paladin', WARRIOR = 'Warrior', HUNTER = 'Hunter', ROGUE = 'Rogue', PRIEST = 'Priest',
     SHAMAN = 'Shaman', MAGE = 'Mage', WARLOCK = 'Warlock', DRUID = 'Druid' }
