@@ -501,5 +501,7 @@ User's words:
 Usual rules: our own words, sources labelled, regression tests, code audit, package blocks, compact reports, one-line replies."
 
 ### Claude, within D-020
+- **Bane of Agony (0.3.8-m3):** the long-fight rule (a damage over time past 22 s; Agony lasts 24 s and its damage grows) leaves it out of Questing and Dungeon: trash, labelled sim. Both Warlock guides use it on ordinary quest mobs (Warcraft Tavern pulls with it). The rule is followed; the user is asked whether the guides should win here.
+- **Scorch (0.3.8-m3):** its long-fight value comes from Improved Scorch's Fire Vulnerability (5 stacks), a talent's trigger, not Scorch's own row; `tools/import_learn.py` reads that debuff's row for Scorch (TRIGGERED), still the sim's numbers.
 - **Version:** 0.3.4-m3 is already the D-019 package, so the Paladin, Warrior and Rogue situations part is 0.3.7-m3. Druid (0.3.5-m3) and Mage (0.3.6-m3) were built before D-020; they get situations next, then Warlock (paused, its importer work kept aside) and the other classes are built with situations from the start.
 - **Fight-length test:** running the level 60 lists at 25 s and 180 s needs the WoWSims Go sim, which runs on the user's PC. It ships as a script for that PC. Until its results come back, the "long fight only" mark comes from the lists themselves: a spell the list casts only while the fight has more than a set time left (its `remainingTime` conditions). That is sim data, labelled sim, and the PC run checks it.

@@ -1,0 +1,152 @@
+local ADDON, CI = ...
+-- ClassIntel / Data / WarlockPlay.lua                                              (D-014 part 6)
+--
+-- PURPOSE
+--   The steps of "How to play right now" for a Warlock, in our own words (NFR-03), as Data/PaladinPlay.lua.
+--   WoWSims Forever lists: the Warlock lists sit in build files (ui/specs/warlock/dps/builds/*.build.json,
+--   player.rotation). Each spec takes the build whose points sit in its tree: Affliction aff_wrack, Demonology
+--   demo_shadow_brand, Destruction destro (Talent_Branches.md).
+--   What the lists branch on: the number of enemies (several: Hellfire, Bane of Havoc, Immolate on each); how long
+--   the fight has left (Bane of Doom only with a minute to go, a damage over time only if the enemy lives longer
+--   than it lasts: the D-020 situations do that job, Core/Situation.lua); Shadow Trance, Nightfall's proc
+--   (Affliction: an instant Shadow Bolt); Demonic Brand on the enemy (Demonology: Searing Pain to brand it).
+--   Conflagrate, Shadowburn and Incinerate are talent spells: their steps show once you have them.
+--   Left out of leveling, each with its reason in `branches`: Revelation (a weapon enchant), Blood Fury (an Orc
+--   racial), level 60 items.
+--   Guide facts used (read 2026-12-20, our words): Method's WoW Forever Warlock leveling guide (updated 10 Dec
+--   2026): Immolate from level 1, Demon Skin, the Imp out from level 1, the Voidwalker at 10 to tank, the Succubus
+--   at 20; Corruption and Bane of Agony on enemies that will live long enough; a wand as early as you can, over
+--   Drain Life unless you need the health; drain tanking from about level 30; Affliction is the leveling spec,
+--   Demonology takes Demonic Brand, Destruction has the weakest sustain. Warcraft Tavern's WoW Forever Warlock
+--   leveling guide: send your demon in, Bane of Agony to pull from 8, Corruption from 4, Immolate on enemies that
+--   live long enough, then the wand (Shadow Bolt until you have one); Life Tap between pulls; a second enemy:
+--   Fear it, put your damage over time on it, and finish the first; Conflagrate and Shadowburn for burst,
+--   Incinerate as the Destruction filler from 40.
+--   The guides read say nothing we could use on dungeons, threat or tough enemies; no such steps are written.
+
+CI = CI or {}
+CI.Data = CI.Data or {}
+CI.Data.PLAY = CI.Data.PLAY or {}
+
+-- when: 'single' | 'multi' | 'solo' | 'group' (Core/Situation.lua maps it), or a list of D-020 situations
+local function sits(when) if type(when) == 'table' then return nil, when end return when, nil end
+local function sim(spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'sim', when = w, sits = s, vs = vs } end
+local function guide(g, spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'guide', guide = g, when = w, sits = s, vs = vs } end
+local function set(...) local o = {}; for _, k in ipairs({ ... }) do o[k] = true end return o end
+
+local BUFF = guide('tavern', { 'Demon Armor', 'Demon Skin' }, 'Before you pull: Demon Skin (Demon Armor from 20) on, your demon out; send it in first.')
+local PET = guide('tavern', { 'Summon Voidwalker', 'Summon Imp' }, 'Send your demon at the enemy first; the Voidwalker holds it on itself.', 'solo')
+local WAND = guide('method', nil, 'Finish the enemy with your wand to save mana (Shadow Bolt until you have a wand).', { 'quest', 'tough' })
+local FEAR = guide('tavern', { 'Fear' }, 'If a second enemy comes: Fear it, put your damage over time on it, and finish the first.', { 'multi' })
+local REST = guide('tavern', { 'Life Tap' }, 'Between fights: Life Tap for mana, then eat to get your health back.', 'solo')
+local DOOM = sim({ 'Bane of Doom' }, 'On an enemy that will live a minute or more, like a boss: Bane of Doom.')
+local CORR = sim({ 'Corruption' }, 'Corruption on each enemy that will live a while.')
+local AGONY = sim({ 'Bane of Agony' }, 'Bane of Agony on an enemy that will live a while (Amplify Curse first, if you have it).')
+local TAP = sim({ 'Life Tap' }, 'When your mana is low and your health high: Life Tap.')
+local HELL = sim({ 'Hellfire' }, 'With three or more enemies close around you: Hellfire (it burns you too).', 'multi')
+local LEVEL60 = 'a level 60 item the list uses before the pull or in a long fight; gear, not a leveling step'
+local DEATHCOIL = 'the level 60 list casts it only in the last second of a fight for its damage; leveling, the guides keep it to stop an enemy (My kit)'
+
+CI.Data.PLAY.WARLOCK = {
+  GUIDES = {
+    method = { name = 'Method', url = 'method.gg/wow-forever/wow-forever-warlock-leveling-guide-and-talents' },
+    tavern = { name = 'Warcraft Tavern', url = 'warcrafttavern.com/forever/guides/warlock-leveling' },
+  },
+  starter = {
+    guide('method', { 'Demon Skin', 'Summon Imp' }, 'Before you pull: Demon Skin on, and your Imp out.'),
+    PET,
+    guide('method', { 'Immolate' }, 'Immolate the enemy as it comes: it is cheap.'),
+    guide('tavern', { 'Corruption' }, 'Corruption on it once you have it (level 4).'),
+    guide('tavern', { 'Shadow Bolt' }, 'Shadow Bolt until it dies, or your wand once you have one.'),
+    FEAR,
+    REST,
+  },
+  specs = {
+    affliction = {
+      steps = {
+        BUFF,
+        FEAR,
+        DOOM,
+        CORR,
+        AGONY,
+        sim({ 'Siphon Life' }, 'Siphon Life on an enemy that will live a while: it heals you too.'),
+        sim({ 'Shadow Bolt' }, 'Shadow Bolt when Shadow Trance lights up: it is instant then.', nil, set('nightfall')),
+        WAND,
+        TAP,
+        sim({ 'Wrack' }, 'Once your damage over time spells are on: Wrack, to make them tick faster.'),
+        REST,
+      },
+      variants = {
+        { key = 'nightfall', needs = { 'Nightfall' }, label = 'Nightfall build' },
+      },
+      branches = {
+        spellsKnown = { ['18881'] = 'Siphon Life' },
+        aurasKnown = {
+          ['17941'] = 'Shadow Trance, the proc of the Nightfall talent: it picks the Nightfall build (the talent, read by E-18)',
+          ['17794'] = 'Shadow Vulnerability, from Improved Shadow Bolt, a Destruction talent this Affliction build does not take',
+          ['20572'] = 'Blood Fury, an Orc racial the list uses with its cooldowns; a race\'s spell, not a class step',
+        },
+        gearItems = LEVEL60,
+      },
+      skip = {
+        ['Amplify Curse'] = 'a cooldown the list uses right before Bane of Agony; the Bane of Agony step names it',
+        ['Death Coil'] = DEATHCOIL,
+      },
+    },
+    demonology = {
+      steps = {
+        BUFF,
+        FEAR,
+        DOOM,
+        sim({ 'Searing Pain' }, 'Searing Pain when the enemy has no Demonic Brand: your demon\'s next hits on it deal more.', nil, set('brand')),
+        AGONY,
+        CORR,
+        sim({ 'Immolate' }, 'With several enemies: Immolate on each one that will live a while.', 'multi'),
+        sim({ 'Shadow Bolt' }, 'Shadow Bolt the rest of the time.'),
+        WAND,
+        TAP,
+        HELL,
+        REST,
+      },
+      variants = {
+        { key = 'brand', needs = { 'Demonic Brand' }, label = 'Demonic Brand build' },
+      },
+      branches = {
+        aurasKnown = {
+          ['1323392'] = 'Revelation, a weapon enchant the list needs for its Shadow Bolt to keep Shadow Vulnerability up; gear, not a leveling step',
+          ['17794'] = 'Shadow Vulnerability, from Improved Shadow Bolt; the list uses it only with the Revelation enchant (above)',
+        },
+        gearItems = LEVEL60,
+      },
+      skip = {
+        ['Death Coil'] = DEATHCOIL,
+      },
+    },
+    destruction = {
+      steps = {
+        BUFF,
+        FEAR,
+        sim({ 'Immolate' }, 'Pull with Immolate, and keep it on the enemy.'),
+        DOOM,
+        sim({ 'Bane of Havoc' }, 'With two or more enemies: Bane of Havoc on one; it takes part of your damage to the others.', 'multi'),
+        AGONY,
+        CORR,
+        sim({ 'Conflagrate' }, 'Conflagrate when your Immolate is on the enemy: one big instant hit.'),
+        sim({ 'Shadowburn' }, 'Shadowburn to finish an enemy; you get the Soul Shard back if it dies soon after.'),
+        sim({ 'Incinerate' }, 'Incinerate the rest of the time: Immolate makes it hit harder.'),
+        TAP,
+        HELL,
+        REST,
+      },
+      branches = {
+        gearItems = LEVEL60,
+      },
+      skip = {
+        ['Soul Fire'] = 'the list opens with this slow cast, which uses a Soul Shard; leveling, keep your shards for your demons and Healthstones (guide)',
+        ['Amplify Curse'] = 'a cooldown the list uses right before Bane of Agony; the Bane of Agony step names it',
+        ['Searing Pain'] = 'the level 60 list casts it only in the last second of a fight; leveling, Shadow Bolt or Incinerate does that job',
+        ['Death Coil'] = DEATHCOIL,
+      },
+    },
+  },
+}

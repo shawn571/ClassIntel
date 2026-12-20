@@ -85,12 +85,12 @@ T.describe('ClassIntel M2: reading the kit', function()
     T.truthy(CI.KitPage.note.text:find('cannot read your spellbook', 1, true))
   end)
   T.it('another class: every ability under Other, and the page says plainly which classes ClassIntel supports', function()
-    local book = { { 686, 'Shadow Bolt', 1, false, '', 'Warlock' }, { 687, 'Demon Skin', 1, false, '', 'Warlock' } }
-    local W, CI = session({ class = 'WARLOCK', classLoc = 'Warlock', book = book, talents = false, level = 5 })
+    local book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' } }
+    local W, CI = session({ class = 'HUNTER', classLoc = 'Hunter', book = book, talents = false, level = 5 })
     local m = CI.Kit.Read()
     T.falsy(m.supported); T.eq(#m.abilities, 2); T.eq(m.abilities[1].role, 'other')
     W:slash('/classintel', 'kit')
-    T.truthy(CI.KitPage.head.text:find('ClassIntel supports Paladin, Warrior, Rogue, Druid and Mage for now', 1, true))
+    T.truthy(CI.KitPage.head.text:find('ClassIntel supports Paladin, Warrior, Rogue, Druid, Mage and Warlock for now', 1, true))
   end)
 end)
 
@@ -675,13 +675,13 @@ T.describe('ClassIntel M2 fix 3: Home and its first-run welcome (D-011)', functi
     T.eq(CI.Home.hint.text, 'Open ClassIntel any time with /classintel.')
   end)
   T.it('a class with no data: says plainly which classes it supports, and lights nothing (D-009 3b, A-8d)', function()
-    local W, CI = session({ class = 'WARLOCK', classLoc = 'Warlock', level = 13, book = { { 686, 'Shadow Bolt', 1, false, '', 'Warlock' }, { 687, 'Demon Skin', 1, false, '', 'Warlock' } },
-      groups = { { groupID = 501, displayName = 'Affliction', orderIndex = 0 }, { groupID = 502, displayName = 'Demonology', orderIndex = 1 }, { groupID = 503, displayName = 'Destruction', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } })
+    local W, CI = session({ class = 'HUNTER', classLoc = 'Hunter', level = 13, book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' } },
+      groups = { { groupID = 501, displayName = 'Beast Mastery', orderIndex = 0 }, { groupID = 502, displayName = 'Marksmanship', orderIndex = 1 }, { groupID = 503, displayName = 'Survival', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } })
     enter(W, true, false)
     local H = CI.Home
     T.truthy(CI.Welcome.IsShown())
-    T.eq(H.spec.text, 'Your talents point to: Destruction (damage).')
-    T.truthy(H.pageLines.kit.text:find('ClassIntel supports Paladin, Warrior, Rogue, Druid and Mage for now.', 1, true))
+    T.eq(H.spec.text, 'Your talents point to: Survival (damage).')
+    T.truthy(H.pageLines.kit.text:find('ClassIntel supports Paladin, Warrior, Rogue, Druid, Mage and Warlock for now.', 1, true))
     T.falsy(H.pageLines.kit.text:find('Start here', 1, true))
     for _, o in pairs(H.pageButtons) do T.falsy(o.on) end
   end)
@@ -740,12 +740,12 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
       { 772, 'Rend', 1, false, 'Rank 1', 'Warrior' }, { 6546, 'Rend', 1, false, 'Rank 2', 'Warrior' } },
     groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0 }, { groupID = 502, displayName = 'Fury', orderIndex = 1 },
       { groupID = 503, displayName = 'Protection', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } }
-  -- a class with no data (D-014 part 2: Warrior is supported now)
-  local LOCK = { class = 'WARLOCK', classLoc = 'Warlock', level = 13,
-    book = { { 686, 'Shadow Bolt', 1, false, '', 'Warlock' }, { 687, 'Demon Skin', 1, false, '', 'Warlock' },
-      { 172, 'Corruption', 1, false, 'Rank 1', 'Warlock' }, { 6222, 'Corruption', 1, false, 'Rank 2', 'Warlock' } },
-    groups = { { groupID = 501, displayName = 'Affliction', orderIndex = 0 }, { groupID = 502, displayName = 'Demonology', orderIndex = 1 },
-      { groupID = 503, displayName = 'Destruction', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } }
+  -- a class with no data (D-014 part 6: Warlock is supported now)
+  local LOCK = { class = 'HUNTER', classLoc = 'Hunter', level = 13,
+    book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' },
+      { 1978, 'Serpent Sting', 1, false, 'Rank 1', 'Hunter' }, { 13549, 'Serpent Sting', 1, false, 'Rank 2', 'Hunter' } },
+    groups = { { groupID = 501, displayName = 'Beast Mastery', orderIndex = 0 }, { groupID = 502, displayName = 'Marksmanship', orderIndex = 1 },
+      { groupID = 503, displayName = 'Survival', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } }
   local function visible(o)
     while o do
       if o.shown == false then return false end
@@ -768,7 +768,7 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     T.truthy(n > 5, what .. ': texts checked')
   end
   for _, size in ipairs({ { 640, 440 }, { 520, 320 } }) do
-    for _, who in ipairs({ { 'Paladin', nil }, { 'Warrior', WAR }, { 'Warlock', LOCK } }) do
+    for _, who in ipairs({ { 'Paladin', nil }, { 'Warrior', WAR }, { 'Hunter', LOCK } }) do
       T.it(who[1] .. ' at ' .. size[1] .. 'x' .. size[2] .. ': Home, My kit and How to play, every text wraps or fits', function()
         local W, CI, ui = session(who[2], { version = 1, window = { x = 0, y = 0, w = size[1], h = size[2] } })
         W:slash('/classintel'); checkFonts(ui, who[1] .. ' Home')
@@ -781,7 +781,7 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     local W, CI = session(LOCK)
     W:slash('/classintel', 'kit')
     local head = CI.KitPage.head
-    T.truthy(head.text:find('supports Paladin, Warrior, Rogue, Druid and Mage for now', 1, true))
+    T.truthy(head.text:find('supports Paladin, Warrior, Rogue, Druid, Mage and Warlock for now', 1, true))
     T.truthy(head.wrap); T.eq(head.w, 638 - 24)
   end)
   T.it('role and All tooltips open below the button, not over the title bar (bug 5)', function()

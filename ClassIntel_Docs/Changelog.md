@@ -87,3 +87,10 @@
 - In Questing and Dungeon: trash, damage spells that only pay off in a long fight (long cooldowns, damage over time past 25 s, debuffs that stack) are left out and named under the steps, labelled sim.
 - New guide steps: Paladin and Warrior tanks in a dungeon; Holy Paladin's group steps; Divine Protection, Hammer of Justice and Retaliation against a tough enemy; Rogue Kick, Feint, Gouge or Cheap Shot, and Expose Armor on a boss.
 - ClassIntelCheck: new check E-21 proves the calls the pick reads (instance, group, target level and classification) and keeps one record per kind of place and target.
+
+## 0.3.8-m3 (2026-12-20)
+- Warlock: My kit explains your Warlock abilities, and How to play gives steps for Affliction, Demonology and Destruction at your level (starter steps below 10). Affliction: Nightfall brings an instant Shadow Bolt. Demonology: Demonic Brand brings Searing Pain to brand the enemy for your demon. Destruction: Conflagrate, Shadowburn and Incinerate once you have them. Fear a second enemy when alone; Hellfire in a dungeon pull.
+- Druid and Mage steps reviewed by situation: Fire's Scorch (it builds Fire Vulnerability) and the Warlock's Bane of Agony, Siphon Life and Bane of Doom are left out of short fights (sim); Swipe and Polymorph only where they fit.
+- Your rotation now and the ideal one also cover the Warlock.
+- ClassIntel now supports Paladin, Warrior, Rogue, Druid, Mage and Warlock.
+- ClassIntelCheck: E-18 and E-20 also cover the Warlock talents.

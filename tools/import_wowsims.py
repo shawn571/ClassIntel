@@ -56,8 +56,17 @@ FILES = {
     'fire': ('ui/specs/mage/dps/apls/deepFire.apl.json', 'apl', False),
     'frost': ('ui/specs/mage/dps/apls/frost.apl.json', 'apl', False),
   },
+  # Warlock (part 6): the lists sit in build files (player.rotation, read as an .apl.json). Each spec takes the
+  # build whose points sit in its tree (talentsString): Affliction -> aff_wrack, Demonology -> demo_shadow_brand
+  # (Shadow Bolt; demo_fire_brand is the Imp and Searing Pain variant), Destruction -> destro. sm_ruin is a
+  # two-tree build (Affliction + Destruction), not used (Talent_Branches.md)
+  'WARLOCK': {
+    'affliction': ('ui/specs/warlock/dps/builds/aff_wrack.build.json', 'buildapl', False),
+    'demonology': ('ui/specs/warlock/dps/builds/demo_shadow_brand.build.json', 'buildapl', False),
+    'destruction': ('ui/specs/warlock/dps/builds/destro.build.json', 'buildapl', False),
+  },
 }
-CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE', 'DRUID', 'MAGE')
+CLASSES = ('PALADIN', 'WARRIOR', 'ROGUE', 'DRUID', 'MAGE', 'WARLOCK')
 # siml casts that are not class steps: racials (sim/core/racials.go) and Forever's race spells
 SIML_SKIP = {'elunes_light', 'read_leyline', 'blood_fury', 'berserking', 'stoneform', 'eureka', 'war_stomp',
              'shadowmeld', 'perception', 'will_of_the_forsaken', 'cannibalize', 'escape_artist'}
@@ -66,7 +75,7 @@ SIML_NAMES = {'feral_charge_bear': 'Feral Charge', 'feral_charge_cat': 'Feral Ch
 # the sim reports Sweeping Strikes under its hit's ID (sim/warrior/talents_arms.go sweepingStrikesHitID)
 EXTRA_IDS = {12723: 'Sweeping Strikes'}
 # racial cooldowns in the lists (sim/core/racials.go): not class steps
-RACIALS = {20554, 20572, 20594, 1259705, 1259799, 1259812, 1259813, 1299026}
+RACIALS = {20554, 20572, 20594, 1259705, 1259799, 1259812, 1259813, 1259817, 1259821, 1259823, 1299026}
 # trinket and item uses in the lists: gear, not class steps (29602 Jom Gabbar)
 ITEM_SPELLS = {29602}
 # spell IDs in the Holy build -> the game's English name (sim/paladin/holy/holy_test.go names the Forever ones)
@@ -178,6 +187,9 @@ def parse_apl(text, root):
             cs = action.get(kind)
             if cs and 'spellId' in cs.get('spellId', {}):
                 out.append(cs['spellId']['spellId'])
+        md = action.get('strictMultidot') or action.get('multidot')           # Warlock dots on several enemies
+        if md and 'spellId' in md.get('spellId', {}):
+            out.append(md['spellId']['spellId'])
         g = action.get('groupReference', {}).get('groupName')
         if g and g not in seen:
             for e in groups.get(g, []):
@@ -220,6 +232,7 @@ def build(root):
             text = data.decode('utf-8')
             if kind == 'siml': pre, pri = parse_siml(text)
             elif kind == 'build': pre, pri = parse_build(text)
+            elif kind == 'buildapl': pre, pri = parse_apl(json.dumps(json.loads(text)['player']['rotation']), root)
             else: pre, pri = parse_apl(text, root)
             br = (wowsims_scan.siml if kind == 'siml' else wowsims_scan.js)(text)
             specs.append((cls, key, path, sha, test, pre, pri, br))

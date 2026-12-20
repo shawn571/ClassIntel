@@ -398,6 +398,7 @@ C.BRANCH_TALENTS = {
   ROGUE = { 'Mutilate', 'Blood Splatter', 'Flawless Execution', 'Boot Knife', 'Hemorrhage' },
   DRUID = { 'Eclipse', 'Shredding Attacks' },
   MAGE = { 'Arcane Blast', 'Missile Barrage', 'Heating Up', 'Improved Scorch', 'Fingers of Frost', 'Winter\'s Chill' },
+  WARLOCK = { 'Nightfall', 'Demonic Brand' },
 }
 C.E18_MAX_NODES = 500
 

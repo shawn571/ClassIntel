@@ -131,6 +131,7 @@ Lv.TIERS = {
   DRUID = { ['Eclipse'] = { 5, 3 }, ['Shredding Attacks'] = { 3, 3 } },
   MAGE = { ['Arcane Blast'] = { 3, 1 }, ['Missile Barrage'] = { 2, 2 }, ['Heating Up'] = { 4, 1 }, ['Improved Scorch'] = { 4, 3 },
     ['Fingers of Frost'] = { 5, 2 }, ['Winter\'s Chill'] = { 6, 5 } },
+  WARLOCK = { ['Nightfall'] = { 4, 2 }, ['Demonic Brand'] = { 4, 3 } },
 }
 -- rank 1 learn levels of some trainer spells (Data/Learn.lua, sim), to compare with the trainer's (game)
 Lv.LEARN_LEVELS = {
@@ -139,6 +140,7 @@ Lv.LEARN_LEVELS = {
   ROGUE = { ['Shank'] = 24, ['Slice and Dice'] = 10, ['Rupture'] = 20, ['Garrote'] = 14 },
   DRUID = { ['Moonfire'] = 4, ['Starfire'] = 20, ['Cat Form'] = 20, ['Rake'] = 24 },
   MAGE = { ['Frostbolt'] = 4, ['Fire Blast'] = 6, ['Polymorph'] = 8, ['Evocation'] = 20 },
+  WARLOCK = { ['Corruption'] = 4, ['Bane of Agony'] = 8, ['Fear'] = 8, ['Summon Voidwalker'] = 10 },
 }
 
 local function treeNodes()

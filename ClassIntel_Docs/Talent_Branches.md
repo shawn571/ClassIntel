@@ -62,7 +62,7 @@ WoWSims Forever `784897e`. The first table was made by `python3 tools/wowsims_sc
 | Druid Restoration | none | - | - | - | - | guide only (Method, Warcraft Tavern) |
 | Hunter (all) | 11 lists: `default`, `clean_weave`, `normal_weave`, `melee`, `turret*`, `track`, `walk_in`, `pull`, `common`, `weave_common`; builds bm, mm, sv | spell known Strider Kick; the build files pick a list | the build (spec) picks the list | spec (game) | which list each build file names | to write |
 | Mage (all) | `arcane`, `arcaneFireFill`, `deepFire`, `ffb`, `frost` | spell 1259705 (a Skyborne racial); item 13937 | one list per build: Arcane -> `arcane`, Fire -> `deepFire`, Frost -> `frost` (presets.ts); `ffb` and `arcaneFireFill` are two-tree level 60 builds, not used. The lists' proc auras pick our variants: Arcane Blast and Missile Barrage; Heating Up and Improved Scorch; Fingers of Frost and Winter's Chill | spec (game); talents by name | names | written (0.3.6-m3) |
-| Warlock (all) | builds `aff_wrack`, `demo_fire_brand`, `demo_shadow_brand`, `destro`, `sm_ruin` | Siphon Life 18881; auras; items | one list per build: the spec (and the pet) picks it | spec, pet (game) | pet read | to write |
+| Warlock (all) | builds `aff_wrack`, `demo_fire_brand`, `demo_shadow_brand`, `destro`, `sm_ruin` | Siphon Life 18881; auras Shadow Trance 17941 (Nightfall's proc), Shadow Vulnerability 17794 (Improved Shadow Bolt), Revelation 1323392 (a weapon enchant), Blood Fury 20572 (Orc racial); the number of enemies; the fight's time left; items | one list per spec, from the build whose points sit in its tree: Affliction -> `aff_wrack`, Demonology -> `demo_shadow_brand` (`demo_fire_brand` is its Imp variant), Destruction -> `destro`; `sm_ruin` is a two-tree build, not used. Variants: Nightfall (an instant Shadow Bolt on Shadow Trance), Demonic Brand (Searing Pain to brand the enemy). Conflagrate, Shadowburn, Incinerate: talent spells, shown once known. Time left: the D-020 situations (Bane of Doom, Bane of Agony and Siphon Life left out of short fights). Revelation, Blood Fury and items left out, with reasons | spec (game); talents by name (E-18); Demonic Brand on the enemy is not read (display only) | E-18 and E-20 for Nightfall and Demonic Brand | written (0.3.8-m3) |
 | Priest Disc / Holy | `healer/builds/disc_testing`, `holy_testing` (test builds) | items | one list per spec | spec | n/a | to write |
 | Priest Shadow | none (`dps/defaults.siml` only) | - | - | - | - | guide |
 | Shaman Restoration | `rotations/chain_heal`, `mana_first` | items | which to show: both, as two choices | n/a | n/a | to write |
@@ -80,7 +80,7 @@ Checked in the sim's quoted tooltips (sim) or to check in game (tooltip): every 
 | Priest | Shackle Undead | Undead | to check in game |
 | Mage | Polymorph | Beasts, Humanoids, Critters (classic) | to check in game |
 | Hunter | Scare Beast | Beasts | to check in game |
-| Warlock | Banish; Enslave Demon | Demons and Elementals; Demons | to check in game |
+| Warlock | Banish; Subjugate Demon | Demons and Elementals; Demons | in My kit's lines (0.3.8); not a step; to check in game |
 | Druid | Hibernate; Soothe Animal | Beasts and Dragonkin; Beasts | to check in game |
 | Rogue | Sap | Humanoids, out of combat | in My kit's line (0.3.3); not a step; tooltip to check in game |
 | Warrior | Spearing Strike | much more damage to Giants and Dragonkin (works on all) | sim `talents_arms.go` (VersusBonus Giant, Dragonkin); in the Arms and Fury steps (0.3.2); tooltip to check in game |
