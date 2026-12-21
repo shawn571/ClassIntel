@@ -23,7 +23,7 @@ import hashlib, json, os, re, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wowsims_scan
 
-COMMIT = '784897e1083b0a2cb0cc1bba9c969c92bdd29cf6'
+COMMIT = 'fd919354c16973308ebd32ae94fc11916dead020'
 FILES = {
   'PALADIN': {
     'retribution': ('ui/specs/paladin/retribution/apls/default.apl.siml', 'siml', False),

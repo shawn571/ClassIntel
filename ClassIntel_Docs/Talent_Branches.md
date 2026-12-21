@@ -1,6 +1,6 @@
 # Talent branches in the WoWSims Forever lists (D-014)
 
-WoWSims Forever `784897e`. The first table was made by `python3 tools/wowsims_scan.py <checkout>` (ours) and is regenerated on each new pin. Sources: **sim** = the WoWSims file; **game** = read in game; **guide** = a named guide, in our words.
+WoWSims Forever `fd91935` (D-034; the scan gives the same table as at `784897e`). The first table was made by `python3 tools/wowsims_scan.py <checkout>` (ours) and is regenerated on each new pin. Sources: **sim** = the WoWSims file; **game** = read in game; **guide** = a named guide, in our words.
 
 ## 1. What each list branches on (generated)
 

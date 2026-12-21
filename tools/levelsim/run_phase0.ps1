@@ -31,10 +31,10 @@ function Step([string]$title, [scriptblock]$body) {
 }
 
 Set-Content -Path $results -Value @("ClassIntel leveling sim results", "== cores: $([Environment]::ProcessorCount), workers: $Workers") -Encoding UTF8
-Step "0. WoWSims Forever at 784897e" {
+Step "0. WoWSims Forever at fd91935" {
   if (-not (Test-Path $ws)) { git clone --quiet https://github.com/wowsims/forever $ws }
-  git -C $ws fetch --quiet origin 784897e1083b0a2cb0cc1bba9c969c92bdd29cf6
-  git -C $ws checkout --quiet 784897e1083b0a2cb0cc1bba9c969c92bdd29cf6
+  git -C $ws fetch --quiet origin fd919354c16973308ebd32ae94fc11916dead020
+  git -C $ws checkout --quiet fd919354c16973308ebd32ae94fc11916dead020
   git -C $ws rev-parse HEAD
 }
 $csv = Join-Path $Out "levelstats.csv"

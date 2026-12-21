@@ -16,10 +16,10 @@ step() {  # a title, then the command: its output is collected, timed and writte
   [ "$CODE" -ne 0 ] && FAILED=$((FAILED + 1))
 }
 wowsims() { [ -d "$WS" ] || git clone --quiet https://github.com/wowsims/forever "$WS"
-  git -C "$WS" fetch --quiet origin 784897e1083b0a2cb0cc1bba9c969c92bdd29cf6 && git -C "$WS" checkout --quiet 784897e1083b0a2cb0cc1bba9c969c92bdd29cf6 && git -C "$WS" rev-parse HEAD; }
+  git -C "$WS" fetch --quiet origin fd919354c16973308ebd32ae94fc11916dead020 && git -C "$WS" checkout --quiet fd919354c16973308ebd32ae94fc11916dead020 && git -C "$WS" rev-parse HEAD; }
 levelstats() { if [ -f "$CSV" ]; then echo "kept: $CSV"; else python3 -I tools/levelsim/make_levelstats.py --out "$CSV"; fi; }
 printf 'ClassIntel leveling sim results\n== cores: %s, workers: %s\n' "$(getconf _NPROCESSORS_ONLN)" "$WK" > "$RES"
-step "0. WoWSims Forever at 784897e" wowsims
+step "0. WoWSims Forever at fd91935" wowsims
 step "1. levelstats CSV (CMaNGOS 1.12 tables + Forever racials, made on this PC)" levelstats
 step "2. selftest" python3 -I tools/levelsim/levelsim.py selftest
 step "3. rotation table" python3 -I tools/levelsim/levelsim.py rotation --wowsims "$WS" --levelstats "$CSV" --iterations 50

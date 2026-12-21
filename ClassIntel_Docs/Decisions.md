@@ -798,3 +798,23 @@ The user's second message (sent while this was built):
 - **The no-gear key:** `:gearnone` / `:gearworn` ends every stats key. A secret record under the old key goes on the next plain read; a plain one stays under its old key.
 - **Sanity grid gear:** +4 Stamina from gear (the user's Warrior 13: 43 against 39), not a per-level guess.
 - **No data change for 1.60.2 yet:** our Sunder Armor and Expose Armor lines state no numbers, and Bastion has no line. The Expose Armor dungeon step will need a note ("not when a Warrior keeps 5 Sunder Armor up") once the shared effect is confirmed and 1.60.2 is live: queued in TODO.md.
+
+## D-034 (2026-12-21): WoWSims re-pin to fd91935; the damage side at level 15
+
+The user's words:
+
+"0.3.20 verified (9fe25e7, 430 Lua tests pass, both tocs list 16001 and 16002). There was no earlier PTR test; ignore "1.19.3". I ran `fit_stats.py` on my live file:
+
+* Mana: 15 per Intellect above 20 fits exactly on all 8 Paladin records, so it's unchanged from Classic.
+* Health fits exactly, apart from +300 (Might of Stormwind) on four records.
+* Priest 19 (0.3.1 record, no buff list): +310 health and −60 mana against the formula. I'll take a fresh reading.
+
+Move the WoWSims pin to its newest commit: re-run the importer and the talent-branch scan, report every rotation change against `784897e` (e.g. Arms Cleave at 30 rage, Fury Whirlwind before Execute) and which How to play steps move, and record it in THIRD_PARTY.md.
+Next, the damage side: with health and mana right, find why the Warrior and Mage at 15 still die to two same-level mobs. Armor is still a placeholder; the probe now records real armor (Human Warrior 13: 630, of which 572 from gear). Use those records as the armor input, and list what else on the damage side is a placeholder.
+Usual rules: regression tests, code audit, compact reports, one-line replies."
+
+Claude, within:
+- Pin `fd919354c16973308ebd32ae94fc11916dead020` (WoWSims master, 2026-12-21; licence unchanged). By file content, the only rotation change since `784897e` is Arms Cleave with 2+ enemies at 30 rage (was 40). Fury Whirlwind before Execute and the Paladin judgement swap are commits merged after the pin whose content was already in `784897e`; the D-033 report's list came from commit titles and overstated it. The talent-branch scan gives the same table. No How to play step moves: our Cleave step names no rage figure.
+- Mana rule recorded as fitted on Forever (the user's 8 Paladin records). The Priest 19 0.3.1 record is left out of every fit until the fresh reading.
+- Armor: gear armor per level fitted from the user's record (mail 572 / 13 a level), plus 2 x Agility (the record's other 58 = 2 x 29). Cloth and leather keep a third and two thirds of mail: PLACEHOLDER until a record exists. Model d034-1.
+- No new package: the add-on's data changed only in the pin text and the Arms file's sha256; the next package carries it.

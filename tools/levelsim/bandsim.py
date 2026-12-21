@@ -54,7 +54,11 @@ MOUNT = {'level': 40, 'pct': 60, 'cast': 3.0}   # PLACEHOLDER: the classic 1.12 
 SPEED_TALENTS = {'PALADIN': 'Pursuit of Justice'}   # passive speed talents on Forever (Feline Swiftness is not in Learn.lua)
 MOVE_TALENTS = {'Pursuit of Justice', 'Improved Ghost Wolf', 'Improved Sprint'}
 WAND_CLASSES = ('MAGE', 'WARLOCK', 'PRIEST')                # D-022
-CLOTH, LEATHER, MAIL = 10, 20, 30                           # PLACEHOLDER armor per level
+# d034: gear armor per level. MAIL is fitted from the user's E-17 record (Human Warrior 13: 572 of its 630 armor from
+# gear, the other 58 = 2 x Agility 29), label game. CLOTH and LEATHER keep the old 1:2:3 shares of it: PLACEHOLDER
+# until a cloth or leather record exists. Armor = 2 x Agility + gear armor (the Classic rule; the record fits it).
+MAIL = 572 / 13.0
+CLOTH, LEATHER = MAIL / 3, 2 * MAIL / 3
 
 PH = {
     'melee_dps': lambda L: 2.5 + 0.75 * L, 'melee_speed': 3.0,      # a leveling weapon (same curve as levelsim)
@@ -370,7 +374,7 @@ def stats_at(levelstats, cls, L):
 # 1 each + 15 for each Stamina above 20 (Classic gives 10), times the race's health share (Tauren 1.05), plus flat buffs.
 HP_PER_STA = 15
 # Mana: basemana + the first 20 Intellect 1 each + 15 for each above 20 (the Classic rule), times the race's mana share
-# (Gnome 1.05). Not fitted on Forever yet: tools/levelsim/fit_stats.py checks it against the probe's records.
+# (Gnome 1.05). d034: the user's fit_stats.py run fits it exactly on all 8 Paladin records (unchanged from Classic).
 MANA_PER_INT = 15
 
 def max_health(basehp, sta, race_mult=1.0, flat=0.0, per=None):
@@ -424,8 +428,10 @@ class Kit:
             self.wdps *= P['onehand_mult']; self.block += P['shield_block']
         self.bow = (P['bow_dps'](L) * g * (1 + self.fx.ranged_pct / 100.0), P['bow_speed']) if cls == 'HUNTER' else None
         self.mob = D['mobs'][min(L, max(D['mobs']))]
+        if P.get('mob_hp_mult', 1.0) != 1.0:              # d034: the damage-side check (CMaNGOS median health x0.85)
+            self.mob = dict(self.mob, hp=self.mob['hp'] * P['mob_hp_mult'])
         self.mob_arm = self.mob['armor'] / (self.mob['armor'] + 400 + 85 * L)
-        a = P['armor'][cls] * L
+        a = P['armor'][cls] * L + (2 * st['agi'] if P.get('agi_armor', True) else 0)   # d034: + 2 x Agility
         if self.style == '1h_shield': a += P['shield_armor'](L)
         a *= 1 + self.fx.armor_pct / 100.0
         a *= P.get('armor_mult', 1.0)
@@ -1232,7 +1238,7 @@ def params_for(calib, band, cls):
 # ---------------------------------------------------------------------------------------------- runs
 # Saved results are stamped with the model version. A new version runs into its own subfolder, so results of
 # an older model are never resumed or read by a newer one (0.3.17 bug: 0.3.14 results crashed the verdict).
-MODEL_VERSION = 'd033-1'      # d033: Forever health formula (15 per Stamina, race share); d029: Heroic Strike paid once (was twice), 5 gear and 5 travel points, band 2      # raise when a change alters what a result file holds or means
+MODEL_VERSION = 'd034-1'      # d033: Forever health formula (15 per Stamina, race share); d029: Heroic Strike paid once (was twice), 5 gear and 5 travel points, band 2      # raise when a change alters what a result file holds or means
 
 def band_dir(out, band): return os.path.join(out, 'model_' + MODEL_VERSION, 'band_%02d' % band)
 def task_path(out, band, cls, L): return os.path.join(band_dir(out, band), '%s_%02d.json' % (cls, L))
@@ -1679,6 +1685,47 @@ def sanity_grid(a, D, levelstats, say):
             say('  %s %d (2 / 3 enemies): %s' % (cls, L, '; '.join(cells)))
     return 0
 
+# d034: what each damage-side PLACEHOLDER or unproven input does to the 2-enemy deaths at level 15. Each case changes
+# one input; the label says where its value comes from.
+DAMAGE_CASES = [
+    ('now (game armor fit, ExpectedStat enemies)', {}),
+    ('enemy health x0.85 (CMaNGOS median, 1.12 data)', {'mob_hp_mult': 0.85}),
+    ('enemy damage x0.72 (CMaNGOS, read as a second)', {'mob_dps_mult': 0.72}),
+    ('both CMaNGOS readings', {'mob_hp_mult': 0.85, 'mob_dps_mult': 0.72}),
+    ('weapon damage x1.25 (PLACEHOLDER weapon)', {'melee_dps': lambda L: (2.5 + 0.75 * L) * 1.25,
+                                                  'caster_melee_dps': lambda L: (1.5 + 0.5 * L) * 1.25}),
+    ('your damage x1.25 (spell and weapon math)', {'dmg_mult': 1.25}),
+    ('gear Strength +1 a level (PLACEHOLDER 0)', {'gear_str_pl': 1}),
+    ('Might of Stormwind +300 health (its haste not modelled)', {'flat_hp': 300}),
+    ('ranged: 6 s before enemies reach you (kiting)', {'reach_s': 6.0}),
+]
+
+def damage_side(a, D, levelstats, say):
+    """d034: Warrior and Mage (or --classes) at level 15 (or --levels) against 2 enemies 3 s apart: one fight against
+    one enemy (kill time, damage dealt and taken a second), then the deaths of each case in DAMAGE_CASES, and the
+    one-enemy budget: dying is near when 3 x kill time x damage taken a second passes your health."""
+    n_f = a.iterations or 60
+    out = {}
+    for cls in (a.classes or ('WARRIOR', 'MAGE')):
+        for L in (a.levels or [15]):
+            say('%s %d (2 enemies 3 s apart, %d fights a case, best way of %s):' % (cls, L, n_f, '/'.join(SANITY_WAYS.get(cls, ('first',)))))
+            for label, over in DAMAGE_CASES:
+                P = dict(PH, gear_sta=4, **over); k = Kit(D, cls, L, 'typical', levelstats, P)
+                best = None
+                for key in SANITY_WAYS.get(cls, (WAYS[band_of(L)][cls][0][0],)):
+                    way = dict((w[0], w[2]) for w in WAYS[band_of(L)][cls])[key]
+                    one = [fight(k, way, 1, random.Random(seed_of(a.seed, cls, L, key, 1, it)), k.max_hp, k.max_mana, {'pet_hp': 0.0})
+                           for it in range(n_f)]
+                    t1 = sum(r[0] for r in one) / n_f; lost = sum(k.max_hp - r[1] for r in one) / n_f
+                    d = sum(fight(k, way, 2, random.Random(seed_of(a.seed, cls, L, key, 2, it)), k.max_hp, k.max_mana, {'pet_hp': 0.0})[3]
+                            for it in range(n_f))
+                    if best is None or d < best[0]: best = (d, key, t1, lost)
+                d, key, t1, lost = best
+                out[(cls, L, label)] = 100.0 * d / n_f
+                say('  %-56s %3.0f%% died  (%s; one enemy: %4.1f s, %3.0f of %d health lost, need under %.0f%% for two)' % (
+                    label, 100.0 * d / n_f, key, t1, lost, k.max_hp, 100.0 / 3))
+    return out
+
 def cmd_sanity(a, say=print):
     """d030 point 1: a level L Warrior, Paladin and Mage (or --classes) against 2 and 3 same-level enemies, from full
     health and mana: how often they die, health over a typical fight, and what kills them, with the d029 enemy side
@@ -1687,6 +1734,8 @@ def cmd_sanity(a, say=print):
     D = load(a.wowsims, a.learn)
     levelstats = load_levelstats(a.levelstats)
     if getattr(a, 'grid', False): return sanity_grid(a, D, levelstats, say)
+    if getattr(a, 'damage_side', False):
+        damage_side(a, D, levelstats, say); return 0
     L = (a.levels or [15])[0]
     n_f = a.iterations or 60
     old = {'hit_table': 'd029', 'heal_cast': False, 'use_cc': False, 'arrive_gap_s': 0.0, 'potions': False}
@@ -1758,6 +1807,7 @@ def main(argv=None):
         s.add_argument('--classes', nargs='*'); s.add_argument('--normal-priority', action='store_true')
         s.add_argument('--beam', type=int); s.add_argument('--levels', type=int, nargs='*')
         s.add_argument('--grid', action='store_true')      # sanity: D-031 health and armor grid
+        s.add_argument('--damage-side', action='store_true')   # sanity: d034 damage-side cases
     a = p.parse_args(argv)
     if a.cmd == 'selftest': return selftest()
     if a.band not in BANDS: raise SystemExit('band %d is not built yet (D-025: 1 = levels 1-9 first)' % a.band)

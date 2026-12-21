@@ -34,10 +34,10 @@ function Step([string]$title, [scriptblock]$body) {
 }
 
 Set-Content -Path $results -Value @("ClassIntel band(s) $($bands -join ', ') results", "== cores: $([Environment]::ProcessorCount), workers: $Workers") -Encoding UTF8
-Step "0. WoWSims Forever at 784897e" {
+Step "0. WoWSims Forever at fd91935" {
   if (-not (Test-Path $ws)) { git clone --quiet https://github.com/wowsims/forever $ws }
-  git -C $ws fetch --quiet origin 784897e1083b0a2cb0cc1bba9c969c92bdd29cf6
-  git -C $ws checkout --quiet 784897e1083b0a2cb0cc1bba9c969c92bdd29cf6
+  git -C $ws fetch --quiet origin fd919354c16973308ebd32ae94fc11916dead020
+  git -C $ws checkout --quiet fd919354c16973308ebd32ae94fc11916dead020
   git -C $ws rev-parse HEAD
 }
 $csv = Join-Path $Out "levelstats.csv"
@@ -61,7 +61,7 @@ foreach ($b in $bands) {
   if ($script:lastCode -eq 0) {
     Step "5.$b band $b verdict" { python -I tools\levelsim\bandsim.py verdict --band $b --out $Out @cal }
     Step "6.$b band $b guide check and export (D-028)" {
-      python -I tools\levelsim\bandsim.py export --band $b --out $Out --lua $lua --pin 784897e @cal
+      python -I tools\levelsim\bandsim.py export --band $b --out $Out --lua $lua --pin fd91935 @cal
     }
   } else {
     Step "5.$b skipped" { "skipped: steps 5 and 6, because step 4 did not run (see its message above)" }
