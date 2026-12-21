@@ -39,7 +39,7 @@ function R.EventResults(now)
   local cause = {
     SPELLS_CHANGED = true,                                              -- the game sends it at every login
     LEARNED_SPELL_IN_SKILL_LINE = (now.spells or 0) > (base.spells or 0),
-    PLAYER_LEVEL_UP = (tonumber(now.level) or 0) > (tonumber(base.level) or 0),
+    PLAYER_LEVEL_UP = (NS.num(now.level) or 0) > (NS.num(base.level) or 0),
     PLAYER_EQUIPMENT_CHANGED = now.weapon ~= base.weapon,
     ACTIVE_PLAYER_SPECIALIZATION_CHANGED = false,                       -- Forever: one spec per class [inherited]
   }
@@ -67,7 +67,7 @@ local function snapshot(level, book, e05, e10)
   local spells = 0
   for _, e in ipairs(book and book.entries or {}) do if e.t == 1 or e.t == 'SPELL' then spells = spells + 1 end end
   local talents = 0
-  for _, v in pairs(e05 and e05.perGroup or {}) do talents = talents + (tonumber(v) or 0) end
+  for _, v in pairs(e05 and e05.perGroup or {}) do talents = talents + (NS.num(v) or 0) end
   local weapon = e10 and e10.slots and e10.slots[1] and e10.slots[1].item or 'none'
   return { level = level, spells = spells, talents = talents, weapon = weapon }
 end
@@ -139,7 +139,8 @@ function R.RunAll(reason)
     safe('E23', Lv.E23, tr)
   end
   local e17 = safe('E17', C.E17)
-  R.RecordStats(e17, class, raceFile, raceID, level, reason)
+  local okR, errR = pcall(R.RecordStats, e17, class, raceFile, raceID, level, reason)   -- D-032: never stops the run
+  if not okR and type(e17) == 'table' then e17.recordError = tostring(errR) end
   -- the visit's run: also when the list was still empty 1.5 s after TRAINER_SHOW (a TRAINER_UPDATE then fills it)
   if reason == 'trainer' or (res.E15.status ~= 'n/a' and res.E15.status ~= 'fail') then R.trainerRun = run end
   if reason == 'level up' then R.MarkLevelUpRun() end
@@ -200,11 +201,34 @@ end
 
 --- One stats record per class, race, level and shapeshift form (D-009), outside the run history. A record in a
 --- form also saves how each stat differs from the record in no form at the same level (does a form change UnitStat?).
+--- D-032: the fields of an E-17 read that came back secret (a secret value, or the saved string 'secret').
+function R.SecretFields(rec)
+  local out = {}
+  local function chk(name, v)
+    if v == 'secret' or (v ~= nil and type(v) ~= 'table' and NS.isSecret(v)) then out[#out + 1] = name end
+  end
+  for _, k in ipairs(C.STATS) do
+    local st = type(rec.stats) == 'table' and rec.stats[k]
+    if st == 'secret' then out[#out + 1] = k
+    elseif type(st) == 'table' then for _, f in ipairs({ 'base', 'stat', 'pos', 'neg' }) do chk(k .. '.' .. f, st[f]) end end
+  end
+  chk('maxHealth', rec.maxHealth); chk('maxMana', rec.maxMana); chk('meleeCrit', rec.meleeCrit); chk('dodge', rec.dodge)
+  for k, v in pairs(type(rec.spellCrit) == 'table' and rec.spellCrit or {}) do chk('spellCrit.' .. k, v) end
+  for k, v in pairs(type(rec.armor) == 'table' and rec.armor or {}) do chk('armor.' .. k, v) end
+  table.sort(out)
+  return out
+end
+
+R.MAX_SECRET_LOG = 20
+
+--- Saves one stats record per class, race, level, spec, loadout and form (D-009 point 6, D-011 probe c). A record in a
+--- form also saves how each stat differs from the record in no form at the same level (does a form change UnitStat?).
+--- D-032: a read with secret stats is marked (statsSecret, secretFields) and never used as the no-form base; it never
+--- replaces a plain record, and the next plain read replaces it. Each secret read is logged (E-24: when, in combat?).
 function R.RecordStats(e17, class, race, raceID, level, reason)
   if type(e17) ~= 'table' or e17.status ~= 'pass' then return nil end
   local d = db()
   if type(d.stats) ~= 'table' then d.stats = {} end
-  -- keyed by loadout too (D-011: a dual-spec switch changed melee crit 19.4 -> 25.4 under the same "form")
   local lo = e17.loadout or {}
   local function keyFor(form)
     return table.concat({ tostring(class), tostring(race), tostring(level), 'spec ' .. tostring(lo.spec or 'none'),
@@ -215,22 +239,37 @@ function R.RecordStats(e17, class, race, raceID, level, reason)
     formName = e17.formName, spec = lo.spec, configID = lo.configID, points = lo.points, stats = e17.stats,
     maxHealth = e17.maxHealth, maxMana = e17.maxMana, meleeCrit = e17.meleeCrit, spellCrit = e17.spellCrit,
     dodge = e17.dodge, armor = e17.armor, gear = e17.gear, reason = reason, v = NS.VERSION }
+  local secret = R.SecretFields(rec)
+  local inCombat = NS.plain(NS.val('InCombatLockdown'))
+  if #secret > 0 then
+    rec.statsSecret, rec.secretFields, rec.inCombat = true, secret, inCombat
+    if type(d.statsSecretLog) ~= 'table' then d.statsSecretLog = {} end
+    local log = d.statsSecretLog
+    log[#log + 1] = { reason = reason, inCombat = inCombat, form = e17.form, formName = e17.formName, level = level,
+      fields = #secret, first = secret[1], v = NS.VERSION }
+    while #log > R.MAX_SECRET_LOG do table.remove(log, 1) end
+  end
   if (e17.form or 0) ~= 0 then
     local base = d.stats[keyFor(0)]
-    if base and type(base.stats) == 'table' then
+    local baseSecret = base and (base.statsSecret or #R.SecretFields(base) > 0)
+    if base and type(base.stats) == 'table' and not baseSecret then
       rec.vsNoForm = {}
       for _, k in ipairs(C.STATS) do
-        local a, b = rec.stats[k], base.stats[k]
+        local a, b = rec.stats and rec.stats[k], base.stats[k]
         if type(a) == 'table' and type(b) == 'table' then
-          rec.vsNoForm[k] = { base = (a.base or 0) - (b.base or 0), stat = (a.stat or 0) - (b.stat or 0) }
-        end
+          rec.vsNoForm[k] = { base = NS.diff(a.base, b.base), stat = NS.diff(a.stat, b.stat) }
+        elseif a == 'secret' or b == 'secret' then rec.vsNoForm[k] = 'secret' end
       end
+    elseif baseSecret then rec.vsNoForm = 'secret: the no-form record has secret stats; a plain read will replace it'
     else rec.vsNoForm = 'no record in no form at this level and loadout yet' end
   end
-  if d.stats[key] == nil then
+  local old = d.stats[key]
+  if old == nil then
     local n = 0
     for _ in pairs(d.stats) do n = n + 1 end
     if n >= R.MAX_STATS then d.statsFull = true; return nil end
+  elseif #secret > 0 and not (old.statsSecret or #R.SecretFields(old) > 0) then
+    return key, old                                    -- a secret read never replaces a plain record
   end
   d.stats[key] = rec
   return key, rec

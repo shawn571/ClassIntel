@@ -32,12 +32,12 @@ Lv.build = 'none'                     -- the build the next fight counts under; 
 
 --- The level band of a level, as tools/levelsim/bandsim.py's BANDS: 1-9, 10-19, ... 50-60.
 function Lv.Band(level)
-  level = tonumber(level) or 0
+  level = NS.num(level) or 0
   if level < 10 then return 1 end
   return math.min(6, math.floor(level / 10) + 1)
 end
 
-local function now() return NS.plain(NS.val('GetTime')) end
+local function now() return NS.num(NS.val('GetTime')) end   -- D-032: never a secret or a string
 local function num(v) v = NS.plain(v); return type(v) == 'number' and v or nil end
 
 local function db()
@@ -378,7 +378,7 @@ function Lv.E20(class, trainerRows)
   for name, exp in pairs(levels or {}) do
     local best
     for _, row in ipairs(trainerRows or {}) do
-      local l = tonumber(row.l)
+      local l = NS.num(row.l)
       if row.n == name and l and l > 0 and (not best or l < best) then best = l end
     end
     r.spells[name] = { exp = exp, trainer = best }

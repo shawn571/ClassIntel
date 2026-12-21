@@ -49,8 +49,8 @@ local function bookModern()
     local okL, li = NS.callIn('C_SpellBook', 'GetSpellBookSkillLineInfo', i)
     if okL and type(li) == 'table' then
       lines[#lines + 1] = { name = li.name, offset = li.itemIndexOffset, count = li.numSpellBookItems, offSpec = li.offSpecID }
-      local first = (tonumber(li.itemIndexOffset) or 0) + 1
-      local last = (tonumber(li.itemIndexOffset) or 0) + (tonumber(li.numSpellBookItems) or 0)
+      local first = (NS.num(li.itemIndexOffset) or 0) + 1
+      local last = (NS.num(li.itemIndexOffset) or 0) + (NS.num(li.numSpellBookItems) or 0)
       for j = first, last do
         if #entries >= MAX_BOOK then break end
         local okI, it = NS.callIn('C_SpellBook', 'GetSpellBookItemInfo', j, bank)
@@ -147,7 +147,7 @@ function C.E04(level)
     r.unspent = NS.orNA(okU, un)
   end
   if ok and configID and r.treeIDs then r.status = 'pass'
-  elseif ok and tonumber(level) and level < 10 then r.status = 'pass-no-config'    -- no talents before level 10: right
+  elseif ok and NS.num(level) and level < 10 then r.status = 'pass-no-config'    -- no talents before level 10: right
   else r.status = 'fail'; r.why = ok and 'no trait config at level ' .. tostring(level) or 'GetActiveConfigID missing' end
   r.path = 'C_ClassTalents.GetActiveConfigID + C_Traits.GetConfigInfo'
   return r
@@ -163,7 +163,7 @@ local function readTree(configID, treeID)
     local okI, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
     if okI and type(n) == 'table' then
       local g = type(n.groupIDs) == 'table' and n.groupIDs[1] or 'none'
-      local rp = tonumber(n.ranksPurchased) or 0
+      local rp = NS.num(n.ranksPurchased) or 0
       list[#list + 1] = { id = nodeID, rp = rp, ar = n.activeRank, mx = n.maxRanks, g = g, x = n.posX, y = n.posY,
         e = type(n.activeEntry) == 'table' and n.activeEntry.entryID or nil }
       perGroup[g] = (perGroup[g] or 0) + rp
@@ -174,7 +174,7 @@ local function readTree(configID, treeID)
 end
 
 function C.E05(e04)
-  local configID = tonumber(e04 and e04.configID)
+  local configID = NS.num(e04 and e04.configID)
   local treeID = e04 and type(e04.treeIDs) == 'table' and e04.treeIDs[1] or nil
   local r = { path = 'C_Traits.GetTreeNodes + GetNodeInfo (ranksPurchased per groupIDs[1])' }
   -- the group calls Forever's own talent frame uses [inherited]; arguments tried in more than one shape
@@ -188,7 +188,7 @@ function C.E05(e04)
   for i = 1, 3 do r.specInfo[i] = NS.pack(NS.callIn('C_SpecializationInfo', 'GetSpecializationInfo', i)) end
   r.getSpecialization = NS.pack(NS.call('GetSpecialization'))
   if not (configID and treeID) then
-    local lvl = tonumber(e04 and e04.level)
+    local lvl = NS.num(e04 and e04.level)
     if lvl and lvl < 10 then r.status, r.why = 'n/a', 'level ' .. lvl .. ': no talents before level 10'
     else r.status, r.why = 'fail', 'no config or tree' end
     return r
@@ -212,7 +212,7 @@ function C.E05(e04)
 end
 
 function C.E06(e04, e05)
-  local configID = tonumber(e04 and e04.configID)
+  local configID = NS.num(e04 and e04.configID)
   local out = {}
   for i, n in ipairs(e05 and e05.bought or {}) do
     if i > 60 then break end
@@ -245,11 +245,11 @@ end
 C.MAX_GROUPS, C.MAX_NODES = 80, 400
 
 function C.E16(e04)
-  local configID = tonumber(e04 and e04.configID)
+  local configID = NS.num(e04 and e04.configID)
   local treeID = e04 and type(e04.treeIDs) == 'table' and e04.treeIDs[1] or nil
   local r = { path = 'GetGroupDisplayInfoByTreeID + GetTreeNodes / GetNodeInfo (all groupIDs) + GetGroupCurrencyInfo' }
   if not (configID and treeID) then
-    local lvl = tonumber(e04 and e04.level)
+    local lvl = NS.num(e04 and e04.level)
     if lvl and lvl < 10 then r.status, r.why = 'n/a', 'level ' .. lvl .. ': no talents before level 10'
     else r.status, r.why = 'fail', 'no config or tree' end
     return r
@@ -279,7 +279,7 @@ function C.E16(e04)
     if i > C.MAX_NODES then r.nodesTruncated = true; break end
     local okI, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
     if okI and type(n) == 'table' then
-      local rp = tonumber(n.ranksPurchased) or 0
+      local rp = NS.num(n.ranksPurchased) or 0
       -- D-011: 0.2.1 and 0.2.2 files showed the node groups empty on 51 of 51 nodes [reported], while E-05 (which
       -- reads n.groupIDs[1] by index) and ClassIntel's spec read them. So they are read here by index (1, 2, ...)
       -- as E-05 does, which also works if the list is a proxy that pairs and # cannot see, and saved under the
@@ -359,7 +359,7 @@ function C.Loadout()
   for i, nodeID in ipairs(okN and type(nodes) == 'table' and nodes or {}) do
     if i > 500 then break end
     local okG, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
-    local rp = okG and type(n) == 'table' and tonumber(n.ranksPurchased) or 0
+    local rp = okG and type(n) == 'table' and NS.num(n.ranksPurchased) or 0
     if rp > 0 then
       for _, gid in ipairs((C.GroupList(n.groupIDs))) do
         if pts[gid] then pts[gid] = pts[gid] + rp; break end
@@ -380,7 +380,7 @@ end
 --- an aura).
 function C.Form()
   local okF, form = NS.call('GetShapeshiftForm')
-  local out = { index = okF and tonumber(form) or 0 }
+  local out = { index = okF and NS.num(form) or 0 }
   if out.index > 0 then
     local ok, icon, active, castable, spellID = NS.call('GetShapeshiftFormInfo', out.index)
     if ok then out.spell = spellID; out.name = spellID and NS.spellName(spellID) or nil; out.icon = icon end
@@ -430,8 +430,8 @@ function C.E18(class)
           if name and wanted[name] then
             local t = r.talents[name]
             t.inTree, t.node, t.spell = true, nodeID, def.spellID
-            t.rank = tonumber(n.ranksPurchased) or 0
-            t.maxRank = tonumber(n.maxRanks)
+            t.rank = NS.num(n.ranksPurchased) or 0
+            t.maxRank = NS.num(n.maxRanks)
             t.bought = t.rank > 0
             if def.spellID then t.known = NS.known(def.spellID) end
           end
@@ -504,7 +504,7 @@ function C.GearStats()
       local okS, st = NS.callIn('C_Item', 'GetItemStats', link)
       if not (okS and type(st) == 'table' and next(st) ~= nil) then okS, st = NS.call('GetItemStats', link) end
       if okS and type(st) == 'table' and next(st) ~= nil then
-        for k, key in pairs(C.GEAR_KEYS) do g[k] = g[k] + (tonumber(NS.plain(st[key])) or 0) end
+        for k, key in pairs(C.GEAR_KEYS) do g[k] = g[k] + (NS.num((st[key])) or 0) end
       else g.notLoaded = g.notLoaded + 1 end
     end
   end
@@ -566,12 +566,12 @@ function C.E07(book, level)
     end
   end
   local withLevel = 0
-  for _, l in ipairs(levels) do if tonumber(l.level) then withLevel = withLevel + 1 end end
+  for _, l in ipairs(levels) do if NS.num(l.level) then withLevel = withLevel + 1 end end
   local maxLevel = C.MaxLevel()
   local status, why, path = nil, nil, 'spellbook FutureSpell + GetSpellBookItemLevelLearned / GetSpellLevelLearned'
   if future > 0 then status = withLevel > 0 and 'pass' or 'fallback'
   elseif (book.entries == nil or #book.entries == 0) then status, why = 'fail', 'no spellbook read (E-01)'
-  elseif tonumber(level) and level >= maxLevel then status, why = 'n/a', 'level ' .. level .. ' is the cap (' .. maxLevel .. '): nothing left to learn'
+  elseif NS.num(level) and level >= maxLevel then status, why = 'n/a', 'level ' .. level .. ' is the cap (' .. maxLevel .. '): nothing left to learn'
   else
     -- Forever lists no future spells [reported, M1 test: levels 1-2, futureCount 0]: "Coming soon" uses our class
     -- table (source label guide, M2) and the trainer's levels when the trainer window was read (E-15)
@@ -642,7 +642,7 @@ function C.E10()
   local okD, minD, maxD = NS.call('UnitDamage', 'player')
   local okA, speed = NS.call('UnitAttackSpeed', 'player')
   local est
-  if okD and okA and tonumber(minD) and tonumber(maxD) and tonumber(speed) and speed > 0 then est = ((minD + maxD) / 2) / speed end
+  if okD and okA and NS.num(minD) and NS.num(maxD) and NS.num(speed) and speed > 0 then est = ((minD + maxD) / 2) / speed end
   local main = slots[1]
   local status, path
   if main.dps then status, path = 'pass', main.statsPath .. ' ITEM_MOD_DAMAGE_PER_SECOND_SHORT'
@@ -695,7 +695,7 @@ function C.E15(trigger)
   if not NS.has('GetNumTrainerServices') then return { status = 'fail', why = 'GetNumTrainerServices missing' } end
   local ok, n = NS.call('GetNumTrainerServices')
   if not ok then return { status = 'fail', why = 'GetNumTrainerServices: ' .. tostring(n) } end
-  n = tonumber(n) or 0
+  n = NS.num(n) or 0
   local okT, t = NS.call('GetTime')
   local r = { path = 'GetNumTrainerServices + GetTrainerServiceInfo + GetTrainerServiceLevelReq', count = n,
     filter = readFilters(), read = { trigger = trigger or 'run', at = okT and t or nil },
@@ -719,7 +719,7 @@ function C.E15(trigger)
         headers = headers + 1
       else
         local okL, lvl = NS.call('GetTrainerServiceLevelReq', i)
-        svc.level = okL and tonumber(lvl) or nil
+        svc.level = okL and NS.num(lvl) or nil
         if r.hasTooltipInfo then
           local okTip, data = NS.callIn('C_TooltipInfo', 'GetTrainerService', i)
           if okTip and type(data) == 'table' then svc.id = data.id; svc.tipType = data.type end

@@ -8,7 +8,7 @@ local ADDON, NS = ...
 
 NS = NS or {}
 NS.env = NS.env or _G
-NS.VERSION = '0.3.18-m3'
+NS.VERSION = '0.3.19-m3'
 local unpack = unpack or table.unpack
 local function packN(...) return { n = select('#', ...), ... } end   -- table.maxn is gone in Lua 5.3
 
@@ -68,6 +68,22 @@ function NS.plain(v)
   local secret, how = NS.isSecret(v)
   if secret then return 'secret', how end
   return v
+end
+
+--- A plain number, or nil (D-032). A secret value, the saved string 'secret', 'n/a' and nil all give nil, so
+--- arithmetic on a probe or saved value never meets a secret or a string. Use it in place of tonumber.
+function NS.num(v)
+  if v == nil or v == 'secret' or NS.isSecret(v) then return nil end
+  return tonumber(v)
+end
+
+--- a - b when both are plain numbers; 'secret' when either is secret (a secret value or the saved 'secret');
+--- 'n/a' when either is missing or not a number (D-032: vsNoForm subtracted a saved 'secret').
+function NS.diff(a, b)
+  local x, y = NS.num(a), NS.num(b)
+  if x and y then return x - y end
+  if a == 'secret' or b == 'secret' or (a ~= nil and NS.isSecret(a)) or (b ~= nil and NS.isSecret(b)) then return 'secret' end
+  return 'n/a'
 end
 
 --- Which secret-value calls the client has (D-012: proven per run, not assumed).

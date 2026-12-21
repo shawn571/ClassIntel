@@ -739,3 +739,23 @@ Also check the Mage: 0 kills in 17 s at level 15 against 385-health mobs. List i
 - **CMaNGOS's swing formula** (BaseDamage + AP/14, no attack-time factor in UpdateDamagePhysical) is ambiguous between per swing and per second, so it can't be the source until E-19 says which.
 - **Health:** the user's 3 records are kept in the sim tools as `RECORDED_HP` (class, level, health: no names). The model uses them where it has one and otherwise scales by their ratio, as PLACEHOLDERs (`hp_at`, `hp_mult`), until the new E-17 fields allow the fit. `armor_mult` is the ±50% check.
 - **Gear Stamina** is read from the worn items' stats, because UnitStat's base includes gear. A record with `noGear` gives health and mana with no gear.
+
+## D-032 (2026-12-21): the probe crash on secret stats (0.3.19-m3)
+
+The user's words:
+
+"Probe crash on login (0.3.17; the same code is in 0.3.18): `Run.lua:225: attempt to perform arithmetic on a string value` in `RecordStats` (from `RunAll`, on login). Paladin 60 Ret, form 2 (Retribution Aura). The saved no-form record `PALADIN:Scourge:60:spec Retribution:cfg812827:form0` (v 0.3.1-m3, reason "form") holds `"secret"` for every UnitStat field, meleeCrit and dodge. So `vsNoForm` subtracts a string.
+
+* Fix: in `vsNoForm`, and anywhere else that does arithmetic on saved or live values, check that both sides are numbers, and record "secret" otherwise.
+* Never save a record whose stats are secret, or mark it and don't use it as a base; on the next safe read (out of combat), replace it.
+* Audit: find every arithmetic on probe values or saved values in the probe and in ClassIntel, and test each with secret strings and secret-value stubs.
+* Note in the API facts: UnitStat, crit and dodge calls can return secret values on Forever (seen in a 0.3.1 record, reason "form"); find out when (in combat?) with a probe check.
+* Put the fix in 0.3.19-m3, which replaces 0.3.18. Add a test with the old record shape above."
+
+### API facts (D-032)
+- `UnitStat`, `GetCritChance` and `GetDodgeChance` can return secret values on Forever: a 0.3.1-m3 no-form Paladin 60 record, reason "form", held "secret" for every UnitStat field, melee crit and dodge [user]. When it happens (in combat, or on a form change) is not proven: E-24 logs it.
+
+### Claude, within D-032
+- **Mark, don't drop:** a read with secret stats is saved only where no record stands yet, marked `statsSecret` with `secretFields` and `inCombat`, so E-24 has evidence. It is never the no-form base and never replaces a plain record; the next plain read replaces it. "Plain" is the test rather than "out of combat", because a plain read is what is safe to use, wherever it happens.
+- **One guard per add-on:** `NS.num` (probe) and `P.Num` (ClassIntel) give a plain number or nil; `NS.diff` gives a difference, "secret" or "n/a". Every `tonumber` on a game or saved value now goes through them (28 in the probe, 11 in ClassIntel), and the game clock in the leveling log too. ClassIntel's saved values are written only from guarded numbers.
+- **The stats record runs under pcall:** if it fails, the run is still saved and `E17.recordError` holds the error.

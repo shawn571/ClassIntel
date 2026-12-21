@@ -38,7 +38,7 @@ end
 
 -- modern book (E-01 path): { lines = { { name, entries } } } or nil
 local function modernLines()
-  local n = P.CallIn('C_SpellBook', 'GetNumSpellBookSkillLines')
+  local n = P.Num(P.CallIn('C_SpellBook', 'GetNumSpellBookSkillLines'))
   if type(n) ~= 'number' then return nil end
   local e = env().Enum
   local bank = type(e) == 'table' and type(e.SpellBookSpellBank) == 'table' and e.SpellBookSpellBank.Player or 0
@@ -47,8 +47,8 @@ local function modernLines()
     local li = P.CallIn('C_SpellBook', 'GetSpellBookSkillLineInfo', i)
     if type(li) == 'table' then
       local line = { name = li.name, entries = {} }
-      local off = tonumber(li.itemIndexOffset) or 0
-      for j = off + 1, off + (tonumber(li.numSpellBookItems) or 0) do
+      local off = P.Num(li.itemIndexOffset) or 0
+      for j = off + 1, off + (P.Num(li.numSpellBookItems) or 0) do
         if total >= G.MAX_BOOK then break end
         local it = P.CallIn('C_SpellBook', 'GetSpellBookItemInfo', j, bank)
         if type(it) == 'table' and it.itemType == want and type(it.spellID or it.actionID) == 'number' then
@@ -65,13 +65,13 @@ end
 
 -- old book (fallback): GetNumSpellTabs / GetSpellBookItemInfo(i, 'spell')
 local function oldLines()
-  local n = P.Call('GetNumSpellTabs')
+  local n = P.Num(P.Call('GetNumSpellTabs'))
   if type(n) ~= 'number' then return nil end
   local lines = {}
   for tab = 1, n do
     local name, _, off, count = P.Call('GetSpellTabInfo', tab)
     local line = { name = name, entries = {} }
-    for j = (tonumber(off) or 0) + 1, (tonumber(off) or 0) + (tonumber(count) or 0) do
+    for j = (P.Num(off) or 0) + 1, (P.Num(off) or 0) + (P.Num(count) or 0) do
       local kind, id = P.Call('GetSpellBookItemInfo', j, 'spell')
       if kind == 'SPELL' and type(id) == 'number' then
         local sname, sub = P.Call('GetSpellBookItemName', j, 'spell')
@@ -197,7 +197,7 @@ function G.TalentGroups()
       if i > 10 then break end
       if type(d) == 'table' and d.groupID ~= nil then
         local nm = d.displayName or d.name
-        groups[#groups + 1] = { id = d.groupID, skill = tonumber(d.skillLineID), order = tonumber(d.orderIndex) or i,
+        groups[#groups + 1] = { id = d.groupID, skill = P.Num(d.skillLineID), order = P.Num(d.orderIndex) or i,
           name = type(nm) == 'string' and nm ~= '' and nm or nil }
       end
     end
@@ -209,7 +209,7 @@ function G.TalentGroups()
   for i, nodeID in ipairs(list) do
     if i > 500 then break end
     local n = P.CallIn('C_Traits', 'GetNodeInfo', configID, nodeID)
-    local rp = type(n) == 'table' and tonumber(n.ranksPurchased) or 0
+    local rp = type(n) == 'table' and P.Num(n.ranksPurchased) or 0
     if rp > 0 then
       local g = {}
       for _, gid in ipairs(type(n.groupIDs) == 'table' and n.groupIDs or {}) do g[#g + 1] = gid end
@@ -235,14 +235,14 @@ end
 --- The open trainer's rows, or nil, why. Each: { spell, name, type, level }. Header rows are left out.
 --- `tradeskill` is true when the client says it is a profession trainer.
 function G.Trainer()
-  local n = P.Call('GetNumTrainerServices')
+  local n = P.Num(P.Call('GetNumTrainerServices'))
   if type(n) ~= 'number' then return nil, 'no trainer calls' end
   local trade = P.Call('IsTradeskillTrainer')
   local rows = {}
   for i = 1, math.min(n, G.MAX_TRAINER) do
     local name, kind, icon = P.Call('GetTrainerServiceInfo', i)   -- the 3rd value is an icon ID (D-005)
     if name and kind ~= 'header' then
-      local level = tonumber(P.Call('GetTrainerServiceLevelReq', i))
+      local level = P.Num(P.Call('GetTrainerServiceLevelReq', i))
       local spell
       local tip = P.CallIn('C_TooltipInfo', 'GetTrainerService', i)
       if type(tip) == 'table' then spell = tip.id end
@@ -287,9 +287,9 @@ end
 function G.Whereabouts()
   local inInstance, kind = P.Call('IsInInstance')
   local out = { inInstance = open(inInstance) == true or open(inInstance) == 1, instanceType = open(kind),
-    inGroup = open(P.Call('IsInGroup')) == true, playerLevel = tonumber(open(P.Call('UnitLevel', 'player'))) }
+    inGroup = open(P.Call('IsInGroup')) == true, playerLevel = P.Num((P.Call('UnitLevel', 'player'))) }
   if open(P.Call('UnitExists', 'target')) then
-    out.target = { level = tonumber(open(P.Call('UnitLevel', 'target'))),
+    out.target = { level = P.Num((P.Call('UnitLevel', 'target'))),
       classification = open(P.Call('UnitClassification', 'target')),
       player = open(P.Call('UnitIsPlayer', 'target')) == true }
   end

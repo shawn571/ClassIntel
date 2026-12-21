@@ -1141,3 +1141,190 @@ T.describe('E-23: movement out of combat (D-028)', function()
     T.truthy(per < 0.001, string.format('%.4f ms a tick', per * 1000))
   end)
 end)
+
+T.describe('ClassIntelCheck: secret stats never crash a run (D-032)', function()
+  local OLD = 'PALADIN:Scourge:60:spec Retribution:cfg812827:form0'
+  -- the record shape the user's 0.3.1-m3 file held: every UnitStat field, meleeCrit and dodge "secret"
+  local function oldRecord()
+    local st = {}
+    for _, k in ipairs({ 'str', 'agi', 'sta', 'int', 'spi' }) do st[k] = { base = 'secret', stat = 'secret', pos = 'secret', neg = 'secret' } end
+    return { class = 'PALADIN', race = 'Scourge', raceID = 5, level = 60, form = 0, spec = 'Retribution', configID = 812827,
+      stats = st, meleeCrit = 'secret', dodge = 'secret', maxHealth = 4100, maxMana = 3200, reason = 'form', v = '0.3.1-m3' }
+  end
+  local function paladin(form)
+    local W = F.new({ class = 'PALADIN', classLoc = 'Paladin', level = 60, race = { 'Undead', 'Scourge', 5 } })
+    W.env.C_ClassTalents.GetActiveConfigID = function() return 812827 end
+    W.form = form
+    return W
+  end
+  local function boot(W, preDB)
+    W.env.ClassIntelCheckDB = preDB
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return NS, W.env.ClassIntelCheckDB
+  end
+  local function formKey(db, form)
+    for k in pairs(db.stats) do if k:find('form' .. form, 1, true) and k:find(':60:', 1, true) then return k end end
+  end
+  T.it('the old 0.3.1 record: a form-2 login run saves, with vsNoForm "secret", and no error', function()
+    local W = paladin(2)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local db = W.env.ClassIntelCheckDB
+    local spec = NS.Checks.E17().loadout.spec
+    local key0 = 'PALADIN:Scourge:60:spec ' .. tostring(spec) .. ':cfg812827:form0'
+    db.stats = { [key0] = oldRecord() }
+    W:fire('PLAYER_LOGIN'); W:flush()
+    T.eq(#db.runs, 1)
+    T.falsy(db.runs[1].results.E17.recordError)
+    local rec = db.stats[formKey(db, 2)]
+    T.truthy(rec); T.truthy(tostring(rec.vsNoForm):find('secret', 1, true))
+  end)
+  T.it('the user\'s exact key and shape: RecordStats never subtracts a string', function()
+    local W = paladin(2)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local db = W.env.ClassIntelCheckDB
+    db.stats = { [OLD] = oldRecord() }
+    local e17 = NS.Checks.E17(); e17.loadout = { spec = 'Retribution', configID = 812827 }; e17.form = 2
+    local ok, key, rec = pcall(NS.Run.RecordStats, e17, 'PALADIN', 'Scourge', 5, 60, 'login')
+    T.truthy(ok, tostring(key)); T.truthy(tostring(rec.vsNoForm):find('secret', 1, true))
+  end)
+  T.it('a plain read replaces the old secret record; a secret read never replaces a plain one', function()
+    local W = paladin(0)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local db = W.env.ClassIntelCheckDB
+    local e17 = NS.Checks.E17(); e17.loadout = { spec = 'Retribution', configID = 812827 }; e17.form = 0
+    db.stats = { [OLD] = oldRecord() }
+    NS.Run.RecordStats(e17, 'PALADIN', 'Scourge', 5, 60, 'login')
+    T.eq(type(db.stats[OLD].stats.str.base), 'number'); T.falsy(db.stats[OLD].statsSecret)
+    local plain = db.stats[OLD]
+    local sec = NS.Checks.E17(); sec.loadout = e17.loadout; sec.form = 0
+    sec.stats.str = { base = 'secret', stat = 'secret', pos = 'secret', neg = 'secret' }
+    NS.Run.RecordStats(sec, 'PALADIN', 'Scourge', 5, 60, 'form')
+    T.eq(db.stats[OLD], plain)
+    T.eq(#db.statsSecretLog, 1); T.eq(db.statsSecretLog[1].reason, 'form')
+  end)
+  T.it('a live secret value (a number the client flags secret) is saved as "secret", marked, logged with combat state', function()
+    local W = paladin(0)
+    W.env.issecretvalue = function(v) return v == 4.25 end            -- the fake dodge
+    W.env.canaccessvalue = function(v) return v ~= 4.25 end
+    W.combat = true
+    local NS, db = boot(W, nil)
+    local rec = db.stats[formKey(db, 0)]
+    T.eq(rec.dodge, 'secret'); T.truthy(rec.statsSecret); T.eq(rec.secretFields[1], 'dodge')
+    T.eq(rec.inCombat, true); T.eq(db.statsSecretLog[1].inCombat, true)
+    T.falsy(db.runs[1].results.E17.recordError)
+  end)
+  T.it('a secret no-form record is never the base: the form record says so, and no number is made up', function()
+    local W = paladin(0)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local db = W.env.ClassIntelCheckDB
+    local e = NS.Checks.E17(); e.loadout = { spec = 'Retribution', configID = 812827 }
+    e.form = 0; e.dodge = 'secret'
+    NS.Run.RecordStats(e, 'PALADIN', 'Scourge', 5, 60, 'form')
+    local f = NS.Checks.E17(); f.loadout = e.loadout; f.form = 2
+    local _, rec = NS.Run.RecordStats(f, 'PALADIN', 'Scourge', 5, 60, 'form')
+    T.eq(type(rec.vsNoForm), 'string'); T.truthy(rec.vsNoForm:find('secret', 1, true))
+  end)
+  T.it('a plain no-form base and a form read with a secret stat: that stat\'s difference is "secret", the rest are numbers', function()
+    local W = paladin(0)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local lo = { spec = 'Retribution', configID = 812827 }
+    local e = NS.Checks.E17(); e.loadout = lo; e.form = 0
+    NS.Run.RecordStats(e, 'PALADIN', 'Scourge', 5, 60, 'login')
+    local f = NS.Checks.E17(); f.loadout = lo; f.form = 2
+    f.stats.str = { base = 'secret', stat = 'secret', pos = 0, neg = 0 }
+    local ok, _, rec = pcall(NS.Run.RecordStats, f, 'PALADIN', 'Scourge', 5, 60, 'form')
+    T.truthy(ok, tostring(_))
+    T.eq(rec.vsNoForm.str.base, 'secret'); T.eq(rec.vsNoForm.agi.base, 0)
+  end)
+  T.it('a raw secret value handed to the record (not yet turned into "secret") is still found and marked', function()
+    local W = paladin(0)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    W.env.issecretvalue = function(v) return v == 99.5 end
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local e = NS.Checks.E17(); e.loadout = { spec = 'Retribution', configID = 812827 }; e.form = 0; e.dodge = 99.5
+    local _, rec = NS.Run.RecordStats(e, 'PALADIN', 'Scourge', 5, 60, 'login')
+    T.truthy(rec.statsSecret); T.eq(rec.secretFields[1], 'dodge')
+  end)
+  T.it('if the stats record itself fails, the run is still saved, with the error beside E-17', function()
+    local W = paladin(0)
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    NS.Run.RecordStats = function() error('boom in RecordStats') end
+    W:fire('PLAYER_LOGIN'); W:flush()
+    local db = W.env.ClassIntelCheckDB
+    T.eq(#db.runs, 1); T.truthy(tostring(db.runs[1].results.E17.recordError):find('boom', 1, true))
+  end)
+  T.it('a secret game clock: a fight starts and ends without an error, and no time is made up', function()
+    local W = paladin(0)
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    W.env.issecretvalue = function(v) return v == 1234.5 end
+    W.env.GetTime = function() return 1234.5 end
+    local ok1, e1 = pcall(NS.Leveling.FightStart); T.truthy(ok1, tostring(e1))
+    local ok2, e2 = pcall(NS.Leveling.FightEnd); T.truthy(ok2, tostring(e2))
+    T.falsy(NS.Leveling.fight)
+  end)
+  T.it('NS.num and NS.diff: numbers only; "secret", "n/a", nil and flagged values never reach arithmetic', function()
+    local W = paladin(0)
+    W.env.issecretvalue = function(v) return v == 7 end
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    T.eq(NS.num(5), 5); T.eq(NS.num('12'), 12); T.eq(NS.num('secret'), nil); T.eq(NS.num('n/a'), nil); T.eq(NS.num(nil), nil)
+    T.eq(NS.num(7), nil)
+    T.eq(NS.diff(9, 4), 5); T.eq(NS.diff('secret', 4), 'secret'); T.eq(NS.diff(9, 'secret'), 'secret'); T.eq(NS.diff(7, 1), 'secret')
+    T.eq(NS.diff(nil, 4), 'n/a'); T.eq(NS.diff('n/a', 4), 'n/a')
+  end)
+  -- a stand-in for Forever's secret value: flagged by issecretvalue, and any arithmetic or comparison on it errors
+  local function boom() error('attempt to perform arithmetic on a secret value') end
+  local HOSTILE = setmetatable({}, { __add = boom, __sub = boom, __mul = boom, __div = boom, __unm = boom, __lt = boom,
+    __le = boom, __concat = boom, __tostring = function() return 'secret' end })
+  for _, SECRET in ipairs({ 13.25, HOSTILE }) do
+  T.it('every probe check survives secret values from every unit, stat and time call (' .. type(SECRET) .. ' stub)', function()
+    local W = paladin(2)
+    W.env.issecretvalue = function(v) return v == SECRET end
+    W.env.canaccessvalue = function(v) return v ~= SECRET end
+    for _, name in ipairs({ 'UnitStat', 'UnitArmor', 'UnitHealthMax', 'UnitPowerMax', 'UnitHealth', 'UnitPower', 'GetCritChance',
+      'GetSpellCritChance', 'GetDodgeChance', 'UnitDamage', 'UnitAttackSpeed', 'UnitLevel', 'UnitXP', 'UnitXPMax', 'GetTime' }) do
+      W.env[name] = function() return SECRET, SECRET, SECRET, SECRET, SECRET, SECRET end
+    end
+    local NS, db = boot(W, nil)
+    T.eq(#db.runs, 1)
+    for k, r in pairs(db.runs[1].results) do
+      local why = type(r) == 'table' and tostring(r.why or '') or ''
+      T.falsy(why:find('check raised', 1, true), k .. ': ' .. why)
+    end
+    T.falsy(db.runs[1].results.E17.recordError)
+    for _ = 1, 2 do
+      W.combat = true; W:fire('PLAYER_REGEN_DISABLED'); W.combat = false; W:fire('PLAYER_REGEN_ENABLED'); W:flush()
+      W:fire('UNIT_HEALTH', 'player'); W:fire('UNIT_POWER_UPDATE', 'player'); W:flush()
+    end
+    NS.Leveling.MoveTick(1)
+    W:setForm(0); W:setForm(2); W:fire('PLAYER_LEVEL_UP', 60); W:flush()
+  end)
+  end
+end)
+
+T.describe('ClassIntel: secret game values never reach arithmetic (D-032)', function()
+  T.it('P.Num rejects flagged values; the player level, trainer levels and talent ranks stay numbers or nil', function()
+    local SECRET = 41.5
+    local W = F.new({ class = 'PALADIN', classLoc = 'Paladin', level = 60 })
+    W.env.issecretvalue = function(v) return v == SECRET end
+    W.env.UnitLevel = function() return SECRET end
+    local CI = F.load(W, 'ClassIntel', root); W:fire('PLAYER_LOGIN'); W:flush()
+    local P = CI.Platform
+    T.eq(P.Num(SECRET), nil); T.eq(P.Num(3), 3); T.eq(P.Num('secret'), nil)
+    T.eq(P.Player().level, nil)
+    W.target = { SECRET, 'elite', 900, false, 'Beast' }
+    local ok, wh = pcall(P.Game.Whereabouts)
+    T.truthy(ok, tostring(wh)); T.eq(wh.playerLevel, nil)
+    W.env.GetNumTrainerServices = function() return 1 end
+    W.env.GetTrainerServiceInfo = function() return 'Seal of Fury', 'available', 135972 end
+    W.env.GetTrainerServiceLevelReq = function() return SECRET end
+    local t = P.Game.Trainer()
+    T.eq(#t.rows, 1); T.eq(t.rows[1].level, nil)
+    local ok2, err2 = pcall(CI.UI and CI.UI.Open or function() end)
+    T.truthy(ok2, tostring(err2))
+  end)
+end)

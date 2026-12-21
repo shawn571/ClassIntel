@@ -136,6 +136,11 @@
 - ClassIntel now supports Paladin, Warrior, Rogue, Druid, Mage, Warlock and Hunter.
 - ClassIntelCheck: E-18 and E-20 also cover the Hunter talents and spells.
 
+## 0.3.19-m3 (2026-12-21)
+- ClassIntelCheck: fixed the login crash `Run.lua:225: attempt to perform arithmetic on a string value`. A saved stats record whose stats were "secret" is no longer subtracted: a difference is "secret" when either side is. A read with secret stats is marked, never used as the no-form base, never replaces a plain record, and is replaced by the next plain read. The stats record can no longer stop a run.
+- ClassIntelCheck: new check E-24 logs when stats come back secret (which fields, in combat or not, the run's reason).
+- Both add-ons: every number read from the game or the saved file goes through one guard (NS.num, P.Num), so a secret value never reaches arithmetic.
+
 ## 0.3.18-m3 (2026-12-20)
 - ClassIntelCheck: E-17 also saves armor (UnitArmor: base and effective), the Stamina, Intellect and armor summed from your worn items, how many items you wear, and whether you wear none, to work out Forever's base health and health per Stamina (and mana per Intellect).
 - ClassIntel: only the version number changed.
