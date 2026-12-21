@@ -30,18 +30,37 @@ def fail(msg):
     print('PACKAGE ERROR:', msg)
     sys.exit(1)
 
+# D-033: one TOC loads on live (1.60.1, 16001) and the 1.60.2 PTR (16002): "## Interface: 16001, 16002"
+NEEDED_INTERFACES = ('16001', '16002')
+
+def check_interface(addon, value):
+    """The Interface line is a comma-separated list of 5-digit numbers, with no repeats, holding every NEEDED one."""
+    parts = [p.strip() for p in value.split(',')]
+    if not parts or any(not (p.isdigit() and len(p) == 5) for p in parts):
+        fail('%s.toc: Interface must be 5-digit numbers separated by commas, not %r' % (addon, value.strip()))
+    if len(set(parts)) != len(parts):
+        fail('%s.toc: Interface lists a number twice: %r' % (addon, value.strip()))
+    missing = [n for n in NEEDED_INTERFACES if n not in parts]
+    if missing:
+        fail('%s.toc: Interface lacks %s' % (addon, ', '.join(missing)))
+    return parts
+
 def files_of(addon):
     folder = os.path.join(ROOT, addon)
     toc = os.path.join(folder, addon + '.toc')
-    listed, version = [], None
+    listed, version, interface = [], None, None
     for line in open(toc, encoding='ascii').read().splitlines():
         s = line.strip()
         if s.startswith('## Version:'):
             version = s.split(':', 1)[1].strip()
+        if s.startswith('## Interface:'):
+            interface = check_interface(addon, s.split(':', 1)[1])
         if s and not s.startswith('#'):
             if '\\' in s:
                 fail('backslash in TOC path: ' + s)
             listed.append(s)
+    if interface is None:
+        fail(addon + '.toc has no ## Interface line')
     shipped = [addon + '.toc', 'README.txt'] + listed
     for rel in shipped:
         path = os.path.join(folder, rel)

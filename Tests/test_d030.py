@@ -188,9 +188,17 @@ check('hp_at sets the health outright at its class and level, before hp_mult', k
 check('hp_at at another level leaves this one to hp_mult', B.Kit(D, 'WARRIOR', 14, P=dict(P, hp_at={('WARRIOR', 13): 586})).max_hp == B.Kit(D, 'WARRIOR', 14, P=P).max_hp)
 a1, a2 = B.Kit(D, 'WARRIOR', 13, P=P), B.Kit(D, 'WARRIOR', 13, P=dict(P, armor_mult=0.5))
 check('armor_mult scales the armor (the +-50% check)', abs(a2.armor - 0.5 * a1.armor) < 1e-9 and a2.my_arm < a1.my_arm)
-lo_r, hi_r = B.recorded_ratios(D, None)
-check('the recorded ratios are the records over the model\'s health at the same class and level',
-      abs(lo_r - 586 / B.Kit(D, 'WARRIOR', 13).max_hp) < 1e-9 and hi_r >= lo_r, (lo_r, hi_r))
+# ---- D-033: Forever's health formula, fitted by the user (15 health per Stamina above 20, race share, flat buffs)
+for c, rec in B.HP_CHECKS:
+    check('health formula %r gives the recorded %d' % (c, rec), round(B.max_health(*c)) == rec, B.max_health(*c))
+check('hp_per_sta 10 gives Classic health (the switch the old golden scores use)', B.max_health(100, 30, per=10) == 220 and B.Kit(D, 'WARRIOR', 13, P=dict(P, hp_per_sta=10)).max_hp < B.Kit(D, 'WARRIOR', 13, P=P).max_hp)
+check('the first 20 Stamina give 1 health each', B.max_health(100, 20) == 120 and B.max_health(100, 10) == 110)
+check('the Kit uses the formula and the race share', abs(B.Kit(D, 'WARRIOR', 13, P=P).max_hp - B.max_health(
+      B.stats_at(None, 'WARRIOR', 13)['basehp'], B.stats_at(None, 'WARRIOR', 13)['sta'])) < 1e-9)
+kt = B.Kit(D, 'WARRIOR', 13, P=P, levelstats={'WARRIOR': {13: dict(B.stats_at(None, 'WARRIOR', 13), basehp=118, sta=48, hp_mult=1.05)}})
+check('a Tauren Warrior 13 with 48 Stamina has 586 health in the model', round(kt.max_hp) == 586, kt.max_hp)
+check('gear Stamina adds 15 health each above 20', abs(B.Kit(D, 'WARRIOR', 13, P=dict(P, gear_sta=4)).max_hp - B.Kit(D, 'WARRIOR', 13, P=P).max_hp - 60) < 1e-9)
+check('mana: the first 20 Intellect 1 each, 15 above, times the race share', B.max_mana(100, 30) == 270 and abs(B.max_mana(100, 30, 1.05) - 283.5) < 1e-9)
 def deaths(**o):
     k = B.Kit(D, 'WARRIOR', 13, P=dict(P, **quiet, **o))
     return sum(B.fight(k, lambda f: None, 3, random.Random(s_), k.max_hp, 0)[3] for s_ in range(10))

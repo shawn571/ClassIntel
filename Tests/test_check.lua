@@ -498,7 +498,7 @@ T.describe('ClassIntelCheck: race, stats records and mobs (E-17, D-009)', functi
     local e = db.runs[1].results.E17
     T.eq(e.gear.worn, 2); T.eq(e.gear.notLoaded, 1); T.eq(e.gear.sta, 12)
   end)
-  local K24, K25 = 'PALADIN:Human:24:spec Retribution:cfg77:form0', 'PALADIN:Human:25:spec Retribution:cfg77:form0'
+  local K24, K25 = 'PALADIN:Human:24:spec Retribution:cfg77:form0:gearworn', 'PALADIN:Human:25:spec Retribution:cfg77:form0:gearworn'
   T.it('one stats record per class, race, level and form, kept apart from the 12-run cap', function()
     local W, NS, db = boot()
     T.truthy(db.stats[K24])
@@ -513,7 +513,7 @@ T.describe('ClassIntelCheck: race, stats records and mobs (E-17, D-009)', functi
     local W, NS, db = boot({ class = 'DRUID', classLoc = 'Druid', race = { 'Tauren', 'Tauren', 6 }, talents = false, level = 11 })
     W.env.UnitStat = function(u, i) if W.form == 1 then return 30 + i, 30 + i, 0, 0 end; return 20 + i, 20 + i, 0, 0 end
     W:setForm(0); W:setForm(1)
-    local rec = db.stats['DRUID:Tauren:11:spec none:cfgnone:form1']
+    local rec = db.stats['DRUID:Tauren:11:spec none:cfgnone:form1:gearworn']
     T.truthy(rec); T.eq(rec.vsNoForm.str.base, 10); T.eq(rec.vsNoForm.str.stat, 10)
   end)
   T.it('a target mob: level, classification, max health, kind; once per kind; never a player', function()
@@ -587,7 +587,7 @@ T.describe('ClassIntelCheck: M2 fix 3 probe bugs (D-011)', function()
   T.it('(c) stats are keyed by talent loadout too: a dual-spec switch is a new record, not a "form"', function()
     local W = F.new()
     local NS, db = boot(W)
-    T.truthy(db.stats['PALADIN:Human:24:spec Retribution:cfg77:form0'])
+    T.truthy(db.stats['PALADIN:Human:24:spec Retribution:cfg77:form0:gearworn'])
     -- the switch: another config, points in Protection
     W.env.C_ClassTalents.GetActiveConfigID = function() return 78 end
     local cfg = W.env.C_Traits.GetConfigInfo
@@ -595,15 +595,15 @@ T.describe('ClassIntelCheck: M2 fix 3 probe bugs (D-011)', function()
     local node = W.env.C_Traits.GetNodeInfo
     W.env.C_Traits.GetNodeInfo = function(c, n) local i = node(77, n); if i then i.groupIDs = { 2 } end; return i end
     NS.Run.RunAll('talents')
-    local rec = db.stats['PALADIN:Human:24:spec Protection:cfg78:form0']
+    local rec = db.stats['PALADIN:Human:24:spec Protection:cfg78:form0:gearworn']
     T.truthy(rec); T.eq(rec.spec, 'Protection'); T.eq(rec.configID, 78)
-    T.truthy(db.stats['PALADIN:Human:24:spec Retribution:cfg77:form0'], 'the first spec kept')
+    T.truthy(db.stats['PALADIN:Human:24:spec Retribution:cfg77:form0:gearworn'], 'the first spec kept')
   end)
   T.it('(c) the aura or stance on is saved by name with each record', function()
     local W = F.new({ names = { [465] = 'Devotion Aura' }, form = 1 })
     W.env.GetShapeshiftFormInfo = function(i) if i == 1 then return 135893, true, true, 465 end end
     local NS, db = boot(W)
-    local rec = db.stats['PALADIN:Human:24:spec Retribution:cfg77:form1']
+    local rec = db.stats['PALADIN:Human:24:spec Retribution:cfg77:form1:gearworn']
     T.truthy(rec); T.eq(rec.formSpell, 465); T.eq(rec.formName, 'Devotion Aura')
   end)
 
@@ -1197,12 +1197,14 @@ T.describe('ClassIntelCheck: secret stats never crash a run (D-032)', function()
     local e17 = NS.Checks.E17(); e17.loadout = { spec = 'Retribution', configID = 812827 }; e17.form = 0
     db.stats = { [OLD] = oldRecord() }
     NS.Run.RecordStats(e17, 'PALADIN', 'Scourge', 5, 60, 'login')
-    T.eq(type(db.stats[OLD].stats.str.base), 'number'); T.falsy(db.stats[OLD].statsSecret)
-    local plain = db.stats[OLD]
+    local NEW = OLD .. ':gearworn'                        -- D-033: the new key; the old secret record is gone
+    T.isnil(db.stats[OLD])
+    T.eq(type(db.stats[NEW].stats.str.base), 'number'); T.falsy(db.stats[NEW].statsSecret)
+    local plain = db.stats[NEW]
     local sec = NS.Checks.E17(); sec.loadout = e17.loadout; sec.form = 0
     sec.stats.str = { base = 'secret', stat = 'secret', pos = 'secret', neg = 'secret' }
     NS.Run.RecordStats(sec, 'PALADIN', 'Scourge', 5, 60, 'form')
-    T.eq(db.stats[OLD], plain)
+    T.eq(db.stats[NEW], plain)
     T.eq(#db.statsSecretLog, 1); T.eq(db.statsSecretLog[1].reason, 'form')
   end)
   T.it('a live secret value (a number the client flags secret) is saved as "secret", marked, logged with combat state', function()
@@ -1326,5 +1328,115 @@ T.describe('ClassIntel: secret game values never reach arithmetic (D-032)', func
     T.eq(#t.rows, 1); T.eq(t.rows[1].level, nil)
     local ok2, err2 = pcall(CI.UI and CI.UI.Open or function() end)
     T.truthy(ok2, tostring(err2))
+  end)
+end)
+
+T.describe('ClassIntelCheck: buffs with each stats record, and a no-gear key (D-033)', function()
+  local function boot(opts, setup)
+    local W = F.new(opts)
+    if setup then setup(W) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB
+  end
+  local function oneRec(db, tag)
+    for k, r in pairs(db.stats) do if not tag or k:find(tag, 1, true) then return r, k end end
+  end
+  local AURAS = { { name = 'Might of Stormwind', spellId = 460001 }, { name = 'Power Word: Fortitude', spellId = 1243 },
+    { name = 'Seal of Righteousness', spellId = 20154 } }
+  T.it('the helpful auras are saved by name and spell ID, world and health buffs flagged, and the record marked', function()
+    local W, NS, db = boot(nil, function(W)
+      W.env.C_UnitAuras = { GetAuraDataByIndex = function(u, i, f) if u == 'player' and f == 'HELPFUL' then return AURAS[i] end end }
+    end)
+    local e = db.runs[1].results.E17.buffs
+    T.eq(e.path, 'C_UnitAuras.GetAuraDataByIndex'); T.eq(e.count, 3); T.eq(e.world, 1); T.eq(e.health, 2)
+    T.eq(e.list[1].name, 'Might of Stormwind'); T.eq(e.list[1].id, 460001); T.truthy(e.list[1].world); T.truthy(e.list[1].health)
+    T.truthy(e.list[2].health); T.falsy(e.list[2].world); T.falsy(e.list[3].health)
+    local rec = oneRec(db)
+    T.eq(rec.buffed, true); T.eq(rec.buffs.count, 3)
+  end)
+  T.it('without C_UnitAuras, UnitBuff gives the same list (spell ID is its 10th value)', function()
+    local W, NS, db = boot(nil, function(W)
+      W.env.C_UnitAuras = nil
+      W.env.UnitBuff = function(u, i) local a = AURAS[i]; if a then return a.name, 1, 0, nil, 0, 0, 'player', false, false, a.spellId end end
+    end)
+    local e = db.runs[1].results.E17.buffs
+    T.eq(e.path, 'UnitBuff'); T.eq(e.count, 3); T.eq(e.list[2].id, 1243); T.eq(e.health, 2)
+  end)
+  T.it('a Stamina buff alone (no world buff), under a non-English name, is matched by its spell ID and marks the record', function()
+    local W, NS, db = boot(nil, function(W)
+      W.env.C_UnitAuras = { GetAuraDataByIndex = function(u, i, f) if i == 1 then return { name = 'Machtwort: Seelenstärke', spellId = 1243 } end end }
+    end)
+    local e = db.runs[1].results.E17.buffs
+    T.eq(e.health, 1); T.eq(e.world, 0); T.truthy(e.list[1].health)
+    T.eq(oneRec(db).buffed, true)
+  end)
+  T.it('no buffs: the record is not marked buffed', function()
+    local W, NS, db = boot(nil, function(W) W.env.C_UnitAuras = { GetAuraDataByIndex = function() return nil end } end)
+    T.eq(db.runs[1].results.E17.buffs.count, 0); T.eq(oneRec(db).buffed, false)
+  end)
+  T.it('a secret aura name or ID is kept as "secret" or left out, with no error', function()
+    local SECRET = 77.5
+    local W, NS, db = boot(nil, function(W)
+      W.env.issecretvalue = function(v) return v == SECRET end
+      W.env.C_UnitAuras = { GetAuraDataByIndex = function(u, i) if i == 1 then return { name = 'Blood Pact', spellId = SECRET } end end }
+    end)
+    local e = db.runs[1].results.E17.buffs
+    T.eq(e.count, 1); T.isnil(e.list[1].id); T.truthy(e.list[1].health)
+  end)
+  T.it('a reading with no gear gets its own record: a geared reading never overwrites it, and the reverse', function()
+    local W, NS, db = boot({ naked = true })
+    local naked, k1 = oneRec(db, ':gearnone')
+    T.truthy(naked); T.eq(naked.gear.noGear, true)
+    W.worn = { [5] = 'item:5' }
+    W.env.GetInventoryItemLink = function(u, s) return W.worn[s] end
+    NS.Run.RunAll('command')
+    local worn = oneRec(db, ':gearworn')
+    T.truthy(worn, 'the geared record'); T.eq(db.stats[k1], naked)
+  end)
+end)
+
+T.describe('ClassIntelCheck: E-25, the client build and the debuff Sunder or Expose Armor puts on a target (D-033)', function()
+  local function boot(setup)
+    local W = F.new()
+    if setup then setup(W) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB
+  end
+  T.it('each run saves GetBuildInfo; interface 16002 is marked as the PTR', function()
+    local W, NS, db = boot(function(W) W.env.GetBuildInfo = function() return '1.60.2', '71567', 'Dec 19 2026', 16002 end end)
+    local b = db.runs[1].build
+    T.eq(b.status, 'pass'); T.eq(b.version, '1.60.2'); T.eq(b.build, '71567'); T.eq(b.interface, 16002); T.eq(b.ptr, true)
+  end)
+  T.it('on live (16001) the run is not marked PTR; without GetBuildInfo it says n/a', function()
+    local _, _, db = boot(function(W) W.env.GetBuildInfo = function() return '1.60.1', '71542', 'Dec 1 2026', 16001 end end)
+    T.eq(db.runs[1].build.ptr, false)
+    local _, _, db2 = boot(function(W) W.env.GetBuildInfo = nil end)
+    T.eq(db2.runs[1].build.status, 'n/a')
+  end)
+  local function auras(list) return { GetAuraDataByIndex = function(u, i, f) if u == 'target' and f == 'HARMFUL|PLAYER' then return list[i] end end } end
+  T.it('a Sunder Armor cast saves the debuff it put on the target, its ID and the most stacks seen', function()
+    local W, NS, db = boot(function(W) W.env.C_UnitAuras = auras({ { name = 'Sundered Armor', spellId = 1400001, applications = 3 } }) end)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'cast-guid', 7386); W:flush()
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'cast-guid', 7405); W:flush()
+    local e = db.armorDebuffs.seen['Sunder Armor>Sundered Armor']
+    T.truthy(e); T.eq(e.id, 1400001); T.eq(e.times, 2); T.eq(e.maxStacks, 3); T.eq(db.armorDebuffs.casts, 2)
+    for _, s in ipairs(F.strings(db.armorDebuffs)) do T.falsy(s:find('cast-guid', 1, true), 'no cast GUID saved') end
+  end)
+  T.it('Expose Armor is kept apart from Sunder Armor; other spells and other units are ignored', function()
+    local W, NS, db = boot(function(W) W.env.C_UnitAuras = auras({ { name = 'Expose Armor', spellId = 11198, applications = 0 } }) end)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'party1', 'g', 11198); W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g', 133); W:flush()
+    T.isnil(db.armorDebuffs)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g', 11198); W:flush()
+    T.truthy(db.armorDebuffs.seen['Expose Armor>Expose Armor'])
+  end)
+  T.it('UnitDebuff is the fallback; a secret debuff name is saved as "secret", with no error', function()
+    local W, NS, db = boot(function(W)
+      W.env.C_UnitAuras = nil
+      W.env.issecretvalue = function(v) return v == 'hidden' end
+      W.env.UnitDebuff = function(u, i) if i == 1 then return 'hidden', 1, 2, nil, 30, 0, 'player', false, false, 99 end end
+    end)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g', 8647); W:flush()
+    local e = db.armorDebuffs.seen['Expose Armor>secret']
+    T.truthy(e); T.eq(e.id, 99); T.eq(e.maxStacks, 2)
   end)
 end)

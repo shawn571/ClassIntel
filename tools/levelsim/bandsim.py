@@ -365,6 +365,20 @@ def stats_at(levelstats, cls, L):
             'int': (23 if caster else 18) + (1.4 if caster else 0.8) * L, 'spi': (22 if caster else 20) + (1.4 if caster else 0.8) * L,
             'basehp': 20 + 14 * L, 'basemana': 0 if cls in ('WARRIOR', 'ROGUE') else 30 + 18 * L}
 
+# d033: Forever's max health, fitted exactly by the user from 0.3.19-m3 records (Tauren Warrior 13; Paladin 60 at
+# three Stamina values; Human Warrior 13 with and without gear): basehp (CMaNGOS Classic) + the first 20 Stamina
+# 1 each + 15 for each Stamina above 20 (Classic gives 10), times the race's health share (Tauren 1.05), plus flat buffs.
+HP_PER_STA = 15
+# Mana: basemana + the first 20 Intellect 1 each + 15 for each above 20 (the Classic rule), times the race's mana share
+# (Gnome 1.05). Not fitted on Forever yet: tools/levelsim/fit_stats.py checks it against the probe's records.
+MANA_PER_INT = 15
+
+def max_health(basehp, sta, race_mult=1.0, flat=0.0, per=None):
+    return (basehp + min(sta, 20) + max(sta - 20, 0) * (HP_PER_STA if per is None else per)) * race_mult + flat
+
+def max_mana(basemana, intellect, race_mult=1.0, flat=0.0):
+    return (basemana + min(intellect, 20) + max(intellect - 20, 0) * MANA_PER_INT) * race_mult + flat
+
 # ---------------------------------------------------------------------------------------------- the kit
 RESOURCE = {'WARRIOR': 'rage', 'ROGUE': 'energy'}
 
@@ -384,9 +398,11 @@ class Kit:
         for s_, pct in self.fx.stat_pct.items(): st[s_] = st[s_] * (1 + pct / 100.0)
         self.res = RESOURCE.get(cls, 'mana')
         sta, it = st['sta'], st['int']
-        self.max_hp = st['basehp'] + min(sta, 20) + max(sta - 20, 0) * 10
-        self.max_mana = (st['basemana'] + min(it, 20) + max(it - 20, 0) * 15) if self.res == 'mana' else 0
+        sta = sta + P.get('gear_sta', 0)                  # d033: Stamina from gear (PLACEHOLDER 0 until M5's estimate)
+        self.max_hp = max_health(st['basehp'], sta, st.get('hp_mult', 1.0), per=P.get('hp_per_sta'))   # hp_per_sta 10: Classic (old runs)
+        self.max_mana = max_mana(st['basemana'], it, st.get('mana_mult', 1.0)) if self.res == 'mana' else 0
         self.max_hp *= 1 + self.fx.hp_pct / 100.0
+        self.max_hp += P.get('flat_hp', 0)                # d033: flat health buffs (Might of Stormwind +300)
         self.max_mana *= 1 + self.fx.power_pct / 100.0
         self.model_hp = self.max_hp
         hp_at = P.get('hp_at') or {}
@@ -1216,7 +1232,7 @@ def params_for(calib, band, cls):
 # ---------------------------------------------------------------------------------------------- runs
 # Saved results are stamped with the model version. A new version runs into its own subfolder, so results of
 # an older model are never resumed or read by a newer one (0.3.17 bug: 0.3.14 results crashed the verdict).
-MODEL_VERSION = 'd030-1'      # d029: Heroic Strike paid once (was twice), 5 gear and 5 travel points, band 2      # raise when a change alters what a result file holds or means
+MODEL_VERSION = 'd033-1'      # d033: Forever health formula (15 per Stamina, race share); d029: Heroic Strike paid once (was twice), 5 gear and 5 travel points, band 2      # raise when a change alters what a result file holds or means
 
 def band_dir(out, band): return os.path.join(out, 'model_' + MODEL_VERSION, 'band_%02d' % band)
 def task_path(out, band, cls, L): return os.path.join(band_dir(out, band), '%s_%02d.json' % (cls, L))
@@ -1628,37 +1644,25 @@ def selftest(say=print):
 
 SANITY_WAYS = {'WARRIOR': ('tc', 'rend', 'sunder2'), 'PALADIN': ('strike',), 'MAGE': ('frostbolt', 'blast')}
 
-# D-031: max health the user's probe recorded (UnitHealthMax, with the gear the character wore; no names). The
-# sanity grid uses them as the check until E-17's new fields let base health and health per Stamina be fitted.
+# D-031: max health the user's probe recorded (UnitHealthMax, with the gear the character wore; no names). d033: the
+# health formula replaces the scaling by these; they stay as the check (each with its Stamina and flat buffs).
 RECORDED_HP = {('WARRIOR', 13): (586, 783), ('PRIEST', 19): (882,)}
-
-def recorded_ratios(D, levelstats):
-    """Recorded health over the model's at the same class and level: the low and high ratio over every record."""
-    r = []
-    for (cls, L), hps in RECORDED_HP.items():
-        m = Kit(D, cls, L, 'typical', levelstats).max_hp
-        r += [h / m for h in hps]
-    return min(r), max(r)
+# d033: the user's fitted cases: (basehp, Stamina, race share, flat buffs) -> recorded max health
+HP_CHECKS = [((118, 48, 1.05, 0), 586), ((1381, 244, 1.0, 0), 4761), ((1381, 268, 1.0, 0), 5121), ((1381, 363, 1.0, 0), 6546),
+             ((118, 39, 1.0, 300), 723), ((118, 43, 1.0, 300), 783)]
 
 def sanity_grid(a, D, levelstats, say):
-    """D-031: deaths at each level with the model's health, then health matched to the records (low and high), and
-    the armor PLACEHOLDER at -50% and +50% with the low recorded health. Two and three enemies 3 s apart, no potions."""
-    lo_r, hi_r = recorded_ratios(D, levelstats)
+    """d033: deaths at each level with the Forever health formula: no gear; +4 Stamina from gear (the user's Warrior 13:
+    43 geared against 39 naked); that with Might of Stormwind's +300; and the armor PLACEHOLDER at -50% and +50%. Two
+    and three enemies 3 s apart, no potions."""
     n_f = a.iterations or 60
-    say('sanity grid (D-031): recorded health over the model\'s, %.2f to %.2f (%s)' % (
-        lo_r, hi_r, ', '.join('%s %d: %s' % (c, L, '/'.join(map(str, h))) for (c, L), h in RECORDED_HP.items())))
+    say('sanity grid (d033): health = basehp + 20 + %d x (Stamina - 20), x race share; recorded checks: %s' % (
+        HP_PER_STA, ', '.join('%d -> %d' % (round(max_health(*c)), r) for c, r in HP_CHECKS)))
     say('died %% of %d fights, enemies 3 s apart, no potions; health used in brackets' % n_f)
     for cls in (a.classes or ('WARRIOR', 'PALADIN', 'MAGE')):
         for L in (a.levels or [13, 15, 19]):
-            rec = RECORDED_HP.get((cls, L))
-            cases = [('model health', {})]
-            if rec:
-                cases += [('recorded %d' % h, {'hp_at': {(cls, L): h}}) for h in rec]
-                low = {'hp_at': {(cls, L): min(rec)}}
-            else:
-                cases += [('x%.2f' % lo_r, {'hp_mult': lo_r}), ('x%.2f' % hi_r, {'hp_mult': hi_r})]
-                low = {'hp_mult': lo_r}
-            cases += [('low, armor -50%', dict(low, armor_mult=0.5)), ('low, armor +50%', dict(low, armor_mult=1.5))]
+            cases = [('no gear', {}), ('gear +4 Sta', {'gear_sta': 4}), ('+4 Sta, +300 world buff', {'gear_sta': 4, 'flat_hp': 300}),
+                     ('+4 Sta, armor -50%', {'gear_sta': 4, 'armor_mult': 0.5}), ('+4 Sta, armor +50%', {'gear_sta': 4, 'armor_mult': 1.5})]
             cells = []
             for label, over in cases:
                 P = dict(PH, **over); k = Kit(D, cls, L, 'typical', levelstats, P)

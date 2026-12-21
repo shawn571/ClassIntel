@@ -487,9 +487,58 @@ function C.E17()
   local fm = C.Form()
   r.form, r.formSpell, r.formName = fm.index, fm.spell, fm.name
   r.loadout = C.Loadout()
+  r.buffs = C.Buffs()                                  -- D-033: so a fit can strip health, Stamina and world buffs
   r.status = any and 'pass' or 'fail'
   if not any then r.why = 'UnitStat gave nothing' end
   return r
+end
+
+--- D-033: the player's helpful auras (name and spell ID, at most 40), each flagged when it is a world buff or one that
+--- adds health or Stamina, so a stats fit can strip it. Names are the game's spell names, never a character's.
+--- Matched by spell ID where the ID is known, else by the English name (Might of Stormwind is a Forever world buff
+--- whose ID is not in our sources: the record keeps whatever ID the game gives, to add it once seen).
+C.WORLD_BUFFS = { [22888] = 'Rallying Cry of the Dragonslayer', [15366] = 'Songflower Serenade', [24425] = 'Spirit of Zandalar',
+  [16609] = "Warchief's Blessing", [22817] = "Fengus' Ferocity", [22818] = "Mol'dar's Moxie", [22820] = "Slip'kik's Savvy" }
+C.WORLD_BUFF_NAMES = { ['Might of Stormwind'] = true }
+C.HEALTH_BUFFS = { [1243] = 'Power Word: Fortitude', [1244] = 'Power Word: Fortitude', [1245] = 'Power Word: Fortitude',
+  [2791] = 'Power Word: Fortitude', [10937] = 'Power Word: Fortitude', [10938] = 'Power Word: Fortitude',
+  [21562] = 'Prayer of Fortitude', [21564] = 'Prayer of Fortitude',
+  [1126] = 'Mark of the Wild', [5232] = 'Mark of the Wild', [6756] = 'Mark of the Wild', [5234] = 'Mark of the Wild',
+  [8907] = 'Mark of the Wild', [9884] = 'Mark of the Wild', [9885] = 'Mark of the Wild', [21849] = 'Gift of the Wild', [21850] = 'Gift of the Wild',
+  [6307] = 'Blood Pact', [7804] = 'Blood Pact', [7805] = 'Blood Pact', [11766] = 'Blood Pact', [11767] = 'Blood Pact',
+  [3593] = 'Elixir of Fortitude', [22818] = "Mol'dar's Moxie" }
+C.HEALTH_BUFF_NAMES = { ['Power Word: Fortitude'] = true, ['Prayer of Fortitude'] = true, ['Mark of the Wild'] = true,
+  ['Gift of the Wild'] = true, ['Blood Pact'] = true, ['Elixir of Fortitude'] = true, ["Mol'dar's Moxie"] = true,
+  ['Might of Stormwind'] = true }
+C.MAX_BUFFS = 40
+function C.Buffs()
+  local out = { list = {}, world = 0, health = 0 }
+  local function add(name, id)
+    name, id = NS.plain(name), NS.plain(id)
+    if name == nil then return false end
+    local b = { name = type(name) == 'string' and name or 'secret', id = type(id) == 'number' and id or nil }
+    b.world = (b.id and C.WORLD_BUFFS[b.id] ~= nil) or C.WORLD_BUFF_NAMES[b.name] == true or nil
+    b.health = (b.id and C.HEALTH_BUFFS[b.id] ~= nil) or C.HEALTH_BUFF_NAMES[b.name] == true or nil
+    if b.world then out.world = out.world + 1 end
+    if b.health then out.health = out.health + 1 end
+    out.list[#out.list + 1] = b
+    return true
+  end
+  if NS.has('C_UnitAuras', 'GetAuraDataByIndex') then
+    out.path = 'C_UnitAuras.GetAuraDataByIndex'
+    for i = 1, C.MAX_BUFFS do
+      local ok, a = NS.callIn('C_UnitAuras', 'GetAuraDataByIndex', 'player', i, 'HELPFUL')
+      if not ok or type(a) ~= 'table' or not add(a.name, a.spellId) then break end
+    end
+  elseif type(NS.env.UnitBuff) == 'function' then
+    out.path = 'UnitBuff'
+    for i = 1, C.MAX_BUFFS do
+      local r = { NS.call('UnitBuff', 'player', i) }
+      if not r[1] or not add(r[2], r[11]) then break end
+    end
+  else out.path = 'n/a' end
+  out.count = #out.list
+  return out
 end
 
 --- D-031: Stamina, Intellect and armor summed over the worn items (slots 1-19), how many are worn, and how many
@@ -759,6 +808,17 @@ function C.E13()
   end
   return { status = 'pass', path = 'C_AddOns.IsAddOnLoaded + type(BiSIntel)', loaded = NS.orNA(ok, loaded),
     globalType = type(g), hasAPI = type(g) == 'table' and type(g.API) == 'table', functionNames = names }
+end
+
+--- D-033 (E-25): GetBuildInfo -> version, build, date, interface. 1.60.2 PTR: interface 16002 expected.
+function C.Build()
+  local ok, version, build, date, toc = NS.call('GetBuildInfo')
+  if not ok then return { status = 'n/a', why = 'no GetBuildInfo' } end
+  local t = NS.num(toc)
+  local r = { status = 'pass', version = NS.plain(version), build = NS.plain(build), date = NS.plain(date), interface = t,
+  }
+  if t ~= nil then r.ptr = t >= 16002 end              -- live 16001 gives false; no interface gives nil
+  return r
 end
 
 function C.Discover()

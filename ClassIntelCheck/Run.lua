@@ -145,6 +145,7 @@ function R.RunAll(reason)
   if reason == 'trainer' or (res.E15.status ~= 'n/a' and res.E15.status ~= 'fail') then R.trainerRun = run end
   if reason == 'level up' then R.MarkLevelUpRun() end
   run.discover = C.Discover()
+  run.build = C.Build()                                -- D-033 (E-25): live 1.60.1 or the 1.60.2 PTR
   local d = db()
   table.insert(d.runs, run)
   while #d.runs > R.MAX_RUNS do table.remove(d.runs, 1) end
@@ -230,15 +231,21 @@ function R.RecordStats(e17, class, race, raceID, level, reason)
   local d = db()
   if type(d.stats) ~= 'table' then d.stats = {} end
   local lo = e17.loadout or {}
+  -- D-033: a reading with no gear gets its own record, so a geared reading never overwrites it (and the reverse)
+  local gearTag = (type(e17.gear) == 'table' and e17.gear.noGear == true) and 'none' or 'worn'
   local function keyFor(form)
     return table.concat({ tostring(class), tostring(race), tostring(level), 'spec ' .. tostring(lo.spec or 'none'),
-      'cfg' .. tostring(lo.configID or 'none'), 'form' .. tostring(form) }, ':')
+      'cfg' .. tostring(lo.configID or 'none'), 'form' .. tostring(form), 'gear' .. gearTag }, ':')
   end
   local key = keyFor(e17.form or 0)
   local rec = { class = class, race = race, raceID = raceID, level = level, form = e17.form, formSpell = e17.formSpell,
     formName = e17.formName, spec = lo.spec, configID = lo.configID, points = lo.points, stats = e17.stats,
     maxHealth = e17.maxHealth, maxMana = e17.maxMana, meleeCrit = e17.meleeCrit, spellCrit = e17.spellCrit,
-    dodge = e17.dodge, armor = e17.armor, gear = e17.gear, reason = reason, v = NS.VERSION }
+    dodge = e17.dodge, armor = e17.armor, gear = e17.gear, reason = reason, v = NS.VERSION, buffs = e17.buffs }
+  -- D-033: readings with a health, Stamina or world buff on are marked, so a fit can strip them or leave them out
+  if type(e17.buffs) == 'table' then
+    rec.buffed = (e17.buffs.health or 0) > 0 or (e17.buffs.world or 0) > 0
+  end
   local secret = R.SecretFields(rec)
   local inCombat = NS.plain(NS.val('InCombatLockdown'))
   if #secret > 0 then
@@ -250,7 +257,7 @@ function R.RecordStats(e17, class, race, raceID, level, reason)
     while #log > R.MAX_SECRET_LOG do table.remove(log, 1) end
   end
   if (e17.form or 0) ~= 0 then
-    local base = d.stats[keyFor(0)]
+    local base = d.stats[keyFor(0)] or d.stats[(keyFor(0):gsub(':gear%a+$', ''))]
     local baseSecret = base and (base.statsSecret or #R.SecretFields(base) > 0)
     if base and type(base.stats) == 'table' and not baseSecret then
       rec.vsNoForm = {}
@@ -263,6 +270,12 @@ function R.RecordStats(e17, class, race, raceID, level, reason)
     elseif baseSecret then rec.vsNoForm = 'secret: the no-form record has secret stats; a plain read will replace it'
     else rec.vsNoForm = 'no record in no form at this level and loadout yet' end
   end
+  -- D-033: a record under the old key (before the gear tag) is replaced like one under the new key: a secret one goes
+  -- when this read is plain; a plain one stays as it is, under its old key
+  local legacy = d.stats[keyFor(e17.form or 0):gsub(':gear%a+$', '')]
+  if legacy and #secret == 0 and (legacy.statsSecret or #R.SecretFields(legacy) > 0) then
+    d.stats[keyFor(e17.form or 0):gsub(':gear%a+$', '')] = nil
+  end
   local old = d.stats[key]
   if old == nil then
     local n = 0
@@ -273,6 +286,47 @@ function R.RecordStats(e17, class, race, raceID, level, reason)
   end
   d.stats[key] = rec
   return key, rec
+end
+
+--- D-033 (E-25): after the player's Sunder Armor or Expose Armor, the debuffs the player put on the target (name and
+--- spell ID), half a second later. 1.60.2's PTR files say both now apply one effect, "Sundered Armor" (datamined, not
+--- confirmed). One entry per spell and debuff seen, at most R.MAX_ARMOR. No names of the target, never a GUID.
+R.ARMOR_SPELLS = { [7386] = 'Sunder Armor', [7405] = 'Sunder Armor', [8380] = 'Sunder Armor', [11596] = 'Sunder Armor',
+  [11597] = 'Sunder Armor', [8647] = 'Expose Armor', [8649] = 'Expose Armor', [8650] = 'Expose Armor', [11197] = 'Expose Armor',
+  [11198] = 'Expose Armor' }
+R.MAX_ARMOR = 20
+function R.ArmorCast(spellID)
+  spellID = NS.num(spellID)
+  local cast = spellID and R.ARMOR_SPELLS[spellID]
+  if not cast then return end
+  local function go()
+    local d = db()
+    if type(d.armorDebuffs) ~= 'table' then d.armorDebuffs = { seen = {}, casts = 0 } end
+    local a = d.armorDebuffs
+    a.casts = a.casts + 1
+    for i = 1, 16 do
+      local ok, au = NS.callIn('C_UnitAuras', 'GetAuraDataByIndex', 'target', i, 'HARMFUL|PLAYER')
+      local name, id, stacks
+      if ok and type(au) == 'table' then name, id, stacks = NS.plain(au.name), NS.num(au.spellId), NS.num(au.applications)
+      elseif type(NS.env.UnitDebuff) == 'function' then
+        local r = { NS.call('UnitDebuff', 'target', i, 'PLAYER') }
+        if r[1] then name, stacks, id = NS.plain(r[2]), NS.num(r[4]), NS.num(r[11]) end
+      end
+      if name == nil then break end
+      local key = cast .. '>' .. tostring(name)
+      local e = a.seen[key]
+      if not e then
+        local n = 0
+        for _ in pairs(a.seen) do n = n + 1 end
+        if n >= R.MAX_ARMOR then a.full = true; return end
+        e = { cast = cast, castID = spellID, debuff = type(name) == 'string' and name or 'secret', id = id, times = 0 }
+        a.seen[key] = e
+      end
+      e.times = e.times + 1; e.maxStacks = math.max(e.maxStacks or 0, stacks or 0); e.v = NS.VERSION
+    end
+  end
+  local ok = NS.callIn('C_Timer', 'After', 0.5, go)
+  if not ok then go() end
 end
 
 --- PLAYER_TARGET_CHANGED: one record per mob kind (level, classification, max health), at most R.MAX_MOBS.
@@ -457,6 +511,8 @@ function R.OnEvent(_, event, a1, a2, a3)      -- a2 of UNIT_SPELLCAST_SUCCEEDED 
     if event == 'PLAYER_REGEN_DISABLED' then pcall(NS.Leveling.FightStart)
     elseif event == 'PLAYER_REGEN_ENABLED' then pcall(NS.Leveling.FightEnd)
     elseif event == 'UNIT_SPELLCAST_SUCCEEDED' and a1 == 'player' then pcall(NS.Leveling.Cast, a3) end
+  end
+  if event == 'UNIT_SPELLCAST_SUCCEEDED' and a1 == 'player' and R.loggedIn then pcall(R.ArmorCast, a3)
   end
   if event == 'PLAYER_LOGIN' then
     R.loggedIn = true

@@ -24,10 +24,20 @@ T.describe('static: files', function()
       T.falsy(s:find('[\128-\255]'), f .. ' is not ASCII')
     end
   end)
-  T.it('both TOCs say Interface 16001 and the same version', function()
+  T.it('both TOCs say Interface 16001, 16002 (live and the 1.60.2 PTR, D-033) and the same version', function()
     local a = read(root .. '/ClassIntel/ClassIntel.toc')
     local b = read(root .. '/ClassIntelCheck/ClassIntelCheck.toc')
-    T.truthy(a:find('## Interface: 16001', 1, true)); T.truthy(b:find('## Interface: 16001', 1, true))
+    for _, toc in ipairs({ a, b }) do
+      local line = toc:match('## Interface:([^\n]*)')
+      T.truthy(line, 'an Interface line')
+      local seen = {}
+      for n in line:gmatch('[^,]+') do
+        n = n:match('^%s*(.-)%s*$')
+        T.truthy(n:match('^%d%d%d%d%d$'), 'a 5-digit number: ' .. n); T.falsy(seen[n], 'listed twice: ' .. n); seen[n] = true
+      end
+      T.truthy(seen['16001'], 'live 16001'); T.truthy(seen['16002'], 'PTR 16002')
+    end
+    T.eq(a:match('## Interface:([^\n]*)'), b:match('## Interface:([^\n]*)'))
     local va, vb = a:match('## Version: (%S+)'), b:match('## Version: (%S+)')
     T.eq(va, vb)
     T.truthy(read(root .. '/ClassIntel/Platform/Platform.lua'):find("P.VERSION = '" .. va .. "'", 1, true), 'Platform VERSION = TOC')

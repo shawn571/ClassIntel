@@ -136,6 +136,11 @@
 - ClassIntel now supports Paladin, Warrior, Rogue, Druid, Mage, Warlock and Hunter.
 - ClassIntelCheck: E-18 and E-20 also cover the Hunter talents and spells.
 
+## 0.3.20-m3 (2026-12-21)
+- Both add-ons load on live (1.60.1) and the 1.60.2 Public Test Realm: `## Interface: 16001, 16002`. The build refuses an Interface line without both.
+- ClassIntelCheck: each stats record keeps your buffs (name and spell ID; world buffs and health or Stamina buffs flagged) and says whether it was taken buffed. A reading with no gear gets its own record. Each run saves the client build. New check E-25: the debuff your Sunder Armor or Expose Armor puts on a target.
+- Sim tools: Forever's health formula (15 health per Stamina above 20, race share, flat buffs) replaces the scaling by recorded health; `tools/levelsim/fit_stats.py` checks health and mana against your saved file.
+
 ## 0.3.19-m3 (2026-12-21)
 - ClassIntelCheck: fixed the login crash `Run.lua:225: attempt to perform arithmetic on a string value`. A saved stats record whose stats were "secret" is no longer subtracted: a difference is "secret" when either side is. A read with secret stats is marked, never used as the no-form base, never replaces a plain record, and is replaced by the next plain read. The stats record can no longer stop a run.
 - ClassIntelCheck: new check E-24 logs when stats come back secret (which fields, in combat or not, the run's reason).

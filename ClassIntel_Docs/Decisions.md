@@ -759,3 +759,42 @@ The user's words:
 - **Mark, don't drop:** a read with secret stats is saved only where no record stands yet, marked `statsSecret` with `secretFields` and `inCombat`, so E-24 has evidence. It is never the no-form base and never replaces a plain record; the next plain read replaces it. "Plain" is the test rather than "out of combat", because a plain read is what is safe to use, wherever it happens.
 - **One guard per add-on:** `NS.num` (probe) and `P.Num` (ClassIntel) give a plain number or nil; `NS.diff` gives a difference, "secret" or "n/a". Every `tonumber` on a game or saved value now goes through them (28 in the probe, 11 in ClassIntel), and the game clock in the leveling log too. ClassIntel's saved values are written only from guarded numbers.
 - **The stats record runs under pcall:** if it fails, the run is still saved and `E17.recordError` holds the error.
+
+## D-033 (2026-12-21): Forever's health formula, buffs on stats records, the no-gear key, 1.60.2 PTR readiness (0.3.20-m3)
+
+The user's words:
+
+"Health formula settled from my records (0.3.19 stats): Forever max health = basehp + 20 + 15 × (Stamina − 20), × racial (Tauren 1.05), + flat buffs. It fits exactly:
+
+* Tauren Warrior 13 (Stamina 48): 585.9 → 586.
+* Paladin 60 Ret, Stamina 244 / 268 / 363: 4,761 / 5,121 / 6,546 (basehp 1,381).
+* Human Warrior 13: 723 no gear and 783 geared (Stamina 39 and 43), each including +300 from Might of Stormwind, a Forever world buff (+300 health, 15% haste, 10 mana per 5 s) the player had. The 4 extra Stamina on the naked reading is Power Word: Fortitude.
+* Basehp values are the CMaNGOS Classic ones; only the per-Stamina value differs (15, not 10).
+
+1. Use this in the model (replace the recorded-health scaling) and rerun the sanity check at 13, 15 and 19.
+2. Add a probe field listing the player's active buffs (name and spell ID; world buffs flagged) with each stats record, and mark readings taken with health or Stamina buffs, so fits can strip them.
+3. Check mana the same way: basemana + Intellect, likely 15 per Intellect above 20 in Classic; verify against my Paladin and Priest records and report the fit.
+4. Still fix the record key so no-gear readings aren't overwritten.
+5. 1.60.2 PTR readiness (D-033). I have the 1.60.2 PTR client. It installs to `C:\Program Files (x86)\World of Warcraft\_classic_beta_` (flavor file: `wow_classic_beta`; executable `WowT.exe`), not `_forever_`. ClassIntel isn't installed there yet, and it has no WTF folder until my first login.
+6. Change both tocs to `## Interface: 16001, 16002`, so one file loads on live and the PTR. Make sure the build tool and tests accept a multi-version Interface line. Package it as 0.3.20-m3, together with the health formula, buff recording and record-key fixes from my last message.
+7. Check the 1.60.2 patch notes, and whether WoWSims Forever has a 1.60.2 commit. List every spell, talent, rank or API change that touches ClassIntel's data (My kit lines, Learn.lua, How to play steps, talent branches, imbue and movement data), and add a probe check for any API change you can't confirm from sources.
+8. Give me PTR test steps: a probe run (`/cicheck`), and a click-through of Home, My kit, How to play and Trainer on two classes. Add the PTR folder to the install docs.
+9. No CurseForge release until the PTR test passes and 1.60.2 goes live.
+
+Usual rules: regression tests, code audit, package block, compact report, one-line reply."
+
+The user's second message (sent while this was built):
+
+"PTR 1.60.2: I tested 1.19.3 on the 1.60.2 PTR client (interface 16002) and everything worked: set toc to "## Interface: 16001, 16002". Also diff the 1.60.2 API docs against 1.60.1 for every API the addon calls, and list any that changed or were removed, with the guard used. No sims."
+
+### API facts (D-033)
+- Forever max health = (basehp + min(Stamina, 20) + 15 × (Stamina − 20)) × race share + flat buffs [user, 0.3.19-m3 records]. basehp is CMaNGOS Classic's. Might of Stormwind (Forever world buff) gives +300 health.
+- Mana: the Classic rule (basemana + min(Int, 20) + 15 × (Int − 20)) × race share is **not checked on Forever yet**: this session has no Paladin or Priest mana record. `tools/levelsim/fit_stats.py` checks it from the user's file.
+- 1.60.2 API: the Warcraft Wiki's Patch 1.60.2/API changes page (community summary, 1.60.1.71139 against 1.60.2.71567) changes or removes none of the 87 functions and 17 events ClassIntel and ClassIntelCheck use. `UnitFullName` and `UnitNameUnmodified` now return secret values; neither is used.
+- 1.60.2: Blizzard's PTR post (15 December) gives no change list. A datamined list (foreverchanges.pro, PTR build 1.60.2.71567, 19 December) reports Sunder Armor and Expose Armor sharing one effect, "Sundered Armor", and Bastion limited to physical damage. **Not confirmed**: E-25 checks the debuff in game. No add-on API change is reported anywhere. WoWSims Forever has no 1.60.2 commit (its game data is 1.60.1.71542 as of 21 December).
+
+### Claude, within D-033
+- **Mark, don't drop, buffed readings:** each stats record keeps its buff list and `buffed` (a health, Stamina or world buff on). Buffs are matched by spell ID where known, else by English name; Might of Stormwind's ID is not in our sources, so it is matched by name until a record shows its ID.
+- **The no-gear key:** `:gearnone` / `:gearworn` ends every stats key. A secret record under the old key goes on the next plain read; a plain one stays under its old key.
+- **Sanity grid gear:** +4 Stamina from gear (the user's Warrior 13: 43 against 39), not a per-level guess.
+- **No data change for 1.60.2 yet:** our Sunder Armor and Expose Armor lines state no numbers, and Bastion has no line. The Expose Armor dungeon step will need a note ("not when a Warrior keeps 5 Sunder Armor up") once the shared effect is confirmed and 1.60.2 is live: queued in TODO.md.
