@@ -19,13 +19,13 @@ Recorded in THIRD_PARTY.md, Talent_Branches.md, both generated data files and th
 
 ## 2. Damage side, level 15, 2 enemies 3 s apart (your levelstats, 40 fights a case)
 
-Armor now comes from your record: gear armor 572 at 13 (44 a level for mail) + 2 x Agility. Warrior 15: 720 armor (was 450), 30% of a hit stopped.
+Armor now comes from your record: gear armor 572 at 13 (44 a level for mail) + 2 x Agility. Warrior 15: 720 armor (was 450), 30% of a hit stopped. All cases use +4 Stamina from gear (474 health), as in D-033.
 
 Run it yourself: `python tools\levelsim\bandsim.py sanity --damage-side --wowsims <checkout> --levelstats ClassIntel_levelsim\levelstats.csv`
 
 | Case (one input changed) | Warrior died | Mage died |
 |---|---|---|
-| now (armor from your record, ExpectedStat enemies) | 50% (was 95%) | 100% |
+| now (armor from your record, ExpectedStat enemies) | 50% (90% with the old armor, same health) | 100% (100%) |
 | enemy health x0.85 (CMaNGOS median) | 20% | 100% |
 | enemy damage x0.72 (CMaNGOS, read as a second) | 0% | 100% |
 | both CMaNGOS readings | 0% | 28% |
