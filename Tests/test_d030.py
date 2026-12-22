@@ -249,7 +249,8 @@ SD['rows'][ssid] = D['rows'][ssid]; SD['learn']['SHAMAN']['Stormstrike'] = D['le
 SD['talents'] = {'SHAMAN': {'Stormstrike'}}            # a talent spell: known only when the talent is bought
 k = B.Kit(SD, 'SHAMAN', 30, P=dict(P, weapon='2h'))
 check('Stormstrike is not known without the talent', not k.has('Stormstrike'))
-k = B.Kit(SD, 'SHAMAN', 30, P=dict(P, weapon='2h', talents=b30))
+# the exact normalized damage is checked with no weapon damage range (D-035); the range is checked after
+k = B.Kit(SD, 'SHAMAN', 30, P=dict(P, weapon='2h', talents=b30, weapon_spread=0.0))
 check('Stormstrike is known with the talent', k.has('Stormstrike'))
 f = B.Fight(k, 1, random.Random(3), k.max_hp, k.max_mana); f.mobs = [1e9]
 got = []
@@ -261,6 +262,19 @@ finally:
 expect = (k.wdps + k.ap / 14) * 3.3
 check('Stormstrike hits for normalized weapon damage (3.3 s on a two-hander) and runs the on-hit hooks',
       got and min(got) > 0 and any(abs(g - expect * (1 - k.mob_arm) * P['dmg_mult'] * k.fx.dmg(k, 'Stormstrike', True, False)) < 1e-6 for g in got), (expect, got[:3]))
+ks = B.Kit(SD, 'SHAMAN', 30, P=dict(P, weapon='2h', talents=b30))
+fs = B.Fight(ks, 1, random.Random(3), ks.max_hp, ks.max_mana); fs.mobs = [1e9]
+gs = []
+B.ON_SWING.append(lambda f, d: gs.append(d))
+try:
+    for _ in range(60): X.land_stormstrike(fs, ks.sp['Stormstrike'])
+finally:
+    B.ON_SWING.pop()
+lo_ = ((ks.wdps * 0.7 + ks.ap / 14) * 3.3) * (1 - ks.mob_arm) * P['dmg_mult'] * ks.fx.dmg(ks, 'Stormstrike', True, False)
+hi_ = ((ks.wdps * 1.3 + ks.ap / 14) * 3.3) * (1 - ks.mob_arm) * P['dmg_mult'] * ks.fx.dmg(ks, 'Stormstrike', True, False)
+plain = [g for g in gs if lo_ - 1e-6 <= g <= hi_ + 1e-6]
+check('with the weapon damage range, a plain Stormstrike lands within its weapon\'s 1 -/+ 0.30 (crits above)',
+      len(set(round(g, 6) for g in plain)) > 5, (lo_, hi_, gs[:4]))
 w = X.w_shaman_imbue('Windfury Weapon')
 f = B.Fight(k, 1, random.Random(3), k.max_hp, k.max_mana)
 f.buffs.update({'ls': 1e9, 'imbue': 'wf', 'imbue_until': 1e9})

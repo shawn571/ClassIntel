@@ -34,6 +34,7 @@ Part B is EmpireIntel's `EmpireIntel_Docs/CODE_STANDING_ORDERS.md` (v1.5.0, shaw
    - (d) Tests for the welcome and My kit on a class with no data (Warrior).
    - (e) `python3 tools/build_package.py --release`: ClassIntel only; fails on a milestone version (`-mN`), on any shipped file naming ClassIntelCheck or `/cicheck`, or on any failing release test. The test package (both folders) is still built without `--release`.
    - (f) No release is built or sent until the user has reviewed the screenshots.
+9. **Lessons (D-035, adopted from BiSIntel, light):** follow the rules in `ClassIntel_Docs/LESSONS.md`. In short: fingerprint every sim result; a winner beats twice the measured noise; sense checks and a 5% pilot before any full band; known-answer tests, never loosened to pass; a byte diff for any "unchanged"; a sent version never changes (`Release/shipped.json`); no racial copied between races without proof; every miss logged with its cause and the rule or test that prevents its kind.
 
 ---
 

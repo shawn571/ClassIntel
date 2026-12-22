@@ -818,3 +818,30 @@ Claude, within:
 - Mana rule recorded as fitted on Forever (the user's 8 Paladin records). The Priest 19 0.3.1 record is left out of every fit until the fresh reading.
 - Armor: gear armor per level fitted from the user's record (mail 572 / 13 a level), plus 2 x Agility (the record's other 58 = 2 x 29). Cloth and leather keep a third and two thirds of mail: PLACEHOLDER until a record exists. Model d034-1.
 - No new package: the add-on's data changed only in the pin text and the Arms file's sha256; the next package carries it.
+
+## D-035 (2026-12-22): the tied Warrior ways, 0.3.21-m3, and BiSIntel's lessons
+
+The user's words:
+
+"Re-pin verified (c5da4f6, 430 Lua tests pass). Three things:
+1. The Warrior bug you found isn't in the report: "every Warrior way takes exactly 22.9 s against one enemy, including Heroic Strike, Rend and Thunder Clap". Find the cause and fix it before more sanity-grid work, since identical times mean the Warrior's abilities aren't changing its damage. Check every class for the same symptom (identical kill times across ways), with a test that fails if all of a class's ways tie exactly.
+2. Version: the repo now builds a different zip (sha256 3c7f14a1…) under the same name 0.3.20-m3 as the one you sent (848f2c86…). Any change to a shipped file needs a new version: make it 0.3.21-m3, together with the Warrior fix. My PC still has 0.3.19 installed; I'll install 0.3.21 on live and the PTR.
+3. Data: I'll /cicheck my Priest 19 (cloth), Rogue 19 and Druid 11 (leather), play the 10–19 characters to give you fights, and do the PTR test with 0.3.21.
+Usual rules: regression tests, code audit, package block, compact report, one-line reply.
+
+Lessons from BiSIntel to adopt now (its Docs/LESSONS.md and retros). Keep them light, no gate framework:
+1. Input fingerprint per result: a hash of the levelstats CSV, the WoWSims pin, the model and the setup (gear, armor, enemies, travel), not just the model version. run_band refuses or re-sims any result whose fingerprint doesn't match.
+2. Noise margin: measure the spread at 8 iterations. Any "way A beats way B" under twice that margin counts as a tie. Re-run the finalists at higher iterations before claiming a winner.
+3. Common-sense checks before using results: ways with different abilities can't all tie exactly (the 22.9 s bug); a buff or talent with no effect in that situation shows about 0 difference; the default enemy's type triggers nothing (no Undead or Demon for Exorcism, no Beast bonuses).
+4. Known-answer tests: each bug fixed becomes a permanent test with the right answer. Never move a failing test to make it pass.
+5. Proof for "unchanged": a byte diff or a search of every file that reads it. (0.3.20 said no new package, but the zip changed.)
+6. No overnight -All on placeholders: count first, pilot about 5%, and check the pilot makes sense.
+7. No copying between races without proof (e.g. Tauren +5% health).
+8. ClassIntel_Docs/LESSONS.md: for every miss, log its cause and the rule or test that now prevents that whole kind of miss.
+Report which of these were already covered and what each one cost to add."
+
+Claude, within:
+- The 22.9 s: measured again, the Warrior's ways were not exactly equal; at 15 they were 22.88-22.93 s (0-0.2% apart), shown as 22.9 by my rounding. The cause is real: the model had no weapon damage range, so every swing hit for the same amount and kill time moved in whole swings, so most of what Heroic Strike or Rend added never showed. Fix: each weapon hit lands in 1 -/+ 0.30 of its average (the median half-range of WoWSims' 455 weapons up to required level 30, label sim).
+- The check across every class found two more model bugs: Lightning Shield hit for Rank 7's 178 damage at every level (the first row of WoWSims' rank list), and the Shaman "Lightning Bolt to pull" way never cast Lightning Bolt. Both fixed with known-answer tests. Every Shaman sim result before D-035 is wrong.
+- The band 2 golden test leaves out the two Shaman Bolt values: they were the bug's. Two tests changed setup, not their check: the Stormstrike exact-damage test runs with no weapon range (a new test checks the range), and test_d034's version check accepts later versions.
+- 0.3.21-m3. The build now refuses a different zip under a version that was sent (Release/shipped.json), and `--diff` gives the byte proof.

@@ -55,6 +55,14 @@ foreach ($b in $bands) {
     }
   }
   $cal = @(); if (Test-Path $calib) { $cal = @("--calib", $calib) }
+  # D-035 (BiSIntel lesson 6): count the band, run about 5% of it and check it makes sense before the full run
+  Step "3b.$b band $b pilot (about 5%, sense checks)" {
+    python -I tools\levelsim\bandsim.py pilot --band $b --wowsims $ws --levelstats $csv @cal
+  }
+  if ($script:lastCode -ne 0) {
+    Step "4.$b skipped" { "skipped: band $b, because its pilot failed (see its message above); nothing runs on a model that fails a sense check" }
+    continue
+  }
   Step "4.$b band $b run (every class and way, 5 gear levels, 1-4 enemies, 5 travel distances, each way to travel)" {
     python -I tools\levelsim\bandsim.py run --band $b --wowsims $ws --levelstats $csv --workers $Workers --out $Out @cal @extra
   }

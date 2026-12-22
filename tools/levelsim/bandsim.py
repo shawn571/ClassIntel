@@ -27,7 +27,7 @@ Bands: 1 = levels 1-9 (no talents), 2 = 10-19 (talents start; later), ... Only b
 Pause: create PAUSE in DIR; the run finishes the class levels in flight, saves and waits. Delete it to go on.
 Stop any time (Ctrl+C, a crash): --resume goes on from the last saved class and level.
 """
-import argparse, json, math, os, random, re, sys, time, zlib
+import argparse, hashlib, json, math, os, random, re, subprocess, sys, time, zlib
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -67,6 +67,10 @@ PH = {
     'rogue_dual': 1.3,                                       # off hand on top of the main hand
     'armor': {'WARRIOR': MAIL, 'PALADIN': MAIL, 'ROGUE': LEATHER, 'HUNTER': LEATHER, 'MAGE': CLOTH,
               'WARLOCK': CLOTH, 'PRIEST': CLOTH, 'DRUID': LEATHER, 'SHAMAN': LEATHER},
+    # d035: a weapon's hit lands anywhere between its min and max damage. Half-range share 0.30 = the median of the
+    # 455 weapons up to required level 30 in WoWSims' assets/database/db.json (label sim). Without it every hit of a
+    # weapon was the same, so kill time moved in whole swings and different ways of playing tied exactly (D-035).
+    'weapon_spread': 0.30,
     'reach_s': 3.0,                    # seconds before a pulled mob reaches a ranged class (as fightlen)
     'kite_s': 2.5,                     # Hunter: seconds of shooting won by Concussive Shot and a step back
     'mob_swing_s': 2.0,                # a mob's swing time, for Thorns and Lightning Shield charges
@@ -549,6 +553,10 @@ class Fight:
         for i, h in enumerate(self.mobs):
             if h > 0: return i
         return 0
+    def wroll(self):
+        """d035: this hit's share of the weapon's average damage, uniform in 1 -/+ weapon_spread (no roll at 0)."""
+        v = self.k.P.get('weapon_spread', 0.0)
+        return 1.0 + v * (2 * self.rng.random() - 1) if v else 1.0
     def hit(self, base, phys, i=None, spell=False, name=None):
         k, rng, fx = self.k, self.rng, self.k.fx
         miss = (0.04 if spell else 0.10) - ((fx.spell_hit if spell else fx.melee_hit) + fx.hit(k, name)) / 100.0
@@ -645,7 +653,11 @@ def w_shaman_es(f):
 def w_shaman_bolt(f):
     n = w_shaman_melee(f)
     if n: return n
-    if f.pull and f.ready('Lightning Bolt'): return 'Lightning Bolt'
+    # d035: one Lightning Bolt a fight, after the buffs. f.pull ("no cast yet") was never true once Lightning Shield
+    # and the imbue went up first, so this way was the Earth Shock way. The model starts a Shaman in melee, so the
+    # Bolt is cast there (MODEL: the walk-in a real pull saves is not counted).
+    if not f.buffs.get('bolted') and f.ready('Lightning Bolt'):
+        f.buffs['bolted'] = 1; return 'Lightning Bolt'
     if f.ready('Earth Shock', 'shock'): return 'Earth Shock'
     return None
 
@@ -891,7 +903,7 @@ def fight(k, way, enemies, rng, hp, mana, keep=None):
         if wanding and not busy and t >= f.shoot_at:
             f.shoot_at = t + 1.5; f.hit(k.wand * 1.5, False, spell=True); f.gcd = t + 1.5
         if k.bow and not f.melee and not busy and t >= f.shoot_at:
-            f.shoot_at = t + k.bow[1]; f.hit((k.bow[0] + k.ap / 14) * k.bow[1], True)
+            f.shoot_at = t + k.bow[1]; f.hit((k.bow[0] * f.wroll() + k.ap / 14) * k.bow[1], True)
         if choice: f.mode = choice
         caster_idle = k.cls in ('MAGE', 'WARLOCK', 'PRIEST', 'DRUID') and f.mode != 'melee'
         if f.form == 'bear': caster_idle = False
@@ -902,7 +914,7 @@ def fight(k, way, enemies, rng, hp, mana, keep=None):
             for h in SWING_SPEED: gap = h(f, gap)
             f.swing_at = t + gap
             extra = (k.rb_ap if f.buffs.get('rb', -1) > t else 0.0) + (f.buffs.get('form_ap', 0.0) if f.form else 0.0)
-            base = (k.wdps + (k.ap + extra) / 14) * speed
+            base = (k.wdps * f.wroll() + (k.ap + extra) / 14) * speed
             q = f.queued
             if q in QUEUED and f.cost_ok(q):
                 e = eff(k.sp[q], QUEUED[q]); base += LS.eff_value(e, k.L) if e else 0
@@ -961,7 +973,7 @@ def fight(k, way, enemies, rng, hp, mana, keep=None):
                         d2 = f.buffs.get('thorns_dmg', 0) * P['dmg_mult']; f.mobs[i] -= d2; f.dealt += d2
                     ls = f.buffs.get('ls', -1) > t and f.buffs.get('ls_charges', 0) > 0
                     if ls and swing:
-                        trig = k.D['rows'].get(k.D['ls_trig'][0]) if k.D['ls_trig'] else None
+                        trig = ls_trigger(k)
                         f.buffs['ls_charges'] -= 1
                         if trig: f.hit(direct(trig, k.L), False, i=i, spell=True)
             # the d029 heal: instant, no cast time (kept only for the before-and-after check, heal_cast False)
@@ -1238,7 +1250,45 @@ def params_for(calib, band, cls):
 # ---------------------------------------------------------------------------------------------- runs
 # Saved results are stamped with the model version. A new version runs into its own subfolder, so results of
 # an older model are never resumed or read by a newer one (0.3.17 bug: 0.3.14 results crashed the verdict).
-MODEL_VERSION = 'd034-1'      # d033: Forever health formula (15 per Stamina, race share); d029: Heroic Strike paid once (was twice), 5 gear and 5 travel points, band 2      # raise when a change alters what a result file holds or means
+MODEL_VERSION = 'd035-1'      # d033: Forever health formula (15 per Stamina, race share); d029: Heroic Strike paid once (was twice), 5 gear and 5 travel points, band 2      # raise when a change alters what a result file holds or means
+
+def _sha(path):
+    if not path or not os.path.exists(path): return 'none'
+    return hashlib.sha256(open(path, 'rb').read()).hexdigest()
+
+def _plain(v):
+    """A setup value as JSON: a function by its values at levels 1-63 (the gear and weapon curves)."""
+    if callable(v):
+        try: return [round(v(L), 6) for L in range(1, 64)]
+        except TypeError: return [round(v(100, L), 6) for L in range(1, 64)]     # ooc_regen(spirit, level)
+    if isinstance(v, dict): return {str(k): _plain(x) for k, x in sorted(v.items(), key=lambda i: str(i[0]))}
+    if isinstance(v, (list, tuple)): return [_plain(x) for x in v]
+    return v
+
+def fingerprint(wowsims, levelstats_path, calib_path, over=None, seed=None):
+    """d035 (BiSIntel lesson 1): what a band result depends on, by part: the WoWSims checkout's commit, the
+    levelstats CSV, the calibration file, the model (version and the sim's own source), and the setup (every PH
+    value, gear, enemies, travel, the run's iterations, pulls and seed). Each part is a sha256, so a mismatch can
+    name what changed."""
+    head = 'none'
+    if wowsims and os.path.isdir(os.path.join(wowsims, '.git')):
+        try:
+            head = subprocess.run(['git', '-C', wowsims, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip() or 'none'
+        except OSError: head = 'none'
+    here = os.path.dirname(os.path.abspath(__file__))
+    src = hashlib.sha256(b''.join(open(os.path.join(here, f), 'rb').read() for f in ('bandsim.py', 'band2.py', 'levelsim.py', 'fightlen.py')
+                                  if os.path.exists(os.path.join(here, f)))).hexdigest()
+    setup = json.dumps(_plain({'PH': PH, 'GEAR': GEAR, 'ENEMIES': ENEMIES, 'TRAVEL': TRAVEL, 'over': over or {}, 'seed': seed}),
+                       sort_keys=True, default=str)
+    return {'wowsims': head, 'levelstats': _sha(levelstats_path), 'calib': _sha(calib_path),
+            'model': MODEL_VERSION + ':' + src[:16], 'setup': hashlib.sha256(setup.encode()).hexdigest()[:16]}
+
+def fingerprint_diff(old, new):
+    """The parts of two fingerprints that differ, in plain words ([] when they match)."""
+    names = {'wowsims': 'the WoWSims checkout', 'levelstats': 'the levelstats file', 'calib': 'the calibration file',
+             'model': 'the sim model', 'setup': 'the setup (gear, armor, enemies, travel, iterations)'}
+    if not old: return ['no fingerprint (results from before D-035)']
+    return [names[k] for k in names if old.get(k) != new.get(k)]
 
 def band_dir(out, band): return os.path.join(out, 'model_' + MODEL_VERSION, 'band_%02d' % band)
 def task_path(out, band, cls, L): return os.path.join(band_dir(out, band), '%s_%02d.json' % (cls, L))
@@ -1259,7 +1309,13 @@ def require_results(out, band):
     """Stop with a plain message, not a traceback, when this model version has no band results in out."""
     sp = stamp_path(out, band)
     stamp = json.load(open(sp)) if os.path.exists(sp) else None
-    if stamp and stamp.get('model') == MODEL_VERSION: return True
+    if stamp and stamp.get('model') == MODEL_VERSION:
+        made = (stamp.get('inputs') or {}).get('model')
+        now = fingerprint(None, None, None)['model']
+        if made and made != now:     # d035: the sim's source changed under the same version: read nothing
+            raise SystemExit('band %d results in %s were made by another copy of the sim (%s, now %s): run the band again'
+                             % (band, band_dir(out, band), made, now))
+        return True
     old = other_results(out, band)
     msg = 'no band %d results of model %s in %s: run the band first (step 4)' % (band, MODEL_VERSION, out)
     if old: msg += '; results of another model version are kept, not read: ' + ', '.join(old)
@@ -1281,7 +1337,52 @@ def run_task(args):
                     for mv in moves:
                         res['%s|%s|%d|%s|%s' % (key, g, e, tk, mv)] = score(
                             D, cls, L, key, g, e, levelstats, dict(P, travel_yd=tv * P.get('travel_scale', 1.0)), seed, mv)
+    noise = noise_pct(D, cls, L, levelstats, P, seed)
+    confirmed = confirm_finalists(D, cls, L, levelstats, P, seed, res, noise)
+    res['_meta'] = {'noise_pct': noise, 'iterations': P['iterations'], 'confirmed': confirmed}
     return cls, L, res
+
+# d035 (BiSIntel lesson 2): the noise of one result. The first way at typical gear, one enemy, middle travel, scored
+# NOISE_REPEATS times with other seeds at the run's iterations: its spread (standard deviation over the mean, %).
+# A way beats another only by more than twice that (and by tie_pct at least); close calls are scored again.
+NOISE_REPEATS = 5
+CONFIRM_MULT = 4
+
+def noise_pct(D, cls, L, levelstats, P, seed):
+    key = WAYS[band_of(L)][cls][0][0]
+    tv = TRAVEL['mid'] * P.get('travel_scale', 1.0)
+    xs = [score(D, cls, L, key, 'typical', 1, levelstats, dict(P, travel_yd=tv), seed_of(seed, 'noise', r), 'walk')['per_mob']
+          for r in range(NOISE_REPEATS)]
+    m = sum(xs) / len(xs)
+    sd = (sum((x - m) ** 2 for x in xs) / (len(xs) - 1)) ** 0.5
+    return round(100.0 * sd / m, 3) if m else 0.0
+
+def tie_margin(noise):
+    """The margin (%) a way must win by: twice the measured noise, and never under tie_pct."""
+    return max(PH['tie_pct'], 2.0 * (noise or 0.0))
+
+def confirm_finalists(D, cls, L, levelstats, P, seed, res, noise):
+    """The narrow wins: each cell whose best way leads the next by at least the tie margin but less than twice it.
+    Both are scored again at CONFIRM_MULT times the iterations, and those scores replace theirs, before any winner is
+    claimed. A cell within the margin is a tie already and a wide lead needs no second look, so this costs little.
+    Returns the cells scored again."""
+    cells = {}
+    for k in res:
+        key, rest = k.split('|', 1)
+        cells.setdefault(rest, {})[key] = res[k]['per_mob']
+    done = []
+    for rest, pm in sorted(cells.items()):
+        if len(pm) < 2: continue
+        a, b = sorted(pm, key=pm.get)[:2]
+        lead = (pm[b] - pm[a]) / pm[b] * 100 if pm[b] else 0.0
+        if not (tie_margin(noise) <= lead < 2 * tie_margin(noise)): continue
+        g, e, tk, mv = rest.split('|')
+        if mv != 'walk': continue         # ways are compared walking (cell()); the moves are compared on their own
+        Pc = dict(P, iterations=P['iterations'] * CONFIRM_MULT, travel_yd=TRAVEL[tk] * P.get('travel_scale', 1.0))
+        for key in (a, b):
+            res['%s|%s' % (key, rest)] = score(D, cls, L, key, g, int(e), levelstats, Pc, seed_of(seed, 'confirm'), mv)
+        done.append(rest)
+    return done
 DATA_CACHE = {}
 
 def load_levelstats(path):
@@ -1309,10 +1410,18 @@ def cmd_run(a, say=print):
     if have and not a.resume:
         raise SystemExit('%s already holds band %d results: add --resume to go on from them, or use another --out folder'
                          % (a.out, a.band))
-    LS.save_json(stamp_path(a.out, a.band), {'model': MODEL_VERSION, 'band': a.band})
+    over = {k: v for k, v in (('iterations', a.iterations), ('pulls', a.pulls)) if v}
+    fp = fingerprint(a.wowsims, a.levelstats, a.calib, over, a.seed)
+    sp = stamp_path(a.out, a.band)
+    if have and a.resume:
+        old = (json.load(open(sp)) if os.path.exists(sp) else {}).get('inputs')
+        diff = fingerprint_diff(old, fp)
+        if diff:
+            raise SystemExit('band %d results in %s were made with other inputs (%s differ): nothing was mixed. Delete that '
+                             'folder or use another --out folder to run the band again.' % (a.band, band_dir(a.out, a.band), ', '.join(diff)))
+    LS.save_json(sp, {'model': MODEL_VERSION, 'band': a.band, 'inputs': fp})
     say('band %d (levels %d-%d): %d class levels to run, %d workers' % (a.band, lo, hi, len(todo), a.workers))
     t0 = time.time()
-    over = {k: v for k, v in (('iterations', a.iterations), ('pulls', a.pulls)) if v}
     args = [(a.wowsims, a.learn, cls, L, a.band, levelstats, calib, a.seed, over) for cls, L in todo]
     done = 0
     if a.workers <= 1:
@@ -1361,9 +1470,10 @@ def verdict(out, band, calib=None):
                         means = {key: sum(cell(rows[L], '%s|%s|%d|%s' % (key, g, e, tk))['per_mob'] for L in rows) / len(rows) for key in keys}
                         order = sorted(means, key=means.get)
                         margin = (means[order[1]] - means[order[0]]) / means[order[1]] * 100 if len(order) > 1 else 100
-                        w = order[0] if margin >= PH['tie_pct'] else None
+                        need = tie_margin(max((rows[L].get('_meta') or {}).get('noise_pct', 0.0) for L in rows))
+                        w = order[0] if margin >= need else None
                         winners.add(w); worst = min(worst, margin)
-                        if w is None: broke.append('%d enemies, %s travel: within %.0f%%' % (e, tk, PH['tie_pct']))
+                        if w is None: broke.append('%d enemies, %s travel: within %.1f%% (twice the noise, at least %.0f%%)' % (e, tk, need, PH['tie_pct']))
                 win = next(iter(winners)) if len(winners) == 1 else None
                 if win is None and len(winners) > 1:
                     broke.append('the winner changes with travel time or pull size')
@@ -1403,10 +1513,10 @@ def move_verdict(out, band):
             for tk in TRAVEL:
                 wins = set()
                 for L, r in rows.items():
-                    mvs = sorted({k.rsplit('|', 1)[1] for k in r if k.count('|') == 4})
+                    mvs = sorted({k.rsplit('|', 1)[1] for k in r if k.count('|') == 4 and not k.startswith('_')})
                     if len(mvs) < 2: continue
                     have.update(m for m in mvs if m != 'walk')
-                    for key in {k.split('|')[0] for k in r}:
+                    for key in {k.split('|')[0] for k in r if not k.startswith('_')}:
                         for g in GEAR:
                             for e in sizes:
                                 pm = {m: r['%s|%s|%d|%s|%s' % (key, g, e, tk, m)]['per_mob'] for m in mvs}
@@ -1648,6 +1758,71 @@ def selftest(say=print):
     say('selftest: %s (%d classes, every band-1 way)' % ('ok' if not bad else 'FAIL ' + ', '.join(bad), len(CLASSES)))
     return 0 if not bad else 1
 
+# d035 (BiSIntel lesson 3): spells that only work on, or only gain against, some creature types. The model's enemy has
+# no type, so no way may cast one (Exorcism: Undead and Demons, checked in game, D-021).
+TYPE_LIMITED = {'Exorcism', 'Holy Wrath', 'Turn Undead', 'Hibernate', 'Scare Beast', 'Banish', 'Shackle Undead',
+                'Spearing Strike', 'Mind Soothe', 'Tame Beast', 'Beast Lore'}
+
+def sense_checks(D, levelstats, band, P=None, iterations=20):
+    """Checks a band's model before its results are used. Returns the failures, in plain words ([] = all pass).
+    1. a class whose ways all tie exactly at one enemy (the 22.9 s Warrior, D-035);
+    2. a change that does nothing in that situation must show about 0 difference: Thunder Clap's way against Rend's
+       at one enemy (Thunder Clap is only cast with 2+ enemies), under 0.5%;
+    3. the enemy has no creature type, so no way may cast a TYPE_LIMITED spell."""
+    lo, hi = BANDS[band]
+    levels = sorted({lo, (lo + hi) // 2, hi})
+    bad = []
+    used = {}
+    orig = globals()['use']
+    def counting(f, n):
+        used[n] = used.get(n, 0) + 1
+        return orig(f, n)
+    globals()['use'] = counting
+    try:
+        for cls in CLASSES:
+            for L in levels:
+                t, tied = way_ties(D, cls, L, levelstats, P, iterations)
+                if tied: bad.append('%s %d: every way takes exactly %.2f s against one enemy' % (cls, L, next(iter(t.values()))))
+                if cls == 'WARRIOR' and 'tc' in t and 'rend' in t and t['rend'] and abs(t['tc'] - t['rend']) / t['rend'] > 0.005:
+                    bad.append('WARRIOR %d: Thunder Clap changes a one-enemy fight (%.2f s against %.2f s)' % (L, t['tc'], t['rend']))
+    finally:
+        globals()['use'] = orig
+    hit = sorted(n for n in used if n in TYPE_LIMITED)
+    if hit: bad.append('a way casts a spell limited by creature type, on an enemy with no type: ' + ', '.join(hit))
+    return bad
+
+def cmd_pilot(a, say=print):
+    """d035 (BiSIntel lesson 6): before a full band run, count it, run about 5% of it and check that it makes sense.
+    Exit 1 (and run_band skips the band) when a sense check fails or a result is not a positive number."""
+    lo, hi = BANDS[a.band]
+    D = load(a.wowsims, a.learn); levelstats = load_levelstats(a.levelstats)
+    calib = json.load(open(a.calib)) if a.calib else None
+    tasks = [(cls, L) for cls in (a.classes or CLASSES) for L in range(lo, hi + 1)]
+    n = max(1, -(-len(tasks) // 20))
+    pick = tasks[::max(1, len(tasks) // n)][:n]
+    over = {k: v for k, v in (('iterations', a.iterations), ('pulls', a.pulls)) if v}
+    P0, _ = params_for(calib, a.band, CLASSES[0]); P0.update(over)
+    cells = sum(len(WAYS[a.band][c]) for c in (a.classes or CLASSES)) * len(GEAR) * len(ENEMIES) * len(TRAVEL)
+    say('band %d: %d class levels, about %d cells each, %d iterations x %d pulls a cell; pilot: %d class levels (%s)' % (
+        a.band, len(tasks), cells // len(a.classes or CLASSES), P0['iterations'], P0['pulls'], len(pick),
+        ', '.join('%s %d' % x for x in pick)))
+    bad = []
+    t0 = time.time()
+    for cls, L in pick:
+        _, _, res = run_task((a.wowsims, a.learn, cls, L, a.band, levelstats, calib, a.seed, over))
+        for k, r in res.items():
+            if k.startswith('_'): continue
+            if not all(isinstance(r[x], (int, float)) and math.isfinite(r[x]) for x in ('per_mob', 'kill')) or r['kill'] <= 0:
+                bad.append('%s %d %s: kill %r, per mob %r' % (cls, L, k, r['kill'], r['per_mob'])); break
+        say('  %s %d: noise %.2f%% at %d iterations, tie margin %.1f%%, %d close cells scored again' % (
+            cls, L, res['_meta']['noise_pct'], res['_meta']['iterations'], tie_margin(res['_meta']['noise_pct']), len(res['_meta']['confirmed'])))
+    took = time.time() - t0
+    say('pilot took %.0f s: the full band is about %.0f min on one worker' % (took, took * len(tasks) / len(pick) / 60))
+    bad += sense_checks(D, levelstats, a.band)
+    for b in bad: say('  FAIL ' + b)
+    say('pilot ok: the band may run' if not bad else 'pilot FAIL: the band does not run until these are fixed')
+    return 0 if not bad else 1
+
 SANITY_WAYS = {'WARRIOR': ('tc', 'rend', 'sunder2'), 'PALADIN': ('strike',), 'MAGE': ('frostbolt', 'blast')}
 
 # D-031: max health the user's probe recorded (UnitHealthMax, with the gear the character wore; no names). d033: the
@@ -1684,6 +1859,46 @@ def sanity_grid(a, D, levelstats, say):
                 cells.append('%s [%d]: %.0f%% / %.0f%%' % (label, k.max_hp, res[0], res[1]))
             say('  %s %d (2 / 3 enemies): %s' % (cls, L, '; '.join(cells)))
     return 0
+
+WAY_P = None    # band2.way_P once band 2 is imported: the P overrides a way carries
+
+def ls_trigger(k):
+    """d035: the Lightning Shield damage row of the rank the character has: the highest learn level at or below its
+    level (WoWSims' LightningShieldTriggered list, label sim). Before D-035 the list's first row was used, Rank 7's
+    178 damage at every level, so a level 9 Shaman killed in under 2 s."""
+    rows = [k.D['rows'][i] for i in k.D['ls_trig'] if i in k.D['rows'] and eff(k.D['rows'][i], 'E_SCHOOL_DAMAGE')]
+    have = [r for r in rows if (r.get('level') or 0) <= k.L]
+    return max(have, key=lambda r: r.get('level') or 0) if have else None
+
+def way_ties(D, cls, L, levelstats=None, P=None, iterations=20, seed=1):
+    """d035 sense check (20 fights a way at least: with fewer, short fights can tie by chance): each way's mean
+    one-enemy kill time at level L. Returns (times, tied): tied is True when
+    every way of the class gives exactly the same time although the ways cast different spells, which they cannot do
+    (the Warrior's 22.9 s, D-035). Ways that fall back to the same spells (level 1: one spell each) may tie."""
+    times, casts = {}, {}
+    orig = globals()['use']
+    for w in WAYS[band_of(L)][cls]:
+        key, way = w[0], w[2]
+        Pw = WAY_P(cls, L, w, dict(P or PH), D=D) if WAY_P else dict(P or PH)     # a weapon speed, a pet
+        k = Kit(D, cls, L, 'typical', levelstats, Pw)
+        if Pw.get('pet') and not (k.has('Call Pet') or k.has('Summon Voidwalker')):
+            Pw = dict(Pw); Pw.pop('pet'); k = Kit(D, cls, L, 'typical', levelstats, Pw)
+        start = {'pet_hp': Pw['pet']['hp'] if Pw.get('pet') else 0.0}
+        # one random stream for every way (common random numbers): the same rolls, so only the abilities differ
+        seen = set()
+        def counting(f, n, seen=seen):
+            seen.add(n); return orig(f, n)
+        globals()['use'] = counting
+        try:
+            ts = [fight(k, way, 1, random.Random(seed_of(seed, cls, L, it)), k.max_hp, k.max_mana, dict(start))[0]
+                  for it in range(iterations)]
+        finally:
+            globals()['use'] = orig
+        times[key] = round(sum(ts) / len(ts), 6); casts[key] = frozenset(seen)
+    # a fight of under 3 swings can end on the same swing whatever else is cast (level 1: two swings): not a tie
+    long_enough = min(times.values() or [0]) >= 3 * Kit(D, cls, L, 'typical', levelstats, dict(P or PH)).speed
+    tied = len(times) > 1 and len(set(times.values())) == 1 and len(set(casts.values())) > 1 and long_enough
+    return times, tied
 
 # d034: what each damage-side PLACEHOLDER or unproven input does to the 2-enemy deaths at level 15. Each case changes
 # one input; the label says where its value comes from.
@@ -1796,7 +2011,7 @@ def cmd_sanity(a, say=print):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='cmd', required=True)
-    for name in ('run', 'verdict', 'fit', 'estimate', 'selftest', 'export', 'search', 'sweep', 'thresholds', 'report', 'sanity'):
+    for name in ('run', 'verdict', 'fit', 'estimate', 'selftest', 'export', 'search', 'sweep', 'thresholds', 'report', 'sanity', 'pilot'):
         s = sub.add_parser(name)
         s.add_argument('--band', type=int, default=1)
         s.add_argument('--wowsims'); s.add_argument('--learn'); s.add_argument('--levelstats'); s.add_argument('--calib')
@@ -1811,13 +2026,13 @@ def main(argv=None):
     a = p.parse_args(argv)
     if a.cmd == 'selftest': return selftest()
     if a.band not in BANDS: raise SystemExit('band %d is not built yet (D-025: 1 = levels 1-9 first)' % a.band)
-    if a.cmd in ('run', 'fit', 'estimate', 'search', 'sweep', 'thresholds', 'report', 'sanity') and not a.wowsims:
+    if a.cmd in ('run', 'fit', 'estimate', 'search', 'sweep', 'thresholds', 'report', 'sanity', 'pilot') and not a.wowsims:
         raise SystemExit('--wowsims PATH is needed (or :tiny, invented test data)')
     if a.cmd in ('run', 'search', 'sweep', 'thresholds') and not a.normal_priority: LS.low_priority()
     if a.cmd in ('search', 'sweep', 'thresholds', 'report') and a.band != 2: a.band = 2
     cmds = {'run': cmd_run, 'verdict': cmd_verdict, 'fit': cmd_fit, 'estimate': cmd_estimate, 'export': cmd_export,
             'search': band2.cmd_search, 'sweep': band2.cmd_sweep, 'report': band2.cmd_report,
-            'thresholds': lambda a: (band2.cmd_thresholds(a), 0)[1], 'sanity': cmd_sanity}
+            'thresholds': lambda a: (band2.cmd_thresholds(a), 0)[1], 'sanity': cmd_sanity, 'pilot': cmd_pilot}
     if a.cmd == 'estimate' and a.band == 2:
         cmd_estimate(a); return band2.cmd_estimate(a)
     return cmds[a.cmd](a)

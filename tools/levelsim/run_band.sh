@@ -28,6 +28,12 @@ step "1. levelstats CSV (CMaNGOS 1.12 tables + Forever racials, made on this PC)
 step "2. selftest" $PY selftest
 for BAND in $BANDS; do
   [ -n "$E19" ] && step "3.$BAND fit band $BAND to your leveling data (E-19)" $PY fit --band "$BAND" --wowsims "$WS" --levelstats "$CSV" --e19 "$E19" --out "$OUTDIR"
+  # D-035 (BiSIntel lesson 6): count the band, run about 5% of it and check it makes sense before the full run
+  step "3b.$BAND band $BAND pilot (about 5%, sense checks)" $PY pilot --band "$BAND" --wowsims "$WS" --levelstats "$CSV" $(cal)
+  if [ "$LAST" -ne 0 ]; then
+    step "4.$BAND skipped" echo "skipped: band $BAND, because its pilot failed (see its message above)"
+    continue
+  fi
   step "4.$BAND band $BAND run" $PY run --band "$BAND" --wowsims "$WS" --levelstats "$CSV" --workers "$WK" --out "$OUTDIR" $(cal) $RESUME
   if [ "$LAST" -eq 0 ]; then
     step "5.$BAND band $BAND verdict" $PY verdict --band "$BAND" --out "$OUTDIR" $(cal)

@@ -83,6 +83,8 @@ def fit(db, ls):
         cls, lvl = str(rec.get('class')).upper(), int(rec.get('level') or 0)
         row = ls.get((cls, race.lower(), lvl))
         borrowed = None
+        # Proof for borrowing (D-035, lesson 7): CMaNGOS's player_classlevelstats, where basehp and basemana come from,
+        # has no race column, and the user's Undead Paladin 60 records fit exactly with it. Stats are never borrowed.
         if row is None:                                   # e.g. an Undead Paladin, which Classic has no row for: basehp
             for (c, rc, l), rw in sorted(ls.items()):     # and basemana are the class's at that level (same for every
                 if c == cls and l == lvl: row, borrowed = dict(rw, hp_mult='1', mana_mult='1'), rc; break   # race)

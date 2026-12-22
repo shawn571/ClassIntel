@@ -325,7 +325,7 @@ def land_stormstrike(f, r):
     for e in (r.get('effects') or {}).values():
         if e.get('type') == 'E_WEAPON_PERCENT_DAMAGE' and e.get('bp'): pct = e['bp'] / 100.0
     extra = k.rb_ap if f.buffs.get('rb', -1) > f.t else 0.0
-    B.mh_special(f, f.hit((k.wdps + (k.ap + extra) / 14) * norm * pct, True, name='Stormstrike'))
+    B.mh_special(f, f.hit((k.wdps * f.wroll() + (k.ap + extra) / 14) * norm * pct, True, name='Stormstrike'))
 
 FLURRY_CHARGES, FLURRY_DUR = 3, 15.0           # 16257: ProcCharges 3, 15 s (spells_auto_gen at the pin)
 def flurry_haste(k):
@@ -456,6 +456,8 @@ def way_P(cls, L, way, P, k_hp=None, D=None):
         pk['hp'] = hp
         return dict(P, pet=pk)
     return dict(P, **o)
+
+B.WAY_P = way_P
 
 # ------------------------------------------------------------------------------------------- the data band 2 reads
 def extend_data(D, src):

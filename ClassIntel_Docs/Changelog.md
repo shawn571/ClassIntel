@@ -149,3 +149,7 @@
 ## 0.3.18-m3 (2026-12-20)
 - ClassIntelCheck: E-17 also saves armor (UnitArmor: base and effective), the Stamina, Intellect and armor summed from your worn items, how many items you wear, and whether you wear none, to work out Forever's base health and health per Stamina (and mana per Intellect).
 - ClassIntel: only the version number changed.
+
+## 0.3.21-m3 (2026-12-22)
+- Same add-on code as 0.3.20-m3. The WoWSims pin moved to `fd91935` (D-034), so two generated data files changed, and a version that was sent never changes (D-035).
+- Sim (not shipped): weapon hits now land anywhere in the weapon's damage range; Lightning Shield deals the rank the Shaman has; the Shaman Bolt way casts Lightning Bolt. Input fingerprints, noise margin, sense checks and a 5% pilot before any band run; the build refuses a changed zip under a sent version.

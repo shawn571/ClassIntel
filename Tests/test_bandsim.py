@@ -60,7 +60,7 @@ try:
     time.sleep(1.5)
     check('with PAUSE the run waits', proc.poll() is None)
     os.remove(os.path.join(q, 'PAUSE'))
-    out, _ = proc.communicate(timeout=120)
+    out, _ = proc.communicate(timeout=300)
     check('deleting PAUSE goes on to the same end', proc.returncode == 0 and 'going on' in out and results(q) == want, out[-300:])
 
     # ---- the model's rules

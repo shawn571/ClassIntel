@@ -31,6 +31,11 @@ STATS = ('str', 'agi', 'sta', 'int', 'spi')
 CLASSIC_RACIAL = {('Human', 'spi'), ('Gnome', 'int')}        # x1.05, rounded, in CMaNGOS's rows
 SKYBORNE = {'str': -6, 'agi': 7, 'sta': -3, 'int': 0, 'spi': 4}  # over Dwarf, one data point
 FOREVER_RACIAL = {'Human': (1.0, 1.0, 1.10), 'Gnome': (1.0, 1.05, 1.0), 'Tauren': (1.05, 1.0, 1.0)}  # hp, mana, spirit
+# D-035 (BiSIntel lesson 7): each racial applies to its own race only, and says what proves it. Never copy one to
+# another race, or assume a race has none, without a record.
+RACIAL_PROOF = {'Tauren': 'game: the user\'s Tauren Warrior 13 record (586 health, fits exactly)',
+                'Human': 'guide: wowhead news 383597 and Warcraft Tavern (Spirit +10%); not checked in game',
+                'Gnome': 'guide: wowhead news 383597 and Warcraft Tavern (mana +5%); not checked in game'}
 
 def rows_of(sql, table):
     body = sql.split('INSERT INTO `%s` VALUES' % table, 1)[1].split(';', 1)[0]
@@ -100,7 +105,7 @@ def build(sql):
                 v = {s: crow[(c, L, s)] + off[r][s] for s in STATS}
             hm, mm, sm = FOREVER_RACIAL.get(r, (1.0, 1.0, 1.0))
             out.append({'class': c, 'race': r, 'level': L, **v, 'basehp': hp, 'basemana': mana, 'hp_mult': hm, 'mana_mult': mm,
-                        'spi_mult': sm, 'classic_combo': 'yes' if (r, c, L) in raw else 'no',
+                        'spi_mult': sm, 'racial_proof': RACIAL_PROOF.get(r, 'none listed'), 'classic_combo': 'yes' if (r, c, L) in raw else 'no',
                         'source': ('CMaNGOS row' if (r, c, L) in raw else 'class row + race offset') + ('; Skyborne: one data point' if r == 'Skyborne' else '')})
     return out, bad, len(raw), off
 

@@ -64,7 +64,7 @@ more = B.damage_side(types.SimpleNamespace(iterations=4, classes=['WARRIOR'], le
 check('the check is repeatable with one seed', more[('WARRIOR', 13, labels[0])] == out[('WARRIOR', 13, labels[0])])
 check('less enemy damage never means more deaths',
       out[('WARRIOR', 13, labels[2])] <= out[('WARRIOR', 13, labels[0])], (out[('WARRIOR', 13, labels[2])], out[('WARRIOR', 13, labels[0])]))
-check('the model version moved with the armor change', B.MODEL_VERSION == 'd034-1', B.MODEL_VERSION)
+check('the model version moved with the armor change (d034 or later)', B.MODEL_VERSION not in ('d033-1',) and B.MODEL_VERSION >= 'd034', B.MODEL_VERSION)
 
 print('%d failed' % len(FAILS) if FAILS else 'all d034 checks pass')
 sys.exit(1 if FAILS else 0)
