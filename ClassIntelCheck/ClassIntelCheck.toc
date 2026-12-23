@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002
 ## Title: ClassIntelCheck
 ## Notes: ClassIntel test package M1: a passive, read-only check of the spellbook, talent and stat calls. /cicheck runs it again.
-## Version: 0.3.21-m3
+## Version: 0.3.22-m3
 ## SavedVariables: ClassIntelCheckDB
 
 Util.lua

@@ -38,7 +38,9 @@ check('a Warrior 13 with Agility 29 has the recorded 630 armor', abs(k.armor - 6
 k0 = B.Kit(D, 'WARRIOR', 13, 'typical', LS, dict(B.PH, agi_armor=False))
 check('agi_armor False drops the 2 x Agility part only', abs(k.armor - k0.armor - 58) < 1e-6, (k.armor, k0.armor))
 km = B.Kit(D, 'MAGE', 13, 'typical', LS, dict(B.PH))
-check('cloth keeps a third of the mail gear armor, plus 2 x Agility', abs(km.armor - (572 / 3.0 + 44)) < 0.5, km.armor)
+# d036: the D-034 placeholder (a third of mail) was replaced by the user's Priest 11 record (74 / 11 a level); the
+# known answer for the record itself is in Tests/test_d036.py. This checks the same Mage 13 against the new rule.
+check('cloth gear armor follows the Priest record (74 / 11 a level), plus 2 x Agility', abs(km.armor - (74 / 11.0 * 13 + 44)) < 0.5, km.armor)
 check('more armor, more of a hit stopped', k.my_arm > k0.my_arm > 0)
 
 # ---- enemy health switch

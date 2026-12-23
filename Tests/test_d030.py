@@ -58,8 +58,17 @@ def taken(cls, L, **over):
 quiet = dict(heal_cast=False, use_cc=False, potions=False, arrive_gap_s=0.0)
 t_old, t_new = taken('MAGE', 10, hit_table='d029', **quiet), taken('MAGE', 10, hit_table='d030', **quiet)
 check('the d030 hit table runs and lets less through than none at all', t_new > 0 and t_old > 0, (t_old, t_new))
-t_c0, t_c9 = taken('MAGE', 10, mob_crit=0.0, **quiet), taken('MAGE', 10, mob_crit=90.0, **quiet)
-check('enemy crits raise the damage taken', t_c9 > t_c0, (t_c0, t_c9))
+# d036: with cloth armor from the record the Mage dies in both cases, so total damage taken is capped at its health;
+# the check is the damage taken a second, which crits must raise
+def rate(cls, L, **over):
+    tot = 0.0
+    for s in range(6):
+        k = B.Kit(D, cls, L, P=dict(P, iterations=1, pulls=1, **over))
+        B.fight(k, lambda f: None, 1, random.Random(s), k.max_hp, k.max_mana)
+        tot += B.LAST.get('taken', 0.0) / max(B.LAST.get('died_at') or 1e9, 0.1) if B.LAST.get('died_at') else 0.0
+    return tot
+t_c0, t_c9 = rate('MAGE', 10, mob_crit=0.0, **quiet), rate('MAGE', 10, mob_crit=90.0, **quiet)
+check('enemy crits raise the damage taken a second', t_c9 > t_c0 > 0, (t_c0, t_c9))
 t_d0, t_d9 = taken('MAGE', 10, dodge_base=0.0, **quiet), taken('MAGE', 10, dodge_base=60.0, **quiet)
 check('the player\'s dodge lowers the damage taken', t_d9 < t_d0, (t_d0, t_d9))
 

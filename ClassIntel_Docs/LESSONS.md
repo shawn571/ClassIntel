@@ -40,3 +40,6 @@ Every miss gets one row: what happened, its cause, and the rule or test that now
 | 18 | D-035 | the Shaman "Bolt to pull" way never cast Lightning Bolt | "first cast" was used up by the buffs | one Bolt a fight; known-answer test; the tie check counts casts |
 | 19 | M3 | Exorcism advised on any enemy | the target type wasn't checked | the step names Undead and Demons (D-021); rule 3's creature-type check |
 | 20 | every part | deliberate breaks slipped past the tests | tests didn't cover a new branch | a mutation pass per part; each miss gets a test |
+| 21 | D-034 | cloth armor 2.2x too high (161 against 74 at 11) | cloth and leather were set as 1/3 and 2/3 of mail without a source | each armor type comes from a record; placeholders are named as such until one exists (Tests/test_d036.py) |
+| 22 | D-036 | a Priest's fights may have been lost with no trace | the fight log's handlers ran in bare pcall, as the mob log's did before D-012 | `Lv.Safe` counts every error with the version; a test makes a handler throw. Rule: no bare pcall around anything that saves data |
+| 23 | D-036 | a level 60's fights filled the one shared list of 30 | an account-wide list capped for every class at once | per-class lists; a test plays 40 level 60 fights after a Priest's one. Rule: a cap on saved data is per class (and band) unless shown otherwise |

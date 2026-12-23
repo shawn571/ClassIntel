@@ -775,7 +775,7 @@ T.describe('E-19: the leveling log (D-018)', function()
     local L = W.env.ClassIntelCheckDB.leveling
     local r = L.byClass.PALADIN.byLevel['12']
     T.eq(r.fights, 1); T.eq(r.xpFights, 1); T.eq(r.fightSec, 12); T.eq(r.rests, 1); T.eq(r.restSec, 18)
-    T.eq(L.recent[1].xp, 30); T.eq(L.recent[1].rest, 18)
+    T.eq(L.byClass.PALADIN.recent[1].xp, 30); T.eq(L.byClass.PALADIN.recent[1].rest, 18)
     T.eq(NS.Leveling.E19().status, 'pass')
   end)
   T.it('a rest cut short by the next fight, and a death', function()
@@ -785,7 +785,7 @@ T.describe('E-19: the leveling log (D-018)', function()
     set(120, nil, 0); W:fire('PLAYER_DEAD'); W:fire('PLAYER_REGEN_ENABLED')
     local r = W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.byLevel['12']
     T.eq(r.restsCut, 1); T.eq(r.restSec, 5); T.eq(r.deaths, 1); T.eq(r.fights, 2)
-    T.truthy(W.env.ClassIntelCheckDB.leveling.recent[2].died)
+    T.truthy(W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.recent[2].died)
   end)
   T.it('schema 2 (D-025): per class, kept across probe versions; schema 1 rows kept under legacy', function()
     local W = F.new({ level = 5, class = 'MAGE', classLoc = 'Mage' })
@@ -833,7 +833,7 @@ T.describe('E-19: the leveling log (D-018)', function()
     set(200, nil, 300); mana = 400; W:fire('UNIT_HEALTH', 'player')
     W:fire('PLAYER_REGEN_DISABLED'); set(210, nil, 270); W:fire('PLAYER_REGEN_ENABLED')
     T.eq(r.hpLost, 60); T.eq(r.manaUsed, 75)
-    T.eq(W.env.ClassIntelCheckDB.leveling.recent[2].hpLost, 10)
+    T.eq(W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.recent[2].hpLost, 10)
   end)
   T.it('the talent build of each fight (D-026): read on login and on a talent event, never in a fight', function()
     local W, NS, set = lvl({ level = 12, talents = { { 301, 1, 2, 1001 }, { 205, 1, 1, 1002 }, { 400, 2, 0, 1003 } } })
@@ -898,7 +898,7 @@ T.describe('E-19: the leveling log (D-018)', function()
     T.truthy(per < 0.002, string.format('%.3f ms a fight in the test client', per * 1000))
     if os.getenv('CI_COST') then print(string.format('E-19 cost: %.4f ms a fight', per * 1000)) end
     local L = W.env.ClassIntelCheckDB.leveling
-    T.eq(#L.recent, NS.Leveling.LOG_MAX)
+    T.eq(#L.byClass.PALADIN.recent, NS.Leveling.LOG_MAX)   -- D-036: per class
     local ids = 0; for _ in pairs(L.byClass.PALADIN.casts['12']) do ids = ids + 1 end
     T.eq(ids, NS.Leveling.CAST_IDS_MAX, 'spells cast per level are capped')
     local function size(x, seen)
@@ -919,6 +919,29 @@ T.describe('E-19: the leveling log (D-018)', function()
     W.env.issecretvalue = function(v) return v == 300 end
     W:fire('PLAYER_REGEN_DISABLED'); W:fire('PLAYER_REGEN_ENABLED')
     T.truthy(W.env.ClassIntelCheckDB.leveling.secret.health)
+  end)
+  -- D-036: a Priest 11's fights were missing from the shared list of 30, which a level 60's fights filled
+  T.it('D-036: a level 60\'s fights never push out another class\'s, and each fight names the probe version', function()
+    local W, NS, set = lvl({ level = 11, class = 'PRIEST' })
+    W:fire('PLAYER_REGEN_DISABLED'); set(115, 90, 200); W:fire('PLAYER_REGEN_ENABLED')
+    local L = W.env.ClassIntelCheckDB.leveling
+    W.env.UnitClass = function() return 'Paladin', 'PALADIN' end
+    W.env.UnitLevel = function() return 60 end
+    for i = 1, 40 do set(200 + 20 * i); W:fire('PLAYER_REGEN_DISABLED'); set(210 + 20 * i); W:fire('PLAYER_REGEN_ENABLED') end
+    T.eq(#L.byClass.PRIEST.recent, 1); T.eq(L.byClass.PRIEST.recent[1].lv, 11)
+    T.eq(#L.byClass.PALADIN.recent, NS.Leveling.LOG_MAX)
+    T.eq(L.byClass.PRIEST.recent[1].v, NS.VERSION)
+    T.eq(L.byClass.PRIEST.byLevel['11'].fights, 1)
+  end)
+  T.it('D-036: an error in the fight log is counted and kept with the version, not lost', function()
+    local W, NS = lvl({ level = 11, class = 'PRIEST' })
+    local real = NS.Leveling.FightEnd
+    NS.Leveling.FightEnd = function() error('boom') end
+    W:fire('PLAYER_REGEN_DISABLED'); W:fire('PLAYER_REGEN_ENABLED')
+    NS.Leveling.FightEnd = real
+    local E = W.env.ClassIntelCheckDB.leveling.errors
+    T.eq(E.count, 1); T.truthy(E.last:find('FightEnd', 1, true)); T.truthy(E.last:find(NS.VERSION, 1, true))
+    T.truthy(NS.Leveling.E19().status:find('fail', 1, true))
   end)
 end)
 

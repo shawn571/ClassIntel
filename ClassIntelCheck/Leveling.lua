@@ -200,9 +200,13 @@ function Lv.FightEnd()
   if gained and gained > 0 then r.xpFights = r.xpFights + 1 end
   if f.tough then r.toughFights = r.toughFights + 1 end
   local e = { lv = f.level, sec = math.floor(sec * 10 + 0.5) / 10, xp = gained, hp0 = f.hp0, died = f.died or nil,
-    class = myClass(), tough = f.tough }
-  table.insert(L.recent, e)
-  while #L.recent > Lv.LOG_MAX do table.remove(L.recent, 1) end
+    class = myClass(), tough = f.tough, v = NS.VERSION }
+  -- D-036: the last LOG_MAX fights are kept per class, so a level 60's fights never push out a new character's.
+  -- L.recent (shared, from before D-036) is left as it was and no longer written.
+  local C = classDB(L)
+  C.recent = C.recent or {}
+  table.insert(C.recent, e)
+  while #C.recent > Lv.LOG_MAX do table.remove(C.recent, 1) end
   local isFull, h, hm, mp = full()
   if h == nil then L.secret.health = true end
   -- health and mana used in the fight, in % of max (D-025): health lost sets enemy damage apart from food speed
@@ -264,6 +268,21 @@ function Lv.Died()
   Lv.rest, Lv.idle = nil, nil
 end
 
+--- D-036: the fight log's handlers run inside pcall, so an error used to vanish. Lv.Safe runs one and counts any
+--- error, keeping the last one with the probe version, so a log that stays empty says why.
+function Lv.Safe(name, ...)
+  local ok, err = pcall(Lv[name], ...)
+  if not ok then
+    local L = db()
+    if L then
+      L.errors = L.errors or { count = 0 }
+      L.errors.count = (L.errors.count or 0) + 1
+      L.errors.last = string.format('%s %s: %s', tostring(NS.VERSION), name, tostring(err))
+    end
+  end
+  return ok
+end
+
 --- E-19's result in a run: the log so far.
 function Lv.E19()
   local L = db()
@@ -276,8 +295,10 @@ function Lv.E19()
   end
   table.sort(classes)
   local out = { fights = fights, xpFights = xp, deaths = deaths, levels = levels, classes = table.concat(classes, ','),
-    schema = L.schema, secretHealth = L.secret.health or nil }
-  if xp > 0 then out.status = 'pass' elseif fights > 0 then out.status = 'not yet (no fight that gave experience)'
+    schema = L.schema, secretHealth = L.secret.health or nil,
+    errors = L.errors and L.errors.count or 0, lastError = L.errors and L.errors.last or nil }
+  if out.errors > 0 and xp == 0 then out.status = 'fail (the fight log raised an error: see lastError)'
+  elseif xp > 0 then out.status = 'pass' elseif fights > 0 then out.status = 'not yet (no fight that gave experience)'
   else out.status = 'not yet (no fight seen)' end
   return out
 end

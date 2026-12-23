@@ -153,3 +153,7 @@
 ## 0.3.21-m3 (2026-12-22)
 - Same add-on code as 0.3.20-m3. The WoWSims pin moved to `fd91935` (D-034), so two generated data files changed, and a version that was sent never changes (D-035).
 - Sim (not shipped): weapon hits now land anywhere in the weapon's damage range; Lightning Shield deals the rank the Shaman has; the Shaman Bolt way casts Lightning Bolt. Input fingerprints, noise margin, sense checks and a 5% pilot before any band run; the build refuses a changed zip under a sent version.
+
+## 0.3.22-m3 (2026-12-23)
+- Probe: the last 30 fights are kept per class, so one character's fights never push out another's; each fight names the probe version; errors in the fight log are counted and kept.
+- Sim (not shipped): cloth armor from the user's Priest 11 record.

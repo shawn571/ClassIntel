@@ -55,10 +55,13 @@ SPEED_TALENTS = {'PALADIN': 'Pursuit of Justice'}   # passive speed talents on F
 MOVE_TALENTS = {'Pursuit of Justice', 'Improved Ghost Wolf', 'Improved Sprint'}
 WAND_CLASSES = ('MAGE', 'WARLOCK', 'PRIEST')                # D-022
 # d034: gear armor per level. MAIL is fitted from the user's E-17 record (Human Warrior 13: 572 of its 630 armor from
-# gear, the other 58 = 2 x Agility 29), label game. CLOTH and LEATHER keep the old 1:2:3 shares of it: PLACEHOLDER
-# until a cloth or leather record exists. Armor = 2 x Agility + gear armor (the Classic rule; the record fits it).
+# gear, the other 58 = 2 x Agility 29), label game. Armor = 2 x Agility + gear armor (the Classic rule; both records fit it).
+# d036: CLOTH is fitted from the user's E-17 record of a Dwarf Priest 11 (74 of its 110 armor from gear, the other
+# 36 = 2 x Agility 18), label game, one record; the old MAIL / 3 gave 161, 2.2x too much. LEATHER keeps 2/3 of MAIL:
+# PLACEHOLDER until a leather record exists (no source gives the leather share).
 MAIL = 572 / 13.0
-CLOTH, LEATHER = MAIL / 3, 2 * MAIL / 3
+CLOTH = 74 / 11.0
+LEATHER = 2 * MAIL / 3
 
 PH = {
     'melee_dps': lambda L: 2.5 + 0.75 * L, 'melee_speed': 3.0,      # a leveling weapon (same curve as levelsim)
@@ -1170,50 +1173,64 @@ def fit_band(D, band, obs, levelstats=None, P=None):
     trips = [(o['travel'], o['fights']) for rows in obs.values() for o in rows.values() if o.get('travel')]
     n_trips = sum(n for _, n in trips)
     if trips: sh['travel_s'] = sum(t * n for t, n in trips) / n_trips
-    # 1. per class: the way and dmg_mult from kill time (kill time barely depends on the shared settings)
+    # 1. per class: the way and dmg_mult. Pass 1 from kill time alone (it barely depends on the shared settings).
+    #    d036: kill time can't tell a way from a damage multiplier (Heroic Strike at x1.3 kills as fast as Thunder
+    #    Clap at x1.19), so pass 2 picks again from kill time, health lost and rest time, with pass 1's shared
+    #    settings, then the shared settings are fitted again.
     cl = {}
-    for cls, rows in obs.items():
+    def pick(cls, rows, with_hp):
         best = None
         for key in [w[0] for w in WAYS[band][cls]]:
             pp = dict(P0, **sh)
-            kerr = lambda g: sum(math.log(max(model_at(D, cls, L, key, dict(pp, dmg_mult=g), levelstats)['kill'], 0.1)
-                                          / max(o['kill'], 0.1)) ** 2 for L, o in rows.items())
+            def kerr(g, key=key, pp=pp):
+                e = 0.0
+                for L, o in rows.items():
+                    m = model_at(D, cls, L, key, dict(pp, dmg_mult=g), levelstats)
+                    e += math.log(max(m['kill'], 0.1) / max(o['kill'], 0.1)) ** 2
+                    if with_hp and o.get('hp_fights') and o.get('hp_lost') is not None:
+                        e += math.log(max(m['hp_lost'], 0.5) / max(o['hp_lost'], 0.5)) ** 2
+                    if with_hp and o.get('rest') is not None:
+                        e += math.log(max(m['rest'], 0.5) / max(o['rest'], 0.5)) ** 2
+                return e
             g = min(GRID, key=kerr); e = kerr(g)
             if best is None or e < best[0]: best = (e, key, g)
-        cl[cls] = {'way': best[1], 'dmg_mult': best[2]}
-    # 2. shared: enemy damage from the health lost in each fight (every class together), then drink and food
-    #    rates from every class's rest time together
-    def herr(shp):
-        e = 0.0
+        return {'way': best[1], 'dmg_mult': best[2]}
+    for pass_ in (1, 2):
         for cls, rows in obs.items():
-            pp = dict(P0, **shp); pp['dmg_mult'] = cl[cls]['dmg_mult']
-            for L, o in rows.items():
-                if o.get('hp_lost') is None: continue
-                m = model_at(D, cls, L, cl[cls]['way'], pp, levelstats)
-                e += o['hp_fights'] * math.log(max(m['hp_lost'], 0.5) / max(o['hp_lost'], 0.5)) ** 2
-        return e
-    hp_fights = sum(o.get('hp_fights', 0) for rows in obs.values() for o in rows.values())
-    if hp_fights: sh['mob_dps_mult'] = min(GRID, key=lambda g: herr(dict(sh, mob_dps_mult=g)))
-    def rerr(shp):
-        e = 0.0
-        for cls, rows in obs.items():
-            pp = dict(P0, **shp); pp['dmg_mult'] = cl[cls]['dmg_mult']
-            for L, o in rows.items():
-                m = model_at(D, cls, L, cl[cls]['way'], pp, levelstats)
-                e += o['fights'] * math.log(max(m['rest'], 0.5) / max(o['rest'], 0.5)) ** 2
-        return e
-    rests_mana = sum(o['rests'] for c, rows in obs.items() if c not in MANA_FREE for o in rows.values())
-    rests_free = sum(o['rests'] for c, rows in obs.items() if c in MANA_FREE for o in rows.values())
-    rests_all = rests_mana + rests_free
-    if rests_all:
-        for _ in range(2):
-            for name in ('drink_mult', 'eat_mult'):
-                if name == 'drink_mult' and not rests_mana: continue
-                if name == 'eat_mult' and rests_free < need['eat_mult']: continue     # tied to drink below
-                sh[name] = min(GRID, key=lambda g: rerr(dict(sh, **{name: g})))
-    tied = rests_free < need['eat_mult']
-    if tied and rests_mana:
-        sh['eat_mult'] = sh['drink_mult']     # food assumed as fast as drink until a Warrior or Rogue rests enough
+            cl[cls] = pick(cls, rows, pass_ == 2)
+        # 2. shared: enemy damage from the health lost in each fight (every class together), then drink and food
+        #    rates from every class's rest time together
+        def herr(shp):
+            e = 0.0
+            for cls, rows in obs.items():
+                pp = dict(P0, **shp); pp['dmg_mult'] = cl[cls]['dmg_mult']
+                for L, o in rows.items():
+                    if o.get('hp_lost') is None: continue
+                    m = model_at(D, cls, L, cl[cls]['way'], pp, levelstats)
+                    e += o['hp_fights'] * math.log(max(m['hp_lost'], 0.5) / max(o['hp_lost'], 0.5)) ** 2
+            return e
+        hp_fights = sum(o.get('hp_fights', 0) for rows in obs.values() for o in rows.values())
+        if hp_fights: sh['mob_dps_mult'] = min(GRID, key=lambda g: herr(dict(sh, mob_dps_mult=g)))
+        def rerr(shp):
+            e = 0.0
+            for cls, rows in obs.items():
+                pp = dict(P0, **shp); pp['dmg_mult'] = cl[cls]['dmg_mult']
+                for L, o in rows.items():
+                    m = model_at(D, cls, L, cl[cls]['way'], pp, levelstats)
+                    e += o['fights'] * math.log(max(m['rest'], 0.5) / max(o['rest'], 0.5)) ** 2
+            return e
+        rests_mana = sum(o['rests'] for c, rows in obs.items() if c not in MANA_FREE for o in rows.values())
+        rests_free = sum(o['rests'] for c, rows in obs.items() if c in MANA_FREE for o in rows.values())
+        rests_all = rests_mana + rests_free
+        if rests_all:
+            for _ in range(2):
+                for name in ('drink_mult', 'eat_mult'):
+                    if name == 'drink_mult' and not rests_mana: continue
+                    if name == 'eat_mult' and rests_free < need['eat_mult']: continue     # tied to drink below
+                    sh[name] = min(GRID, key=lambda g: rerr(dict(sh, **{name: g})))
+        tied = rests_free < need['eat_mult']
+        if tied and rests_mana:
+            sh['eat_mult'] = sh['drink_mult']     # food assumed as fast as drink until a Warrior or Rogue rests enough
     have = {'travel_s': n_trips, 'mob_dps_mult': hp_fights, 'drink_mult': rests_mana, 'eat_mult': rests_free}
     shared_ok = {k: have[k] >= need[k] for k in have}
     if tied: shared_ok['eat_mult'] = shared_ok['drink_mult']
@@ -1250,7 +1267,7 @@ def params_for(calib, band, cls):
 # ---------------------------------------------------------------------------------------------- runs
 # Saved results are stamped with the model version. A new version runs into its own subfolder, so results of
 # an older model are never resumed or read by a newer one (0.3.17 bug: 0.3.14 results crashed the verdict).
-MODEL_VERSION = 'd035-1'      # d033: Forever health formula (15 per Stamina, race share); d029: Heroic Strike paid once (was twice), 5 gear and 5 travel points, band 2      # raise when a change alters what a result file holds or means
+MODEL_VERSION = 'd036-1'      # d033: Forever health formula (15 per Stamina, race share); d029: Heroic Strike paid once (was twice), 5 gear and 5 travel points, band 2      # raise when a change alters what a result file holds or means
 
 def _sha(path):
     if not path or not os.path.exists(path): return 'none'

@@ -502,15 +502,15 @@ function R.OnEvent(_, event, a1, a2, a3)      -- a2 of UNIT_SPELLCAST_SUCCEEDED 
     R.combat.ends = R.combat.ends + 1
     local lock = NS.val('InCombatLockdown'); R.combat.lockdownAtEnd = lock
   elseif event == 'PLAYER_DEAD' then
-    if NS.Leveling then pcall(NS.Leveling.Died) end
+    if NS.Leveling then NS.Leveling.Safe('Died') end
   elseif event == 'UNIT_HEALTH' or event == 'UNIT_POWER_UPDATE' then
-    if a1 == 'player' and NS.Leveling then pcall(NS.Leveling.Changed) end
+    if a1 == 'player' and NS.Leveling then NS.Leveling.Safe('Changed') end
   end
   -- E-19: the leveling log (Leveling.lua) times each fight and the rest after it
   if NS.Leveling and R.loggedIn then
-    if event == 'PLAYER_REGEN_DISABLED' then pcall(NS.Leveling.FightStart)
-    elseif event == 'PLAYER_REGEN_ENABLED' then pcall(NS.Leveling.FightEnd)
-    elseif event == 'UNIT_SPELLCAST_SUCCEEDED' and a1 == 'player' then pcall(NS.Leveling.Cast, a3) end
+    if event == 'PLAYER_REGEN_DISABLED' then NS.Leveling.Safe('FightStart')
+    elseif event == 'PLAYER_REGEN_ENABLED' then NS.Leveling.Safe('FightEnd')
+    elseif event == 'UNIT_SPELLCAST_SUCCEEDED' and a1 == 'player' then NS.Leveling.Safe('Cast', a3) end
   end
   if event == 'UNIT_SPELLCAST_SUCCEEDED' and a1 == 'player' and R.loggedIn then pcall(R.ArmorCast, a3)
   end

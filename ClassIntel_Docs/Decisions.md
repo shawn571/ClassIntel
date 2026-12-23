@@ -845,3 +845,17 @@ Claude, within:
 - The check across every class found two more model bugs: Lightning Shield hit for Rank 7's 178 damage at every level (the first row of WoWSims' rank list), and the Shaman "Lightning Bolt to pull" way never cast Lightning Bolt. Both fixed with known-answer tests. Every Shaman sim result before D-035 is wrong.
 - The band 2 golden test leaves out the two Shaman Bolt values: they were the bug's. Two tests changed setup, not their check: the Stormstrike exact-damage test runs with no weapon range (a new test checks the range), and test_d034's version check accepts later versions.
 - 0.3.21-m3. The build now refuses a different zip under a version that was sent (Release/shipped.json), and `--diff` gives the byte proof.
+
+## D-036 (2026-12-23): first 0.3.21 results, cloth armor, the Priest's missing fights
+
+The user's words:
+
+"First 0.3.21 results. PTR (1.60.2): 0.3.21-m3 loads and saves its login record on a Paladin 60 (4761 health, 3602 mana, same as live). Live: I didn't /reload after the install, so today's live data is 0.3.19. It includes one cloth reading: Dwarf Priest 11, armor 110 (74 gear + 2 × 18 Agility), health 342 (Stamina 32), mana 430 (Intellect 33). Use it to check the cloth armor rule. The Priest's 38 minutes of play saved no fights in leveling.recent (all 30 entries are older Paladin 60 fights); check whether low-level fights are recorded or being pushed out. The Priest 19, Rogue 19 and Druid 11 /cicheck readings are coming next."
+
+Claude, within:
+- PTR: 0.3.21-m3 loads on 1.60.2 and its health and mana match live (proven, game).
+- Cloth armor: the d034 rule (MAIL / 3, 14.7 a level) gave 161 at 11 against the record's 74. Cloth is now 74 / 11 a level (game, one record). The 2 x Agility part fits. Leather stays a placeholder.
+- The record against the health and mana formula: health 342 against 332 (+10), mana 430 against 490 (-60). The old Priest 19 record was +310 health (Might of Stormwind's +300, so +10) and -60 mana. Two Priest levels give the same offset: noted, not fitted; the Priest 19 reading will test it.
+- The missing fights: `leveling.recent` was one list of 30 for every class on the account, so a level 60's fights push out a new character's. It is now kept per class (`byClass.<CLASS>.recent`), each fight names the probe version. The per-level counts (`byClass.PRIEST.byLevel`) were always per class, so they show whether the Priest's fights were recorded at all.
+- Each fight-log handler ran inside a bare pcall, so an error left no trace. Errors are now counted with the last one and the version (`leveling.errors`), and E-19 says fail when the log has errors and no fights.
+- 0.3.22-m3 (a shipped file changed).

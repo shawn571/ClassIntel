@@ -181,7 +181,7 @@ try:
 finally:
     BP.LEDGER, sys.argv = real, argv
 check('the build refuses a different zip under a version that was sent', refused)
-check('the model version moved with these changes', B.MODEL_VERSION == 'd035-1', B.MODEL_VERSION)
+check('the model version moved with these changes (d035 or later)', B.MODEL_VERSION >= 'd035', B.MODEL_VERSION)
 
 # ---- the pilot step in both run scripts (lesson 6)
 for f in ('tools/levelsim/run_band.ps1', 'tools/levelsim/run_band.sh'):
