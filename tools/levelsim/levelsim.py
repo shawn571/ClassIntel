@@ -17,7 +17,7 @@ into the add-on. Every input carries a label:
   MODEL       a classic rule written here (armor formula, hit table, health from Stamina); named in RULES.
   PLACEHOLDER everything else, in PH, to be replaced or calibrated against E-19 (real kill, rest, deaths).
 
-Usage (ClassIntel_Docs/Leveling_Sim_Phase0.md, "Running it"):
+Usage (ClassIntel_Docs/archive/Leveling_Sim_Phase0.md, "Running it"):
   python levelsim.py selftest
   python levelsim.py rotation --wowsims PATH [--levelstats CSV]
   python levelsim.py beam --wowsims PATH [--levelstats CSV] [--from 10 --to 60] [--out DIR] [--resume]

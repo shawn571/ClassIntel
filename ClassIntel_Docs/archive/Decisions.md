@@ -928,3 +928,31 @@ Claude, within:
 - The text review: `ClassIntel/UI/Review.lua` reads each ready page as shown (Home's lines, every line of My kit's list with its source, How to play once per situation, the footer) and puts the window back as it was; out of combat only. The probe saves it on `/cicheck` (and `/cicheck review`) as `ClassIntelCheckDB.review[CLASS]`, the newest per class, with version, race, level and spec, no names or GUIDs. The release zip holds the reader but not the probe, so it is never called there.
 - Version 0.3.25 for both add-ons: 0.3.24-m3 (the build whose on-screen checks passed) plus the review reader. The release zip is `ClassIntel_v0.3.25.zip`; the test package `ClassIntel_pkg_v0.3.25.zip`.
 - Nothing important is missing for a first release: every class has My kit, How to play and the Trainer section; Roles and Gear stay hidden (known issues). The CurseForge file type (alpha or beta) is the user's choice.
+
+## D-040 (2026-12-24): owner role and lean docs
+
+The user's words (plan request): "Release: 0.3.25 verified (both shas match, 453 tests pass). It goes to CurseForge as Beta; I upload it. The full release (1.0.0) comes after: the text review on one character per class, the PTR test of 0.3.25, and my approval to merge PR #4. The 0.3.25 test package is installed on live and the PTR.
+Owner role and lean docs (owner, Dec 24). Plan first, apply after the current release is packaged.
+Owner role: I give requirements, rulings and test results. You decide how to meet them, in the most efficient way, and prove it with tests. Don't ask me how to build something; ask only for requirements, rulings, approvals (merges, releases, new features, anything past an approved budget) and in-game tests.
+Docs are for you, not for me: write them for machine use, terse, no narrative.
+1. Rules become code: every rule a tool can enforce lives in tests, gates, registries or config (owner rulings in one machine-readable file, each with a test). Delete the prose copy once it's enforced.
+2. One spec, ClassIntel_Docs/SPEC.md: my requirements, each with its acceptance test id; bullets/tables, no history, target <= 15 KB. Fold Requirements_v1.md into it.
+3. LESSONS.md as a table: mistake class -> guard -> test, one line each.
+4. Session_Handoff.md holds only current state (version, branch, running work, open owner questions, what's installed where), <= 3 KB, overwritten each session, never appended.
+5. History (old releases, reports, Decisions.md's narrative, logs) moves to ClassIntel_Docs/archive/, never read at session start. Git keeps the rest.
+6. Must-read set (standing orders + SPEC + LESSONS + Session_Handoff) stays under 30 KB; a check fails if it grows past that. Today it's about 154 KB, because NEXT_SESSION_PROMPT.md makes sessions read Decisions.md (129 KB). Fix that prompt; it also still says "do not start M1".
+7. Reports: compact, in a repo file; reply to me in one line pointing to it.
+Working rules:
+• Design and tests before code; a new tool gets a known-answer test before its first real use.
+• Fail loud: no silent drops, skips or fallbacks; a missing input stops with an error.
+• No new scope mid-release; new asks go to the next version.
+• Each fix goes into the code that made the mistake, not into a new check after it.
+Also: rewrite the standing orders as ClassIntel's own (no EmpireIntel text with name swaps), and drop prose for rules already enforced (shipped.json, banned words, ready flags, fingerprints, noise margin).
+Deliver: a short plan (current must-read size, what moves to code, what's deleted or archived, the new sizes) and ask me once before applying it. Then wait for the text-review and PTR results."
+
+The user's words (approval): "Approved: apply the D-040 plan as written, with two additions:
+1. Rulings that no test can enforce (approvals, merge and release decisions, Beta now / 1.0.0 later) stay in rulings.json with "test": "manual". test_rulings.py accepts that value, but only for rulings marked manual; no ruling gets dropped.
+2. The new Session_Handoff records: 0.3.25 cut as Beta; the 0.3.25 test package installed on live and the PTR (verified Dec 24); 1.0.0 waits for the text review on one character per class, the PTR test of 0.3.25, and my approval to merge PR #4.
+No add-on file changes. Reply in one line when it's done, then wait for the text-review and PTR results."
+
+Claude, within: must-read set now 19.6 KB; rulings.json holds 61 rulings (every D-001..D-040 has one); history in archive/; no file under ClassIntel/ or ClassIntelCheck/ changed.
