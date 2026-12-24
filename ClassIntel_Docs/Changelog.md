@@ -157,3 +157,8 @@
 ## 0.3.22-m3 (2026-12-23)
 - Probe: the last 30 fights are kept per class, so one character's fights never push out another's; each fight names the probe version; errors in the fight log are counted and kept.
 - Sim (not shipped): cloth armor from the user's Priest 11 record.
+
+## 0.3.23-m3 (2026-12-24)
+- The Trainer list only takes a class trainer's window, so a weapon master's never replaces it.
+- My kit and Home list the spells due at your level that you don't know yet (from ClassIntel's spell list), even before a trainer visit; never "nothing to learn" while one is due.
+- Includes 0.3.22-m3's changes.

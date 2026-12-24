@@ -68,7 +68,11 @@ end
 --- The trainer line on Home (D-012 UX change), from the same lists as My kit's Trainer section.
 function H.TrainerText(player)
   local l = CI.Trainer.Lists(player)
-  if not l.has then return L.HOME_TRAINER_VISIT end
+  if not l.has then
+    if #l.ready == 1 then return L.HOME_TRAINER_ONE end                     -- D-037: due by our spell data
+    if #l.ready > 1 then return string.format(L.HOME_TRAINER_MANY, #l.ready) end
+    return L.HOME_TRAINER_VISIT
+  end
   if l.changed then return L.HOME_TRAINER_CHANGED end
   if #l.ready == 1 then return L.HOME_TRAINER_ONE end
   if #l.ready > 1 then return string.format(L.HOME_TRAINER_MANY, #l.ready) end

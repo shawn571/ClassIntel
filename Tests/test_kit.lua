@@ -7,6 +7,10 @@ local function session(opts, saved)
   local ui = FU.install(W, opts)
   W.env.ClassIntelCharDB = saved
   local CI = F.load(W, 'ClassIntel', root)
+  -- D-037: the Trainer section also lists spells Data/Learn.lua says are due and the test character doesn't know.
+  -- The test character knows only a few spells, so the tests written before D-037 (about the trainer's own rows and
+  -- the page) turn that part off; the D-037 tests pass { due = true } and get it.
+  if not (opts and opts.due) and CI.Trainer then CI.Trainer.Due = function() return {} end end
   W:fire('ADDON_LOADED', 'ClassIntel')
   W:fire('PLAYER_LOGIN')
   return W, CI, ui
@@ -463,6 +467,64 @@ T.describe('ClassIntel M2 fix 4: Ready now and Coming soon (D-012 bug 3, UX chan
     T.eq(CI.Home.TrainerText(), 'Next at your trainer: Exorcism at level 26')
     W.env.C_SpellBook.IsSpellKnown = function() return true end
     T.eq(CI.Home.TrainerText(), CI.L.HOME_TRAINER_NOTHING)
+  end)
+end)
+
+T.describe('ClassIntel D-037: a weapon master never replaces the class trainer, and spells due are never hidden', function()
+  -- the user's Dwarf Priest 12: knows its spells but these 7, which Data/Learn.lua has due by 12
+  local MISSING = { [586] = true, [2053] = true, [2006] = true, [13908] = true, [588] = true, [1244] = true, [592] = true, [8102] = true }   -- 8102: Mind Blast rank 2 (16), on the test trainer's list
+  local function priest(level, race)
+    return session({ class = 'PRIEST', classLoc = 'Priest', level = level or 12, race = { race or 'Dwarf', race or 'Dwarf', 3 },
+      due = true, isPlayerSpell = function(id) return not MISSING[id] end })
+  end
+  local WEAPONS = { { 'Daggers', 'available', 1, 1180 }, { 'Staves', 'available', 1, 227 } }
+  local function names(list) local o = {}; for _, r in ipairs(list) do o[#o + 1] = r.name end; table.sort(o); return table.concat(o, ', ') end
+  T.it('before any visit, the 7 spells due by level 12 are listed (the user\'s Priest), not "nothing to learn"', function()
+    local W, CI = priest()
+    local l = CI.Trainer.Lists()
+    T.eq(names(l.ready), 'Desperate Prayer, Fade, Inner Fire, Lesser Heal, Power Word: Fortitude, Power Word: Shield, Resurrection')
+    for _, r in ipairs(l.ready) do T.eq(r.src, 'sim') end
+    T.eq(CI.Home.TrainerText(), '7 new spells waiting at your trainer')
+    local txt = {}
+    for _, x in ipairs((CI.KitPage.TrainerLines())) do txt[#txt + 1] = x.text or (x.r and x.r.name) or x.note or x.kind end
+    local all = table.concat(txt, ' / ')
+    T.falsy(all:find('Nothing', 1, true), all)
+    T.truthy(all:find(CI.L.TRAINER_VISIT_CHECK, 1, true), all)
+  end)
+  T.it('a weapon master\'s window never replaces the saved class trainer list', function()
+    local W, CI = priest()
+    trainer(W, { { 'Inner Fire', 'available', 12, 588 }, { 'Mind Blast', 'unavailable', 16, 8102 } }); openTrainer(W); closeTrainer(W)
+    T.eq(#W.env.ClassIntelCharDB.trainer.rows, 2)
+    trainer(W, WEAPONS); openTrainer(W); closeTrainer(W)
+    local rows = W.env.ClassIntelCharDB.trainer.rows
+    T.eq(#rows, 2); T.eq(rows[1].n, 'Inner Fire')
+    T.eq(CI.Trainer.Lists().soon[1].name, 'Mind Blast')
+  end)
+  T.it('a weapon master\'s list saved before D-037 counts as no visit, and the spells due still show', function()
+    local W, CI = priest()
+    W.env.ClassIntelCharDB.trainer = { level = 12, rows = { { s = 1180, n = 'Daggers', l = 1, t = 'available' },
+      { s = 227, n = 'Staves', l = 1, t = 'available' } } }
+    local l = CI.Trainer.Lists()
+    T.falsy(l.has); T.eq(#l.ready, 7)
+  end)
+  T.it('after a class trainer visit, a spell due by our data and missing from its list is still ready', function()
+    local W, CI = priest()
+    trainer(W, { { 'Inner Fire', 'available', 12, 588 } }); openTrainer(W); closeTrainer(W)
+    local l = CI.Trainer.Lists()
+    T.eq(#l.ready, 7)
+    for _, r in ipairs(l.ready) do if r.name == 'Inner Fire' then T.falsy(r.src, 'the trainer\'s own row wins') end end
+  end)
+  T.it('race spells only for their race; talent spells never; spells above the level never', function()
+    local W, CI = priest(12, 'Troll')
+    local n = names(CI.Trainer.Lists().ready)
+    T.falsy(n:find('Desperate Prayer', 1, true), n)
+    local W2, CI2 = priest(60, 'Dwarf')
+    for _, r in ipairs(CI2.Trainer.Lists().ready) do
+      T.falsy(CI2.Data.LEARN.PRIEST.talents[r.name], 'talent ' .. r.name)
+      T.truthy(r.level <= 60)
+    end
+    local W3, CI3 = priest(9, 'Dwarf')
+    T.eq(names(CI3.Trainer.Lists().ready), 'Fade')
   end)
 end)
 

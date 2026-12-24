@@ -51,7 +51,15 @@ KP.SpellText = spellText
 function KP.TrainerLines(player)
   local l = Tr.Lists(player)
   local out = { { kind = 'trainerHead' } }
-  if not l.has then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_VISIT }; return out, l end
+  if not l.has then
+    -- D-037: before any class trainer visit, the spells our data says are due now, then the note to visit
+    if #l.ready > 0 then
+      out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_READY }
+      for _, r in ipairs(l.ready) do out[#out + 1] = { kind = 'train', r = r, ready = true } end
+    end
+    out[#out + 1] = { kind = 'trainerNote', text = #l.ready > 0 and L.TRAINER_VISIT_CHECK or L.TRAINER_VISIT }
+    return out, l
+  end
   -- D-013 nit 2: nothing to learn now and nothing on the list: one line, the heading with its note
   if not l.changed and #l.ready == 0 and #l.soon == 0 then out[1].note = L.TRAINER_NOTHING; return out, l end
   out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_READY }
@@ -109,9 +117,11 @@ end
 
 local function trainTip(owner, item)
   local r = item.r
+  local data = r.src == 'sim'                                   -- D-037: from Data/Learn.lua, not the trainer
   local lines = { { text = spellText(r) },
-    { text = item.ready and L.TRAINER_TIP_READY or string.format(L.TRAINER_TIP_SOON, r.level), r = 0.65, g = 0.66, b = 1 },
-    { text = string.format(L.KIT_TIP_SOURCE, Gl.SOURCES.game), r = 0.6, g = 0.61, b = 0.65 } }
+    { text = data and string.format(L.TRAINER_TIP_DATA, r.level) or (item.ready and L.TRAINER_TIP_READY or string.format(L.TRAINER_TIP_SOON, r.level)),
+      r = 0.65, g = 0.66, b = 1 },
+    { text = string.format(L.KIT_TIP_SOURCE, data and Gl.SOURCES.sim or Gl.SOURCES.game), r = 0.6, g = 0.61, b = 0.65 } }
   if not G.SpellTooltip(owner, r.spell, lines) then UI.Tooltip(owner, lines, 'cursor') end
 end
 

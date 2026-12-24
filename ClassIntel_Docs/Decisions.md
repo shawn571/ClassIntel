@@ -859,3 +859,27 @@ Claude, within:
 - The missing fights: `leveling.recent` was one list of 30 for every class on the account, so a level 60's fights push out a new character's. It is now kept per class (`byClass.<CLASS>.recent`), each fight names the probe version. The per-level counts (`byClass.PRIEST.byLevel`) were always per class, so they show whether the Priest's fights were recorded at all.
 - Each fight-log handler ran inside a bare pcall, so an error left no trace. Errors are now counted with the last one and the version (`leveling.errors`), and E-19 says fail when the log has errors and no fights.
 - 0.3.22-m3 (a shipped file changed).
+
+## D-037 (2026-12-24): a weapon master's window, and "nothing to learn" with spells due
+
+The user's words:
+
+"Installed: 0.3.21-m3 on live and the PTR; 0.3.22-m3 not installed yet. Tests are underway.
+On 0.3.21, live, a Dwarf Priest at 12 now records fights (`byLevel[11]` 3 fights, `[12]` 5 fights), with no Lua errors.
+Bug: the Trainer page says nothing to learn at 12. `ClassIntelCharDB.trainer` holds only Daggers and Staves, both "available", so it was a weapon master's window. It replaced the class trainer list saved 21 seconds earlier.
+But `Learn.lua` lists 7 spells due by 12 that aren't in `knownSpells`: Fade 586 (8), Lesser Heal 2053, Resurrection 2006, Desperate Prayer 13908 (Dwarf) (10), Inner Fire 588, Power Word: Fortitude 1244, Power Word: Shield 592 (12).
+Fix both:
+
+1. Only a class trainer's window may replace the saved trainer list (ignore weapon masters and other trainers).
+2. "Nothing to learn" must never show while `Learn.lua` lists unknown spells at or below my level for my race.
+
+Add regression tests for both. Ship it as 0.3.23-m3 with the D-036 changes.
+Answers: the D-036 question is still no (the old missing fights were never recorded). The fights recorded fine on 0.3.21 today.
+Apart from this fix, don't start anything new; wait for the in-game results.
+Once 0.3.23 is ready, I'll put its test steps on the OneNote page. That includes a check that the Trainer page lists the Priest's spells before you visit the class trainer."
+
+Claude, within:
+- A class trainer is a window with at least one spell of the player's class (any rank, by spell ID or name, in Data/Learn.lua). No new game call is needed. A list saved before D-037 with no class spell counts as no visit.
+- The spells due come from Data/Learn.lua: the highest rank at or below the player's level, not a talent, and for the player's race. Race spells are from WoWSims' Priest race table (label sim): Desperate Prayer and Chastise for Dwarves; Night Elf, Troll and Undead each have their own. They are shown before any visit, and added to a class trainer's list where the trainer didn't list them; the trainer's own row wins.
+- The old missing fights were never recorded (the user's answer), so `leveling.errors` in 0.3.22+ is what will show a cause if it happens again.
+- Tests: the test character knows only a few spells, so the tests written before D-037 turn the spells-due part off; the 5 D-037 tests use the real one.

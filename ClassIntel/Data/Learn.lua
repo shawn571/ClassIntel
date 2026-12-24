@@ -9,6 +9,7 @@ local ADDON, CI = ...
 -- "cooldown" (n s; counted for damage spells only). pays[band] (D-021, tools/levelsim/fightlen.py): for
 -- a caster damage-over-time or stacking spell, does it beat the filler per global cooldown and per mana
 -- inside this class's Questing fight at that level band (10..60)? A band with no verdict keeps "why".
+-- races[name] = { race, ... }: a spell only these races get (D-037, label sim; the game's race file names).
 CI = CI or {}
 CI.Data = CI.Data or {}
 CI.Data.LEARN = {
@@ -130,6 +131,8 @@ CI.Data.LEARN = {
       ["Swift Judgement"] = { { 1310994, 1 } },
       ["Turn Undead"] = { { 2878, 24 }, { 5627, 38 }, { 10326, 52 } },
       ["Voice of Truth"] = { { 1310897, 20 } },
+    },
+    races = {
     },
     long = {
       ["Blessing of Protection"] = { "cooldown", 300 },
@@ -256,6 +259,8 @@ CI.Data.LEARN = {
       ["Victory Rush"] = { { 402927, 20 } },
       ["Whirlwind"] = { { 1680, 36 } },
     },
+    races = {
+    },
     long = {
       ["Challenging Shout"] = { "cooldown", 600 },
       ["Death Wish"] = { "cooldown", 180 },
@@ -374,6 +379,8 @@ CI.Data.LEARN = {
       ["Vanished"] = { { 14093, 60 } },
       ["Venom"] = { { 1329328, 30 } },
       ["Wound Poison"] = { { 13218, 32 }, { 13222, 40 }, { 13223, 48 }, { 13224, 56 } },
+    },
+    races = {
     },
     long = {
       ["Adrenaline Rush"] = { "cooldown", 300 },
@@ -514,6 +521,8 @@ CI.Data.LEARN = {
       ["Wild Growth"] = { { 408120, 40 }, { 1238214, 50 }, { 1238215, 60 } },
       ["Wrath"] = { { 5176, 1 }, { 5177, 6 }, { 5178, 14 }, { 5179, 22 }, { 5180, 30 }, { 6780, 38 }, { 8905, 46 }, { 9912, 54 } },
     },
+    races = {
+    },
     long = {
       ["Challenging Roar"] = { "cooldown", 600 },
       ["Dash"] = { "cooldown", 300 },
@@ -649,6 +658,8 @@ CI.Data.LEARN = {
       ["Teleport: Stormwind"] = { { 3561, 20 } },
       ["Teleport: Thunder Bluff"] = { { 3566, 30 } },
       ["Teleport: Undercity"] = { { 3563, 20 } },
+    },
+    races = {
     },
     long = {
       ["Arcane Power"] = { "cooldown", 180 },
@@ -803,6 +814,8 @@ CI.Data.LEARN = {
       ["Unending Breath"] = { { 5697, 16 } },
       ["Warlock Pet Scaling"] = { { 416189, 60 } },
       ["Wrack"] = { { 1316697, 40 } },
+    },
+    races = {
     },
     long = {
       ["Amplify Curse"] = { "cooldown", 180 },
@@ -990,6 +1003,8 @@ CI.Data.LEARN = {
       ["Web"] = { { 1265887, 1 }, { 1265888, 1 }, { 1265890, 1 }, { 1265891, 1 }, { 1265892, 1 } },
       ["Wing Clip"] = { { 2974, 12 }, { 14267, 38 }, { 14268, 60 } },
     },
+    races = {
+    },
     long = {
       ["Bestial Wrath"] = { "cooldown", 120 },
       ["Black Arrow"] = { "dot", 30 },
@@ -1116,6 +1131,16 @@ CI.Data.LEARN = {
       ["Starshards"] = { { 10797, 10 }, { 19296, 18 }, { 19299, 26 }, { 19302, 34 }, { 19303, 42 }, { 19304, 50 }, { 19305, 58 } },
       ["Touch of Weakness"] = { { 2652, 10 }, { 19261, 20 }, { 19262, 30 }, { 19264, 40 }, { 19265, 50 }, { 19266, 60 } },
       ["Vampiric Embrace"] = { { 15286, 30 } },
+    },
+    races = {
+      ["Chastise"] = { "Dwarf" },
+      ["Dark Sacrifice"] = { "Scourge" },
+      ["Desperate Prayer"] = { "Dwarf" },
+      ["Elune's Grace"] = { "NightElf" },
+      ["Hex of Weakness"] = { "Troll" },
+      ["Shadowguard"] = { "Troll" },
+      ["Starshards"] = { "NightElf" },
+      ["Touch of Weakness"] = { "Scourge" },
     },
     long = {
       ["Chastise"] = { "cooldown", 120 },
@@ -1255,6 +1280,8 @@ CI.Data.LEARN = {
       ["Windfury Totem"] = { { 8512, 32 }, { 10613, 42 }, { 10614, 52 } },
       ["Windfury Weapon"] = { { 8232, 30 }, { 8235, 40 }, { 10486, 50 }, { 16362, 60 } },
       ["Windwall Totem"] = { { 15107, 36 }, { 15111, 46 }, { 15112, 56 } },
+    },
+    races = {
     },
     long = {
       ["Astral Recall"] = { "cooldown", 900 },

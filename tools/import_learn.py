@@ -34,6 +34,9 @@ TREES = {
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ClassIntel', 'Data', 'Learn.lua')
 
 
+RACE_FILE = {'Undead': 'Scourge'}     # WoWSims' proto race name -> the game's English file name, where they differ
+
+
 def norm(s):
     return re.sub('[^a-z]', '', s.lower())
 
@@ -102,6 +105,7 @@ def build(root):
         '-- "cooldown" (n s; counted for damage spells only). pays[band] (D-021, tools/levelsim/fightlen.py): for',
         '-- a caster damage-over-time or stacking spell, does it beat the filler per global cooldown and per mana',
         '-- inside this class\'s Questing fight at that level band (10..60)? A band with no verdict keeps "why".',
+        '-- races[name] = { race, ... }: a spell only these races get (D-037, label sim; the game\'s race file names).',
         'CI = CI or {}',
         'CI.Data = CI.Data or {}',
         'CI.Data.LEARN = {',
@@ -138,6 +142,23 @@ def build(root):
             if not lf and name in TRIGGERED.get(cls, {}) and TRIGGERED[cls][name] in E:
                 lf = long_fight(E[TRIGGERED[cls][name]])
             if lf: longs.append((name, lf))
+        lines.append('    },')
+        # D-037: spells only some races get, from WoWSims' `switch <class>.Race` blocks (label sim). The race is
+        # the game's English file name (UnitRace's second value): WoWSims' Undead is the game's Scourge.
+        races = {}
+        for fn in sorted(os.listdir(os.path.join(root, 'sim', cls.lower()))):
+            if not fn.endswith('.go') or fn.endswith('_test.go'): continue
+            src = open(os.path.join(root, 'sim', cls.lower(), fn), encoding='utf-8').read()
+            for blk in re.finditer(r'switch \w+\.Race \{(.*?)\n\t\}', src, re.S):
+                for case in re.finditer(r'case proto\.Race_Race(\w+):(.*?)(?=case proto|$)', blk.group(1), re.S):
+                    race = RACE_FILE.get(case.group(1), case.group(1))
+                    for f in re.findall(r'(?:spellData\.(\w+)|(\w+)RankMap)\.Each', case.group(2)):
+                        key = (f[0] or f[1]).lower()
+                        name = next((n for n in seen if norm(n) == key), None)
+                        if name: races.setdefault(name, []).append(race)
+        lines.append('    races = {')
+        for name in sorted(races):
+            lines.append('      [%s] = { %s },' % (json.dumps(name), ', '.join(json.dumps(r) for r in sorted(set(races[name])))))
         lines.append('    },')
         lines.append('    long = {')
         have = {n for n, _ in longs}
