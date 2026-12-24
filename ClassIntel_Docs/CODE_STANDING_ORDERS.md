@@ -33,7 +33,8 @@ Part B is EmpireIntel's `EmpireIntel_Docs/CODE_STANDING_ORDERS.md` (v1.5.0, shaw
    - (c) `W.TABS` has `ready` per page. A page that is not ready has no tab, no welcome button and no command, in every build. The release tests fail if a ready page has no page code.
    - (d) Tests for the welcome and My kit on a class with no data (Warrior).
    - (e) `python3 tools/build_package.py --release`: ClassIntel only; fails on a milestone version (`-mN`), on any shipped file naming ClassIntelCheck or `/cicheck`, or on any failing release test. The test package (both folders) is still built without `--release`.
-   - (f) No release is built or sent until the user has reviewed the screenshots.
+   - (f) **Replaced by a text review (the user, 2026-12-24, D-039):** "We don't need screenshots anymore if we can read things from logs." The test build saves every ready page's text for the character's class (`/cicheck` or `/cicheck review`: Home, every line of My kit, How to play once per situation, the footer) to `ClassIntelCheckDB.review[CLASS]` (`ClassIntel/UI/Review.lua`, saved by `ClassIntelCheck/Run.lua`). The user's Claude chat reviews that file instead of screenshots; no release is built until that review (or the user's own on-screen check) has passed.
+   - **D-033 condition dropped (D-039):** a release no longer waits for 1.60.2 to go live; the TOC already declares `16001, 16002`.
 9. **Lessons (D-035, adopted from BiSIntel, light):** follow the rules in `ClassIntel_Docs/LESSONS.md`. In short: fingerprint every sim result; a winner beats twice the measured noise; sense checks and a 5% pilot before any full band; known-answer tests, never loosened to pass; a byte diff for any "unchanged"; a sent version never changes (`Release/shipped.json`); no racial copied between races without proof; every miss logged with its cause and the rule or test that prevents its kind.
 
 ---

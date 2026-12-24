@@ -15,10 +15,10 @@ Last updated: 2026-12-24.
 ## Versions
 - Every zip sent is in `ClassIntel_Docs/Release/shipped.json`; `tools/build_package.py` refuses a changed zip under a sent name (`--record` when a zip is sent, `--diff OLD.zip` for proof of what changed).
 - Last three: 0.3.22-m3 (D-036), 0.3.23-m3 (D-037, includes D-036), 0.3.24-m3 (D-038).
-- No CurseForge release until the PTR test passes and 1.60.2 is live (D-033). Only 0.2.2-alpha1 was cut (D-010).
+- Releases: 0.2.2-alpha1 (D-010), 0.3.25 (D-039). Screenshots are replaced by the text review (`/cicheck` saves the pages' text); releases no longer wait for 1.60.2 (D-039).
 
 ## Decisions
-D-001 .. D-038 in Decisions.md, with the user's words. Rules learned from misses: LESSONS.md (standing orders Part A item 9).
+D-001 .. D-039 in Decisions.md, with the user's words. Rules learned from misses: LESSONS.md (standing orders Part A item 9).
 
 ## Open, not started
 - M4 (Role cards), M5 (gear), Talent plan Phase 0: queued.

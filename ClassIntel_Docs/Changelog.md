@@ -170,3 +170,7 @@
 - Each trainer row shows its real source (game, sim or guide).
 - Spells from other game versions (Shadowfiend and 17 others) are gone from the spell list.
 - The ideal-rotation note says "from a quest" where that is how you learn a spell, and never names another race's spell.
+
+## 0.3.25 (2026-12-24): release
+- Release zip `ClassIntel_v0.3.25.zip` (ClassIntel only, `--release`), from 0.3.24-m3 plus the text review reader (D-039). Player changelog: Release/CHANGELOG_0.3.25.md; CurseForge description: Release/CURSEFORGE_DESCRIPTION.md; Discord post: Release/DISCORD_0.3.25.md.
+- Test package `ClassIntel_pkg_v0.3.25.zip`: `/cicheck` also saves every ready page's text per class (`ClassIntelCheckDB.review`), for the text review that replaces screenshots (A-8f).

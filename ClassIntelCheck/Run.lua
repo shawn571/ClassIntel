@@ -14,7 +14,8 @@ local ADDON, NS = ...
 --       talent IDs and the call results; never a character name, GUID, realm or account.
 --     * E-12 counts the events below while you play; E-14 counts blocked-action events that name ClassIntel or
 --       ClassIntelCheck and shows / hides a small frame of ours when combat starts and ends.
---   Commands: /cicheck (run now), /cicheck events (event counts), /cicheck help.
+--   Commands: /cicheck (run now, and save ClassIntel's page text, D-039), /cicheck review (the page text only),
+--   /cicheck events (event counts), /cicheck help.
 
 local C = NS.Checks
 assert(C, 'load order: Util.lua, Checks.lua, Run.lua')
@@ -524,16 +525,39 @@ function R.OnEvent(_, event, a1, a2, a3)      -- a2 of UNIT_SPELLCAST_SUCCEEDED 
   end
 end
 
+--- D-039: the text review. ClassIntel's pages as the player sees them, saved per class (account-wide file, one
+--- entry per class, the newest wins): review[CLASS] = { version, race, level, spec, when, pages = { key = lines } }.
+--- No names or GUIDs. Out of combat only; in combat, or without ClassIntel, it says why and saves nothing.
+function R.Review()
+  local env = NS.env
+  local f = env.ClassIntelReview
+  if type(f) ~= 'function' then NS.print('review: ClassIntel is not loaded, so no page text was saved'); return false end
+  local ok, v, why = pcall(f)
+  if not ok then NS.print('review: failed: ' .. tostring(v)); return false end
+  if not v then NS.print('review: not saved (' .. tostring(why) .. ')'); return false end
+  if type(env.ClassIntelCheckDB) ~= 'table' then env.ClassIntelCheckDB = { version = 1, runs = {} } end
+  local d = env.ClassIntelCheckDB
+  d.review = type(d.review) == 'table' and d.review or {}
+  local okT, t = pcall(env.time)
+  v.when = okT and t or nil
+  local n = 0
+  for _, lines in pairs(v.pages or {}) do n = n + #lines end
+  d.review[tostring(v.class)] = v
+  NS.print(string.format('review: %d lines of page text saved for this class', n))
+  return true
+end
+
 function R.Command(msg)
   local cmd = string.lower(tostring(msg or '')):match('^%s*(%S*)') or ''
-  if cmd == '' or cmd == 'run' then R.RunAll('command'); return 'run' end
+  if cmd == '' or cmd == 'run' then R.RunAll('command'); R.Review(); return 'run' end
+  if cmd == 'review' then R.Review(); return 'review' end
   if cmd == 'events' then
     for _, e in ipairs(R.EVENTS) do NS.print(e .. ': ' .. tostring(R.counts[e] or 0)) end
     NS.print(string.format('combat: %d starts, %d ends, %d blocked, %d forbidden', R.combat.starts, R.combat.ends,
       R.combat.blocked, R.combat.forbidden))
     return 'events'
   end
-  NS.print('/cicheck - run the checks now and save them; /cicheck events - the event counts so far')
+  NS.print('/cicheck - run the checks now and save them, with ClassIntel\'s page text; /cicheck review - the page text only; /cicheck events - the event counts so far')
   return 'help'
 end
 

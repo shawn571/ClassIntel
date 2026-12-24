@@ -163,10 +163,11 @@ check('--diff says so when nothing changed', BP.diff_zip(za, za)[0].startswith('
 # the guard itself: a temp ledger lists the current name with another sha256, so the build must refuse it
 tl = os.path.join(tmp, 'shipped.json')
 real = BP.LEDGER
-import io, contextlib
+import io, contextlib, re
 toc = open(os.path.join(ROOT, 'ClassIntel', 'ClassIntel.toc')).read()
 ver = [l.split(':', 1)[1].strip() for l in toc.splitlines() if l.startswith('## Version:')][0]
-name = 'ClassIntel_M3_v%s.zip' % ver
+ms = re.search(r'-m(\d+)$', ver)                      # named as the build names it (D-039: 0.3.25 has no -mN)
+name = 'ClassIntel_%s_v%s.zip' % ('M' + ms.group(1) if ms else 'pkg', ver)
 json.dump({'shipped': {name: '0' * 64}}, open(tl, 'w'))
 BP.LEDGER = tl
 argv = sys.argv

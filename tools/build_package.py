@@ -20,7 +20,7 @@ Usage (from the repository root):
       ClassIntel only (never ClassIntelCheck); fails if the version carries a milestone (-mN), if any shipped file
       names ClassIntelCheck or /cicheck, or if the release tests fail (Tests/run.lua test_release: banned words,
       every visible page ready, the welcome on a class with no data). Output: dist/ClassIntel_v<version>.zip.
-      Before any release the user sends one screenshot per screen on a supported and an unsupported class (A-8f).
+      Before any release the user's Claude chat reviews the pages' text that /cicheck saves (A-8f, D-039).
 """
 import re
 import hashlib, json, os, shutil, subprocess, sys, zipfile

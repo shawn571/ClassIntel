@@ -911,3 +911,20 @@ Claude, within:
 - A spell known from the start (Lesser Heal, Smite) has its later ranks at the trainer, so only rank 1 is skipped.
 - D-038 changes what two D-037 tests expected, by the user's decision: quest spells left Ready now, and after a class trainer visit Ready now no longer adds spell-list rows.
 - Audit: the ideal-rotation note (D-019) also said "from your class trainer" for every spell, and could name another race's spell (a Dwarf Shadow Priest could be told to learn Shadowguard, Dark Sacrifice or Starshards). It now says "from a quest" or "from a book" and skips spells the player's race can't have.
+
+## D-039 (2026-12-24): text review instead of screenshots; release 0.3.25
+
+The user's words:
+
+"Approved, in my words: "We don't need screenshots anymore if we can read things from logs. Cut a release unless there's important missing features."
+
+1. Rules: replace A-8(f) with a text review. The test build saves every visible page's text, for my class, to ClassIntelCheck's saved file, and my Claude chat reviews that instead of screenshots. Record it with my words in Decisions.md and the standing orders. Also drop the "1.60.2 goes live" condition from D-033 (the toc already declares 16001, 16002).
+2. Release now from PR #4 at `a27f26d` or later: choose the next release version (not `-mN`) and build it with `tools/build_package.py --release` (ClassIntel only). Run every test and every release check first. Roles and Gear stay hidden, listed as coming later under known issues. Don't merge to main; that still waits for my word.
+3. Deliver: the release zip and its sha256, the changelog, the CurseForge description (features, how to use, what it does, known issues, the Discord link https://discord.gg/SzYfxM6sgV, no version history, no reload or restart talk), and a ready-to-paste Forever Intel Discord announcement.
+
+The 0.3.24 on-screen checks all passed. Tell me only if something important is missing; otherwise go ahead."
+
+Claude, within:
+- The text review: `ClassIntel/UI/Review.lua` reads each ready page as shown (Home's lines, every line of My kit's list with its source, How to play once per situation, the footer) and puts the window back as it was; out of combat only. The probe saves it on `/cicheck` (and `/cicheck review`) as `ClassIntelCheckDB.review[CLASS]`, the newest per class, with version, race, level and spec, no names or GUIDs. The release zip holds the reader but not the probe, so it is never called there.
+- Version 0.3.25 for both add-ons: 0.3.24-m3 (the build whose on-screen checks passed) plus the review reader. The release zip is `ClassIntel_v0.3.25.zip`; the test package `ClassIntel_pkg_v0.3.25.zip`.
+- Nothing important is missing for a first release: every class has My kit, How to play and the Trainer section; Roles and Gear stay hidden (known issues). The CurseForge file type (alpha or beta) is the user's choice.
