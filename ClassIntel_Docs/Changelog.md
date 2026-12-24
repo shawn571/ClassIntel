@@ -162,3 +162,11 @@
 - The Trainer list only takes a class trainer's window, so a weapon master's never replaces it.
 - My kit and Home list the spells due at your level that you don't know yet (from ClassIntel's spell list), even before a trainer visit; never "nothing to learn" while one is due.
 - Includes 0.3.22-m3's changes.
+
+## 0.3.24-m3 (2026-12-24)
+- Race-only and quest spells come from the WoW Forever ability pages: a Dwarf Priest no longer sees Gnome or Human spells.
+- Spells learned from a quest or a book show under their own heading, never under Ready now.
+- After a class trainer visit, Ready now is exactly what that trainer offers.
+- Each trainer row shows its real source (game, sim or guide).
+- Spells from other game versions (Shadowfiend and 17 others) are gone from the spell list.
+- The ideal-rotation note says "from a quest" where that is how you learn a spell, and never names another race's spell.

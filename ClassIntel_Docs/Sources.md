@@ -7,6 +7,7 @@ DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. What each fact comes from, the la
 | Class, race, level | Game: `UnitClass`, `UnitRace`, `UnitLevel` | game | client API | On login and `PLAYER_LEVEL_UP` |
 | Learned abilities | Game: spellbook (Evidence E-01..E-03) | game | client API | On login, `SPELLS_CHANGED`, `LEARNED_SPELL_IN_SKILL_LINE` |
 | Talents, spec | Game: trait tree groups (E-04..E-06) | game | client API | `TRAIT_CONFIG_UPDATED`, `PLAYER_TALENT_UPDATE`, `CHARACTER_POINTS_CHANGED` |
+| How each spell is learned (trainer, quest, book), race-only spells, first level | warcraft.wiki.gg Forever ability pages, our list in `tools/data/forever_abilities.txt` (D-038) | guide (quest, book); sim (trainer rows: IDs and levels from WoWSims) | facts only, no text | read the nine pages again, update the file, run `tools/import_learn.py` |
 | Spell tooltip text | Game: `GameTooltip:SetSpellByID` | game | shown, never stored | live |
 | Equipped weapon damage per second, main stats | Game: item stats, `UnitStat`, `UnitDamage`/`UnitAttackSpeed` (E-10, E-11) | game | client API | `PLAYER_EQUIPMENT_CHANGED`, `UNIT_INVENTORY_CHANGED` |
 | Level 60 priority lists per spec | WoWSims Forever, github.com/wowsims/forever, `ui/specs/<class>/<spec>/apls/` (and Holy's `builds/`) | sim | MIT; data imported by our tool; credit in THIRD_PARTY.md with the commit | Pinned commit; re-import on request; tool flags a changed file by sha256 |

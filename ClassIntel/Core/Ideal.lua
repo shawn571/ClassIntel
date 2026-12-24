@@ -60,6 +60,21 @@ function Id.LearnLevel(class, name)
   return nil
 end
 
+--- D-038: how the player learns a spell ('trainer', 'quest', 'book', 'other', 'start' or nil when the Forever
+--- pages don't list it), and whether their race can have it at all (Data/Learn.lua races, howRace).
+function Id.How(class, name)
+  local L = learn(class)
+  if not L then return nil, true end
+  local race = CI.Platform and CI.Platform.Player and CI.Platform.Player().race
+  local races = L.races and L.races[name]
+  local ok = not races
+  if races then for _, r in ipairs(races) do if r == race then ok = true end end end
+  local how = L.how and L.how[name]
+  local hr = L.howRace and L.howRace[name]
+  if hr and race and hr[race] then how = hr[race] end
+  return how, ok
+end
+
 function Id.KnownRank(class, name)
   local L = learn(class)
   local ranks = L and L.spells and L.spells[name]
@@ -167,8 +182,11 @@ function Id.Compute(m, def, class, specKey, mode, current, extras)
           if reachable(tal, main, level) then talentItem(s, true) end      -- another tree: never recommended
         else
           local lvl, src = Id.LearnLevel(class, s)
-          if lvl and lvl <= level then add({ kind = 'spell', name = s, now = true, level = lvl, source = src })
-          elseif lvl and (not soon or lvl < soon.level) then soon = { kind = 'spell', name = s, now = false, level = lvl, source = src } end
+          local how, raceOk = Id.How(class, s)                            -- D-038: never another race's spell
+          if how and how ~= 'trainer' and how ~= 'start' then src = 'guide' else how = nil end
+          if not raceOk then lvl = nil end
+          if lvl and lvl <= level then add({ kind = 'spell', name = s, now = true, level = lvl, source = src, how = how })
+          elseif lvl and (not soon or lvl < soon.level) then soon = { kind = 'spell', name = s, now = false, level = lvl, source = src, how = how } end
         end
       end
     end
@@ -214,6 +232,7 @@ function Id.Text(items, noWand)
       parts[#parts + 1] = string.format(L.IDEAL_TALENT_NOW, it.name, it.treeName, it.tier, it.name)
     elseif it.kind == 'talent' then
       parts[#parts + 1] = string.format(L.IDEAL_TALENT_LATER, it.name, it.treeName, it.tier, it.level)
+    elseif it.now and it.how then parts[#parts + 1] = string.format(L.IDEAL_SPELL_FROM[it.how], it.name)   -- D-038
     elseif it.now then parts[#parts + 1] = string.format(L.IDEAL_SPELL_NOW, it.name)
     else parts[#parts + 1] = string.format(L.IDEAL_SPELL_LATER, it.name, it.level) end
   end
@@ -237,6 +256,7 @@ function Id.Tip(items, class, noWand)
     elseif it.kind == 'talent' then tip[#tip + 1] = { text = string.format(L.IDEAL_TIP_TALENT_WHAT, it.treeName, it.tier) } end
     if it.kind == 'talent' then
       tip[#tip + 1] = { text = string.format(L.IDEAL_TIP_TALENT_HOW, it.treeName, it.tier, Id.PER_TIER * (it.tier - 1), it.level) }
+    elseif it.how then tip[#tip + 1] = { text = string.format(L.TRAINER_TIP_FROM[it.how], it.level) }   -- D-038
     else tip[#tip + 1] = { text = string.format(L.IDEAL_TIP_TRAINER_HOW, it.level) } end
     tip[#tip + 1] = { text = L.IDEAL_TIP_SRC[it.source] or L.IDEAL_TIP_SRC.sim, r = 0.6, g = 0.61, b = 0.65 }
   end

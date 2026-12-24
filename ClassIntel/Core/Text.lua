@@ -110,6 +110,8 @@ L.PLAY_CHANGE_LOST = 'You no longer have %s: your steps changed.'
 L.IDEAL_TALENT_NOW = 'Your best rotation at this level uses %s (talent, %s tier %d). You do not have it yet, so these steps go without it. Get %s for the better rotation.'
 L.IDEAL_TALENT_LATER = '%s (talent, %s tier %d) comes at level %d; until then, use these steps.'
 L.IDEAL_SPELL_NOW = 'Learn %s from your class trainer (available now).'
+L.IDEAL_SPELL_FROM = { quest = 'Get %s from a quest (available now).', book = 'Get %s from a book (available now).',
+  other = 'Get %s (available now; not from your class trainer).' }
 L.IDEAL_SPELL_LATER = '%s comes at level %d; until then, use these steps.'
 L.IDEAL_TIP_TALENT_WHAT = 'A talent in your %s tree, tier %d.'
 L.IDEAL_TIP_TALENT_HOW = 'How to get it: spend talent points in your %s tree. Tier %d opens once %d points are in that tree (level %d).'
@@ -117,7 +119,8 @@ L.IDEAL_TIP_TRAINER_HOW = 'How to get it: your class trainer, from level %d.'
 L.IDEAL_NO_WAND = "You don't have a wand yet; your steps would use one to save mana. Get one."   -- D-022, the user's words
 L.IDEAL_TIP_WAND_WHAT = 'A wand goes in your ranged slot and shoots without mana. Your ranged slot is empty or holds something else.'
 L.IDEAL_TIP_SRC_WAND = 'Source: game (your ranged slot).'
-L.IDEAL_TIP_SRC = { game = 'Source: game (your class trainer).', sim = 'Source: sim (the WoWSims Forever talent trees and spell levels).' }
+L.IDEAL_TIP_SRC = { game = 'Source: game (your class trainer).', sim = 'Source: sim (the WoWSims Forever talent trees and spell levels).',
+  guide = 'Source: guide (the Forever ability pages on warcraft.wiki.gg).' }
 L.PLAY_IDEAL_SHOW = 'Show the ideal rotation'
 L.PLAY_IDEAL_HIDE = 'Show my rotation'
 L.PLAY_IDEAL_TIP = 'The best steps at your level, with the spells and talents you could have now. Steps you cannot use yet are marked.'
@@ -146,6 +149,12 @@ L.TRAINER_CHANGED = 'Your talents changed since your last trainer visit. Visit y
 L.TRAINER_TIP_READY = 'Your class trainer teaches this now.'
 L.TRAINER_TIP_DATA = 'ClassIntel\'s spell list says your class trainer teaches this from level %s, and you don\'t know it yet.'
 L.TRAINER_VISIT_CHECK = 'From ClassIntel\'s spell list. Visit your class trainer once to check it and to see what comes next.'
+L.TRAINER_FROM = { quest = 'From a quest', book = 'From a book', other = 'Not from your trainer' }
+L.TRAINER_TIP_FROM = {
+  quest = 'You learn this from a quest from level %s, not from your class trainer.',
+  book = 'You learn this from a book from level %s, not from your class trainer.',
+  other = 'You learn this outside your class trainer, from level %s.',
+}
 L.TRAINER_TIP_SOON = 'Your class trainer teaches this at level %s.'
 L.HOME_TRAINER_ONE = '1 new spell waiting at your trainer'
 L.HOME_TRAINER_MANY = '%s new spells waiting at your trainer'

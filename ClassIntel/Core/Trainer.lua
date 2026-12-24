@@ -125,26 +125,36 @@ end
 --- D-037: the spells Data/Learn.lua says are due by the player's level and that they don't know: one row per spell,
 --- its highest rank due. Talent spells and other races' spells are left out. Label sim.
 function Tr.Due(player)
+  -- D-038: only spells the Forever ability pages list (Data/Learn.lua how), for the player's race. Trainer spells
+  -- (label sim: the IDs and levels are WoWSims') go to the first list; quest, book and other spells (label guide:
+  -- the pages say how) to the second, never under Ready now.
   player = player or P.Player()
   local d = learnData(player.class)
   local level = tonumber(player.level) or 0
-  local out = {}
-  if not (d and d.spells) then return out end
+  local train, elsewhere = {}, {}
+  if not (d and d.spells and d.how) then return train, elsewhere end
   for name, ranks in pairs(d.spells) do
     local races = d.races and d.races[name]
     local raceOk = not races
     if races then for _, rc in ipairs(races) do if rc == player.race then raceOk = true end end end
-    if raceOk and not (d.talents and d.talents[name]) then
+    local how = d.how[name]
+    local hr = d.howRace and d.howRace[name]
+    if hr and player.race and hr[player.race] then how = hr[player.race] end
+    local from = d.from and d.from[name] or 0
+    if raceOk and how and not (d.talents and d.talents[name]) and level >= from then
       local best, no
       for i, rk in ipairs(ranks) do if rk[2] and rk[2] > 0 and rk[2] <= level then best, no = rk, i end end
-      if best and G.Known(best[1]) == false then
-        out[#out + 1] = { spell = best[1], name = name, level = best[2], rank = #ranks > 1 and rankNo(best[1]) or nil,
-          rankNo = no, icon = G.SpellIcon(best[1]), src = 'sim' }
+      if how == 'start' and no and no > 1 then how = 'trainer' end   -- known from the start; later ranks: the trainer
+      if best and how ~= 'start' and G.Known(best[1]) == false then
+        local row = { spell = best[1], name = name, level = math.max(best[2], from), rank = #ranks > 1 and rankNo(best[1]) or nil,
+          rankNo = no, icon = G.SpellIcon(best[1]), how = how, src = how == 'trainer' and 'sim' or 'guide' }
+        if how == 'trainer' then train[#train + 1] = row else elsewhere[#elsewhere + 1] = row end
       end
     end
   end
-  table.sort(out, function(a, b) if a.level ~= b.level then return a.level < b.level end; return a.name < b.name end)
-  return out
+  local function byLevel(a, b) if a.level ~= b.level then return a.level < b.level end; return a.name < b.name end
+  table.sort(train, byLevel); table.sort(elsewhere, byLevel)
+  return train, elsewhere
 end
 
 --- What the player can learn now and soon, without the spells they already know (D-012 bug 3).
@@ -158,7 +168,8 @@ function Tr.Lists(player)
     for _, r in ipairs(saved.rows) do if Tr.ClassSpell(player.class, { spell = r.s, name = r.n }) then any = true; break end end
     out.has = any
   end
-  local due = Tr.Due(player)
+  local due, elsewhere = Tr.Due(player)
+  out.elsewhere = elsewhere                     -- D-038: quest, book and other spells, never under Ready now
   if not out.has then out.ready, out.fromData = due, #due > 0 or nil; return out end
   local visitLevel = tonumber(saved.level) or 0
   local cur = Tr.SpecKey()
@@ -180,11 +191,7 @@ function Tr.Lists(player)
       end
     end
   end
-  if not out.changed then                                       -- D-037: due by our data, not on the trainer's list
-    local listed = {}
-    for _, r in ipairs(saved.rows) do if r.n then listed[r.n] = true end end
-    for _, r in ipairs(due) do if not listed[r.name] and not ready[r.name] then ready[r.name] = r end end
-  end
+  -- D-038: after a class trainer visit, Ready now is exactly what that trainer offers (the spell list adds nothing)
   for _, r in pairs(ready) do out.ready[#out.ready + 1] = r end
   for _, r in pairs(soon) do out.soon[#out.soon + 1] = r end
   local function byLevel(a, b) if a.level ~= b.level then return a.level < b.level end; return tostring(a.name) < tostring(b.name) end

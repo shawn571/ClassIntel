@@ -34,7 +34,31 @@ TREES = {
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ClassIntel', 'Data', 'Learn.lua')
 
 
-RACE_FILE = {'Undead': 'Scourge'}     # WoWSims' proto race name -> the game's English file name, where they differ
+
+
+WIKI = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'forever_abilities.txt')
+HOW = {'T': 'trainer', 'D': 'start', 'Q': 'quest', 'B': 'book', 'O': 'other'}
+
+
+def wiki(path=WIKI):
+    """D-038: class -> name -> [(level, how, race or None)], from our list of the Forever ability pages."""
+    out, cls = {}, None
+    for line in open(path, encoding='utf-8'):
+        line = line.strip()
+        if line.startswith('## '):
+            cls = line[3:]; out[cls] = {}; continue
+        if not line or line.startswith('#'): continue
+        name, lv, src = [x.strip() for x in line.split('|')]
+        m = re.match(r'([TDQBO])(?: \((\w+)\))?$', src)
+        assert m, line
+        out[cls].setdefault(name, []).append((int(lv), HOW[m.group(1)], m.group(2)))
+    return out
+
+
+def other_version(i):
+    """D-038: a spell ID from another game version's range (Season of Discovery and later, below Forever's own
+    1,000,000+ IDs). Kept only when the Forever ability pages list the spell, or it is a Forever talent."""
+    return 40000 <= i < 1000000
 
 
 def norm(s):
@@ -105,13 +129,19 @@ def build(root):
         '-- "cooldown" (n s; counted for damage spells only). pays[band] (D-021, tools/levelsim/fightlen.py): for',
         '-- a caster damage-over-time or stacking spell, does it beat the filler per global cooldown and per mana',
         '-- inside this class\'s Questing fight at that level band (10..60)? A band with no verdict keeps "why".',
-        '-- races[name] = { race, ... }: a spell only these races get (D-037, label sim; the game\'s race file names).',
+        '-- races[name] = { race, ... }: a spell only these races get; how[name] = "trainer" | "start" | "quest" |',
+        '-- "book" | "other"; howRace[name][race]: where one race learns it another way; from[name]: the first',
+        '-- level when the Forever pages give a later one than the spell rows. From warcraft.wiki.gg\'s Forever ability',
+        '-- pages (D-038, label guide; tools/data/forever_abilities.txt). A spell from another game version\'s ID',
+        '-- range that the pages and talents do not list is left out.',
         'CI = CI or {}',
         'CI.Data = CI.Data or {}',
         'CI.Data.LEARN = {',
         '  commit = %s,' % json.dumps(COMMIT),
     ]
     counts = {}
+    WK, dropped = wiki(), []
+    build.dropped = dropped
     for cls in CLASSES:
         trees = json.load(open(os.path.join(root, 'ui/sim/talents/trees/%s.json' % cls.lower()), encoding='utf-8'))
         assert len(trees) == 3, cls
@@ -129,6 +159,8 @@ def build(root):
         lines.append('    spells = {')
         g = open(os.path.join(root, 'sim/%s/spell_data_auto_gen.go' % cls.lower()), encoding='utf-8').read()
         seen, ns, longs, lastid = set(), 0, [], {}
+        talent_names = {t['fancyName'] for tree in trees for t in tree['talents']}
+        ranks_of = {}
         for field, ids in re.findall(r'\t(\w+):\s+spelldata\.Ranked\(([\d, ]+)\)', g):
             ids = [int(x) for x in ids.split(',')]
             if ids[0] not in R: continue
@@ -136,29 +168,43 @@ def build(root):
             if norm(name) != field.lower() or name in seen: continue
             ranks = sorted(((R[i][1], i) for i in ids if i in R), key=lambda x: (x[0], ids.index(x[1])))
             if not any(lv for lv, _ in ranks): continue
-            seen.add(name); ns += 1; lastid[name] = ranks[-1][1]
+            listed = name in WK[cls] or name in talent_names
+            if not listed and any(other_version(i) for _, i in ranks):
+                dropped.append((cls, name)); continue                # D-038: another game version's spell
+            seen.add(name); ns += 1; lastid[name] = ranks[-1][1]; ranks_of[name] = ranks
             lines.append('      [%s] = { %s },' % (json.dumps(name), ', '.join('{ %d, %d }' % (i, lv) for lv, i in ranks)))
             lf = long_fight(E[ranks[-1][1]]) if ranks[-1][1] in E else None
             if not lf and name in TRIGGERED.get(cls, {}) and TRIGGERED[cls][name] in E:
                 lf = long_fight(E[TRIGGERED[cls][name]])
             if lf: longs.append((name, lf))
         lines.append('    },')
-        # D-037: spells only some races get, from WoWSims' `switch <class>.Race` blocks (label sim). The race is
-        # the game's English file name (UnitRace's second value): WoWSims' Undead is the game's Scourge.
-        races = {}
-        for fn in sorted(os.listdir(os.path.join(root, 'sim', cls.lower()))):
-            if not fn.endswith('.go') or fn.endswith('_test.go'): continue
-            src = open(os.path.join(root, 'sim', cls.lower(), fn), encoding='utf-8').read()
-            for blk in re.finditer(r'switch \w+\.Race \{(.*?)\n\t\}', src, re.S):
-                for case in re.finditer(r'case proto\.Race_Race(\w+):(.*?)(?=case proto|$)', blk.group(1), re.S):
-                    race = RACE_FILE.get(case.group(1), case.group(1))
-                    for f in re.findall(r'(?:spellData\.(\w+)|(\w+)RankMap)\.Each', case.group(2)):
-                        key = (f[0] or f[1]).lower()
-                        name = next((n for n in seen if norm(n) == key), None)
-                        if name: races.setdefault(name, []).append(race)
-        lines.append('    races = {')
-        for name in sorted(races):
-            lines.append('      [%s] = { %s },' % (json.dumps(name), ', '.join(json.dumps(r) for r in sorted(set(races[name])))))
+        # D-038: races and how each spell is learned, from the Forever ability pages (label guide). WoWSims' own
+        # race table (D-037) missed the Gnome and Human Priest spells, so it is only compared (wowsims_races).
+        races, how, how_race, first = {}, {}, {}, {}
+        for name, entries in WK[cls].items():
+            if name not in seen: continue
+            plain = [e for e in entries if not e[2]]
+            if not plain:
+                races[name] = sorted({e[2] for e in entries}); how[name] = entries[0][1]
+            else:
+                how[name] = plain[0][1]
+                for lv, h, rc in entries:
+                    if rc and h != how[name]: how_race.setdefault(name, {})[rc] = h
+            lv = min(e[0] for e in entries)
+            if lv > min(l for l, _ in ranks_of[name] if l): first[name] = lv
+        for tag, tab in (('races', races),):
+            lines.append('    %s = {' % tag)
+            for name in sorted(tab): lines.append('      [%s] = { %s },' % (json.dumps(name), ', '.join(json.dumps(r) for r in tab[name])))
+            lines.append('    },')
+        lines.append('    how = {')
+        for name in sorted(how): lines.append('      [%s] = %s,' % (json.dumps(name), json.dumps(how[name])))
+        lines.append('    },')
+        lines.append('    howRace = {')
+        for name in sorted(how_race):
+            lines.append('      [%s] = { %s },' % (json.dumps(name), ', '.join('%s = %s' % (r, json.dumps(h)) for r, h in sorted(how_race[name].items()))))
+        lines.append('    },')
+        lines.append('    from = {')
+        for name in sorted(first): lines.append('      [%s] = %d,' % (json.dumps(name), first[name]))
         lines.append('    },')
         lines.append('    long = {')
         have = {n for n, _ in longs}
@@ -189,6 +235,7 @@ def main(argv):
     text, counts = build(root)
     for cls, (nt, ns) in counts.items():
         print('%-8s talents %3d  spells %3d' % (cls, nt, ns))
+    print('left out (another game version, not on the Forever pages): %s' % ', '.join('%s %s' % x for x in build.dropped))
     if '--check' in argv:
         cur = open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
         if cur != text:

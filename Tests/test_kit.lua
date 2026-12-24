@@ -470,26 +470,63 @@ T.describe('ClassIntel M2 fix 4: Ready now and Coming soon (D-012 bug 3, UX chan
   end)
 end)
 
-T.describe('ClassIntel D-037: a weapon master never replaces the class trainer, and spells due are never hidden', function()
-  -- the user's Dwarf Priest 12: knows its spells but these 7, which Data/Learn.lua has due by 12
-  local MISSING = { [586] = true, [2053] = true, [2006] = true, [13908] = true, [588] = true, [1244] = true, [592] = true, [8102] = true }   -- 8102: Mind Blast rank 2 (16), on the test trainer's list
+T.describe('ClassIntel D-037 and D-038: the class trainer\'s list, spells due, and where each is learned', function()
+  -- the user's Dwarf Priest 12 (D-038 screenshot): knows its spells but the 7 below; like any character it doesn't
+  -- know other races' spells (Gnome Confounding Flash, Human Divine Grace, Troll Hex of Weakness, Undead Touch of
+  -- Weakness, Night Elf Starshards) or Shadowfiend 401977, which is not on Forever
+  local MISSING = { [586] = true, [2053] = true, [2006] = true, [13908] = true, [588] = true, [1244] = true, [592] = true,
+    [8102] = true,   -- 8102: Mind Blast rank 2 (16), on the test trainer's list
+    [1277455] = true, [1277370] = true, [9035] = true, [2652] = true, [10797] = true, [401977] = true }
   local function priest(level, race)
     return session({ class = 'PRIEST', classLoc = 'Priest', level = level or 12, race = { race or 'Dwarf', race or 'Dwarf', 3 },
       due = true, isPlayerSpell = function(id) return not MISSING[id] end })
   end
   local WEAPONS = { { 'Daggers', 'available', 1, 1180 }, { 'Staves', 'available', 1, 227 } }
-  local function names(list) local o = {}; for _, r in ipairs(list) do o[#o + 1] = r.name end; table.sort(o); return table.concat(o, ', ') end
-  T.it('before any visit, the 7 spells due by level 12 are listed (the user\'s Priest), not "nothing to learn"', function()
-    local W, CI = priest()
-    local l = CI.Trainer.Lists()
-    T.eq(names(l.ready), 'Desperate Prayer, Fade, Inner Fire, Lesser Heal, Power Word: Fortitude, Power Word: Shield, Resurrection')
-    for _, r in ipairs(l.ready) do T.eq(r.src, 'sim') end
-    T.eq(CI.Home.TrainerText(), '7 new spells waiting at your trainer')
+  -- what the user's Priest trainer offered at 12 (D-038)
+  local OFFER = { { 'Fade', 'available', 8, 586 }, { 'Lesser Heal', 'available', 10, 2053 }, { 'Resurrection', 'available', 10, 2006 },
+    { 'Inner Fire', 'available', 12, 588 }, { 'Power Word: Fortitude', 'available', 12, 1244 },
+    { 'Power Word: Shield', 'available', 12, 592 }, { 'Mind Blast', 'unavailable', 16, 8102 } }
+  local SIX = 'Fade, Inner Fire, Lesser Heal, Power Word: Fortitude, Power Word: Shield, Resurrection'
+  local function names(list) local o = {}; for _, r in ipairs(list or {}) do o[#o + 1] = r.name end; table.sort(o); return table.concat(o, ', ') end
+  local function page(CI)
     local txt = {}
     for _, x in ipairs((CI.KitPage.TrainerLines())) do txt[#txt + 1] = x.text or (x.r and x.r.name) or x.note or x.kind end
-    local all = table.concat(txt, ' / ')
+    return table.concat(txt, ' / ')
+  end
+  -- D-038 changed what D-037 expected (the user's decision): quest spells left Ready now, and after a class
+  -- trainer visit Ready now is exactly the trainer's list
+  T.it('before any visit: the 6 trainer spells under Ready now (sim), Desperate Prayer under From a quest (guide)', function()
+    local W, CI = priest()
+    local l = CI.Trainer.Lists()
+    T.eq(names(l.ready), SIX)
+    for _, r in ipairs(l.ready) do T.eq(r.src, 'sim') end
+    T.eq(names(l.elsewhere), 'Desperate Prayer')
+    T.eq(l.elsewhere[1].src, 'guide'); T.eq(l.elsewhere[1].how, 'quest')
+    T.eq(CI.Home.TrainerText(), '6 new spells waiting at your trainer')
+    local all = page(CI)
     T.falsy(all:find('Nothing', 1, true), all)
     T.truthy(all:find(CI.L.TRAINER_VISIT_CHECK, 1, true), all)
+    T.truthy(all:find('From a quest / Desperate Prayer', 1, true), all)
+  end)
+  T.it('the user\'s exact case: after the class trainer visit, Ready now is the 6 it offers, Desperate Prayer from a quest', function()
+    local W, CI = priest()
+    trainer(W, OFFER); openTrainer(W); closeTrainer(W)
+    local l = CI.Trainer.Lists()
+    T.eq(names(l.ready), SIX)
+    for _, r in ipairs(l.ready) do T.falsy(r.src, 'a trainer row: label game') end
+    T.eq(names(l.elsewhere), 'Desperate Prayer')
+    T.eq(names(l.soon), 'Mind Blast')
+    local all = page(CI)
+    for _, n in ipairs({ 'Shadowfiend', 'Confounding Flash', 'Divine Grace', 'Feedback', 'Contingency Plan' }) do
+      T.falsy(all:find(n, 1, true), n .. ' in: ' .. all)
+    end
+    local ready = all:match('Ready now / (.-) / From a quest')
+    T.eq(ready, 'Fade / Lesser Heal / Resurrection / Inner Fire / Power Word: Fortitude / Power Word: Shield')
+  end)
+  T.it('after a class trainer visit, a spell-list row the trainer didn\'t show never stays under Ready now', function()
+    local W, CI = priest()
+    trainer(W, { { 'Inner Fire', 'available', 12, 588 } }); openTrainer(W); closeTrainer(W)
+    T.eq(names(CI.Trainer.Lists().ready), 'Inner Fire')
   end)
   T.it('a weapon master\'s window never replaces the saved class trainer list', function()
     local W, CI = priest()
@@ -505,26 +542,69 @@ T.describe('ClassIntel D-037: a weapon master never replaces the class trainer, 
     W.env.ClassIntelCharDB.trainer = { level = 12, rows = { { s = 1180, n = 'Daggers', l = 1, t = 'available' },
       { s = 227, n = 'Staves', l = 1, t = 'available' } } }
     local l = CI.Trainer.Lists()
-    T.falsy(l.has); T.eq(#l.ready, 7)
+    T.falsy(l.has); T.eq(names(l.ready), SIX)
   end)
-  T.it('after a class trainer visit, a spell due by our data and missing from its list is still ready', function()
-    local W, CI = priest()
-    trainer(W, { { 'Inner Fire', 'available', 12, 588 } }); openTrainer(W); closeTrainer(W)
-    local l = CI.Trainer.Lists()
-    T.eq(#l.ready, 7)
-    for _, r in ipairs(l.ready) do if r.name == 'Inner Fire' then T.falsy(r.src, 'the trainer\'s own row wins') end end
-  end)
-  T.it('race spells only for their race; talent spells never; spells above the level never', function()
-    local W, CI = priest(12, 'Troll')
-    local n = names(CI.Trainer.Lists().ready)
-    T.falsy(n:find('Desperate Prayer', 1, true), n)
-    local W2, CI2 = priest(60, 'Dwarf')
-    for _, r in ipairs(CI2.Trainer.Lists().ready) do
-      T.falsy(CI2.Data.LEARN.PRIEST.talents[r.name], 'talent ' .. r.name)
-      T.truthy(r.level <= 60)
+  T.it('race spells only for their race, from the Forever pages (Gnome, Human too); talent spells never; never above the level', function()
+    local function due(level, race) local W, CI = priest(level, race); local l = CI.Trainer.Lists(); return l, CI end
+    T.eq(names(due(12, 'Troll').elsewhere), 'Hex of Weakness')
+    T.eq(names(due(12, 'Gnome').elsewhere), 'Confounding Flash')
+    T.eq(names(due(12, 'Human').elsewhere), 'Divine Grace')
+    T.eq(names(due(12, 'Scourge').elsewhere), 'Touch of Weakness')
+    T.eq(names(due(12, 'NightElf').elsewhere), 'Starshards')
+    local l60, CI60 = due(60, 'Dwarf')
+    for _, r in ipairs(l60.ready) do
+      T.falsy(CI60.Data.LEARN.PRIEST.talents[r.name], 'talent ' .. r.name)
+      T.eq(r.how, 'trainer'); T.truthy(r.level <= 60)
     end
-    local W3, CI3 = priest(9, 'Dwarf')
-    T.eq(names(CI3.Trainer.Lists().ready), 'Fade')
+    T.eq(names(due(9, 'Dwarf').ready), 'Fade')
+    T.eq(names(due(9, 'Dwarf').elsewhere), '')
+  end)
+  T.it('Data/Learn.lua has no other game version\'s spells (Shadowfiend 401977 and the rest), and every race spell is a Forever one', function()
+    local W, CI = priest()
+    local LEARN = CI.Data.LEARN
+    T.falsy(LEARN.PRIEST.spells['Shadowfiend'])
+    for cls, d in pairs(LEARN) do
+      if type(d) == 'table' and d.spells then
+        for name, ranks in pairs(d.spells) do
+          local old = false
+          for _, rk in ipairs(ranks) do if rk[1] >= 40000 and rk[1] < 1000000 then old = true end end
+          if old then T.truthy(d.how[name] or d.talents[name], cls .. ' ' .. name .. ': another version\'s ID, not on the Forever pages') end
+        end
+        for name in pairs(d.races) do T.truthy(d.how[name], cls .. ' ' .. name) end
+      end
+    end
+  end)
+  T.it('each row shows its real source: game for the trainer\'s rows, sim for the spell list, guide for quest spells', function()
+    local W, CI = priest()
+    local function sources()
+      local o = {}
+      for _, x in ipairs((CI.KitPage.TrainerLines())) do if x.kind == 'train' then o[#o + 1] = x.r.name .. '=' .. (x.r.src or 'game') end end
+      return table.concat(o, ', ')
+    end
+    T.truthy(sources():find('Fade=sim', 1, true)); T.truthy(sources():find('Desperate Prayer=guide', 1, true))
+    trainer(W, OFFER); openTrainer(W); closeTrainer(W)
+    T.truthy(sources():find('Fade=game', 1, true)); T.truthy(sources():find('Desperate Prayer=guide', 1, true))
+  end)
+  T.it('on the page, the source column shows each trainer row\'s real source', function()
+    local W, CI = priest()
+    W:slash('/classintel', 'kit')
+    local seen = {}
+    for _, r in ipairs(CI.KitPage.rows) do
+      if r.button.shown and r.item and r.item.kind == 'train' then seen[r.item.r.name] = r.source.text end
+    end
+    T.eq(seen['Fade'], 'sim'); T.eq(seen['Desperate Prayer'], 'guide')
+  end)
+  T.it('a spell the Forever pages give a later first level (from) is not due before it', function()
+    local W, CI = priest()
+    local d = CI.Data.LEARN.PRIEST
+    d.from = { ['Inner Fire'] = 14 }
+    local l = CI.Trainer.Lists()
+    T.falsy(names(l.ready):find('Inner Fire', 1, true), names(l.ready))
+    local W2, CI2 = priest(14)
+    CI2.Data.LEARN.PRIEST.from = { ['Inner Fire'] = 14 }
+    local inner
+    for _, r in ipairs(CI2.Trainer.Lists().ready) do if r.name == 'Inner Fire' then inner = r end end
+    T.truthy(inner); T.eq(inner.level, 14)
   end)
 end)
 

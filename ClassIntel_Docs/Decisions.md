@@ -883,3 +883,31 @@ Claude, within:
 - The spells due come from Data/Learn.lua: the highest rank at or below the player's level, not a talent, and for the player's race. Race spells are from WoWSims' Priest race table (label sim): Desperate Prayer and Chastise for Dwarves; Night Elf, Troll and Undead each have their own. They are shown before any visit, and added to a class trainer's list where the trainer didn't list them; the trainer's own row wins.
 - The old missing fights were never recorded (the user's answer), so `leveling.errors` in 0.3.22+ is what will show a cause if it happens again.
 - Tests: the test character knows only a few spells, so the tests written before D-037 turn the spells-due part off; the 5 D-037 tests use the real one.
+
+## D-038 (2026-12-24): race and quest spells from the Forever pages; the class trainer's list wins
+
+The user's words:
+
+"0.3.23-m3 test on live (Dwarf Priest 12, Priest class trainer open). Screenshot result:
+
+* The trainer offers 6: Fade 1, Lesser Heal 3, Resurrection 1, Inner Fire 1, Power Word: Fortitude 2, Power Word: Shield 2.
+* ClassIntel's Ready now shows 10: those 6 plus Shadowfiend (level 1), Confounding Flash (10), Desperate Prayer (10) and Divine Grace (10). All 10 are labelled "game".
+
+Bugs:
+
+1. Race spells are incomplete. Confounding Flash and Contingency Plan are Gnome Priest spells, and Divine Grace and Feedback are Human ones; both showed for a Dwarf. WoWSims' race table missed them. Check every class's race spells against a Forever primary source (warcraft.wiki.gg "Priest abilities (Forever)" and the other classes' pages), not WoWSims alone.
+2. Quest spells aren't trainer spells. Desperate Prayer, Confounding Flash, Divine Grace and Touch of Weakness come from quests at 10. Show them as "From a quest", never under Ready now at the trainer.
+3. Shadowfiend 401977 at level 1 isn't a Forever trainer spell. Audit `Learn.lua` for IDs from other game versions and remove them.
+4. The class trainer's list wins. After a class trainer window is seen, Ready now shows exactly what that trainer offers. Spell-list rows the trainer didn't show must not stay under Ready now.
+5. Label rows by their real source: "game" only for what the trainer window showed, "sim" or "guide" for the spell list.
+
+Add regression tests for each, including this exact Dwarf Priest 12 case (expect 6 Ready now plus Desperate Prayer as a quest spell), and ship it as 0.3.24-m3. The other 0.3.23 tests are still underway.
+Apart from these fixes, don't start anything new; wait for the in-game results."
+
+Claude, within:
+- The nine Forever ability pages on warcraft.wiki.gg (read 2026-12-24) are now the source for races and how each spell is learned: `tools/data/forever_abilities.txt`, our own list of name, first level and source (no page text), imported into Learn.lua as `races`, `how`, `howRace` (one race learns it another way: Undead Paladins' Holy Light and Redemption by quest) and `from` (the pages give a later first level: Ferocious Bite at 32, not 24). Label guide. Race-only spells are on the Priest and Paladin pages only.
+- The pages give no spell IDs, so IDs and rank levels stay WoWSims' (label sim).
+- A spell the pages don't list is never shown as due. A spell from another game version's ID range (40,000 to 999,999, below Forever's own 1,000,000+) that the pages and talents don't list is left out of Learn.lua: 18 spells, Shadowfiend among them. Spells the pages list keep their ranks, even in that range (Victory Rush, Frostfire Bolt, Fire Nova): Forever uses those IDs.
+- A spell known from the start (Lesser Heal, Smite) has its later ranks at the trainer, so only rank 1 is skipped.
+- D-038 changes what two D-037 tests expected, by the user's decision: quest spells left Ready now, and after a class trainer visit Ready now no longer adds spell-list rows.
+- Audit: the ideal-rotation note (D-019) also said "from your class trainer" for every spell, and could name another race's spell (a Dwarf Shadow Priest could be told to learn Shadowguard, Dark Sacrifice or Starshards). It now says "from a quest" or "from a book" and skips spells the player's race can't have.

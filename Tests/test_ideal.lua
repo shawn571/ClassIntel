@@ -34,7 +34,7 @@ local function treeIndex(class, key)
 end
 local WAND_IN_SLOT = { 2, 19 }      -- D-022: these characters carry a wand unless a test says otherwise
 -- a character: `filler` points in the spec's tree, plus the named talents (bought or not), and a book
-local function char(class, key, level, bought, unbought, bookNames, filler)
+local function char(class, key, level, bought, unbought, bookNames, filler, race)
   local L, names, tal = LEARN[class], {}, {}
   local tree = treeIndex(class, key)
   local node = 0
@@ -54,7 +54,7 @@ local function char(class, key, level, bought, unbought, bookNames, filler)
   local book = {}
   for i, n in ipairs(bookNames or {}) do book[#book + 1] = { 70000 + i, n, 1, false, '', LOC[class] } end
   return session({ class = class, classLoc = LOC[class], level = level, groups = groups(class), talents = tal,
-    names = names, book = book, ranged = WAND_IN_SLOT })
+    names = names, book = book, ranged = WAND_IN_SLOT, race = race and { race, race, 1 } })
 end
 -- every spell a spec's steps name (a full book at 60)
 local function allSpells(class, key)
@@ -482,5 +482,50 @@ T.describe('D-024: Flame Shock and Earth Shock share a cooldown', function()
     play(W, CI)
     T.truthy(has(steps(CI), 'Pull with Flame Shock')); T.truthy(has(steps(CI), 'save it to stop each spell'))
     T.isnil(BASE.Data.LEARN.SHAMAN.long['Flame Shock'] and BASE.Data.LEARN.SHAMAN.long['Flame Shock'].pays)
+  end)
+end)
+
+T.describe('ClassIntel D-038: the note says how a spell is learned, and never names another race\'s spell', function()
+  T.it('a quest spell (Warrior Sunder Armor, Druid Bear Form) is "from a quest", never "from your class trainer"', function()
+    local _, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', level = 12 })
+    T.eq((CI.Ideal.How('WARRIOR', 'Sunder Armor')), 'quest')
+    T.eq((CI.Ideal.How('DRUID', 'Bear Form')), 'quest')
+    T.eq((CI.Ideal.How('WARRIOR', 'Rend')), 'trainer')
+    local txt = CI.Ideal.Text({ { kind = 'spell', name = 'Sunder Armor', now = true, level = 10, how = 'quest', source = 'guide' } })
+    T.eq(txt, 'Get Sunder Armor from a quest (available now).')
+    local tip = CI.Ideal.Tip({ { kind = 'spell', name = 'Sunder Armor', now = true, level = 10, how = 'quest', source = 'guide' } }, 'WARRIOR')
+    local all = {}
+    for _, l in ipairs(tip) do all[#all + 1] = l.text end
+    all = table.concat(all, ' / ')
+    T.truthy(all:find('from a quest', 1, true), all); T.falsy(all:find('class trainer, from', 1, true), all)
+    T.truthy(all:find('Source: guide', 1, true), all)
+  end)
+  T.it('another race\'s spell can\'t be had: a Human Priest never gets Desperate Prayer; a Dwarf does, from a quest', function()
+    local _, CI = session({ class = 'PRIEST', classLoc = 'Priest', level = 12, race = { 'Human', 'Human', 1 } })
+    local how, ok = CI.Ideal.How('PRIEST', 'Desperate Prayer')
+    T.eq(how, 'quest'); T.falsy(ok)
+    local _, CI2 = session({ class = 'PRIEST', classLoc = 'Priest', level = 12, race = { 'Dwarf', 'Dwarf', 3 } })
+    local how2, ok2 = CI2.Ideal.How('PRIEST', 'Desperate Prayer')
+    T.eq(how2, 'quest'); T.truthy(ok2)
+    local _, CI3 = session({ class = 'PALADIN', classLoc = 'Paladin', level = 12, race = { 'Undead', 'Scourge', 5 } })
+    T.eq((CI3.Ideal.How('PALADIN', 'Redemption')), 'quest')
+  end)
+end)
+
+T.describe('ClassIntel D-038: a Shadow Priest\'s note through the real page', function()
+  local RACE = { 'Shadowguard', 'Dark Sacrifice', 'Starshards' }
+  local function note(race, drop)
+    local book = minus(allSpells('PRIEST', 'shadow'), drop)
+    local W, CI = char('PRIEST', 'shadow', 30, {}, {}, book, 20, race)
+    local PP = play(W, CI)
+    return PP.ideal.text or ''
+  end
+  T.it('a Dwarf missing the Troll, Undead and Night Elf spells gets no note naming them', function()
+    local txt = note('Dwarf', RACE)
+    for _, n in ipairs(RACE) do T.falsy(txt:find(n, 1, true), txt) end
+  end)
+  T.it('a Troll missing Shadowguard is told to get it from a quest, not the class trainer', function()
+    local txt = note('Troll', { 'Shadowguard' })
+    T.truthy(txt:find('Get Shadowguard from a quest', 1, true), txt)
   end)
 end)

@@ -26,6 +26,8 @@ WoWSims Forever's licence notice: MIT License, Copyright (c) 2022 wowsims team. 
 
 ## Guides (facts only, our own words, linked)
 
+warcraft.wiki.gg's WoW Forever ability pages (warcraft.wiki.gg/wiki/<Class>_abilities_(Forever), the nine classes, read 2026-12-24; D-038): facts only, our own list of each ability's name, first level and how it is learned (trainer, from the start, quest, book or other, and the races that get it), in `tools/data/forever_abilities.txt`, imported into `ClassIntel/Data/Learn.lua` (`races`, `how`, `howRace`, `from`) by `tools/import_learn.py`. No page text copied. Label guide. WoWSims' race table (D-037) is replaced by these pages.
+
 Mobalytics, Method, Warcraft Tavern, Icy Veins: no text copied. M3 (2026-12-19) uses Method's and Warcraft Tavern's WoW Forever Paladin leveling guides (Data/PaladinPlay.lua names each); Icy Veins and Mobalytics refused automated reads (HTTP 403), so nothing comes from them yet.
 
 **Not copied:** VendorIntel (shawn571/VendorIntel, same author) is GPL-3.0. Only its What's new note's layout idea is followed by the welcome (a header, a footer with Close, the height fitted to the text); no code, text or data is taken (D-008).

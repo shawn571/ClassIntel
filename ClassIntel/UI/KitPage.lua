@@ -48,6 +48,19 @@ KP.SpellText = spellText
 
 --- The Trainer section (D-012): { kind = 'trainerHead' }, { kind = 'trainerSub', text }, { kind = 'train', r, ready }
 --- and { kind = 'trainerNote', text } lines.
+-- D-038: spells learned from a quest, a book or elsewhere, each group under its own heading, never under Ready now
+local function elsewhere(out, l)
+  for _, how in ipairs({ 'quest', 'book', 'other' }) do
+    local first = true
+    for _, r in ipairs(l.elsewhere or {}) do
+      if r.how == how then
+        if first then out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_FROM[how] }; first = false end
+        out[#out + 1] = { kind = 'train', r = r }
+      end
+    end
+  end
+end
+
 function KP.TrainerLines(player)
   local l = Tr.Lists(player)
   local out = { { kind = 'trainerHead' } }
@@ -58,14 +71,16 @@ function KP.TrainerLines(player)
       for _, r in ipairs(l.ready) do out[#out + 1] = { kind = 'train', r = r, ready = true } end
     end
     out[#out + 1] = { kind = 'trainerNote', text = #l.ready > 0 and L.TRAINER_VISIT_CHECK or L.TRAINER_VISIT }
+    elsewhere(out, l)
     return out, l
   end
   -- D-013 nit 2: nothing to learn now and nothing on the list: one line, the heading with its note
-  if not l.changed and #l.ready == 0 and #l.soon == 0 then out[1].note = L.TRAINER_NOTHING; return out, l end
+  if not l.changed and #l.ready == 0 and #l.soon == 0 and #(l.elsewhere or {}) == 0 then out[1].note = L.TRAINER_NOTHING; return out, l end
   out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_READY }
   if l.changed then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_CHANGED }
   elseif #l.ready == 0 then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_NOTHING_READY } end
   for _, r in ipairs(l.ready) do out[#out + 1] = { kind = 'train', r = r, ready = true } end
+  elsewhere(out, l)
   out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_SOON }
   if #l.soon == 0 then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_NOTHING_SOON } end
   for _, r in ipairs(l.soon) do out[#out + 1] = { kind = 'train', r = r } end
@@ -118,10 +133,12 @@ end
 local function trainTip(owner, item)
   local r = item.r
   local data = r.src == 'sim'                                   -- D-037: from Data/Learn.lua, not the trainer
-  local lines = { { text = spellText(r) },
-    { text = data and string.format(L.TRAINER_TIP_DATA, r.level) or (item.ready and L.TRAINER_TIP_READY or string.format(L.TRAINER_TIP_SOON, r.level)),
-      r = 0.65, g = 0.66, b = 1 },
-    { text = string.format(L.KIT_TIP_SOURCE, data and Gl.SOURCES.sim or Gl.SOURCES.game), r = 0.6, g = 0.61, b = 0.65 } }
+  local text
+  if r.how and r.how ~= 'trainer' then text = string.format(L.TRAINER_TIP_FROM[r.how], r.level)   -- D-038
+  elseif data then text = string.format(L.TRAINER_TIP_DATA, r.level)
+  else text = item.ready and L.TRAINER_TIP_READY or string.format(L.TRAINER_TIP_SOON, r.level) end
+  local lines = { { text = spellText(r) }, { text = text, r = 0.65, g = 0.66, b = 1 },
+    { text = string.format(L.KIT_TIP_SOURCE, Gl.SOURCES[r.src or 'game']), r = 0.6, g = 0.61, b = 0.65 } }
   if not G.SpellTooltip(owner, r.spell, lines) then UI.Tooltip(owner, lines, 'cursor') end
 end
 
@@ -354,7 +371,7 @@ function KP.DrawRows()
         r.name:SetWidth(KP.COL.nameW); r.name:SetText(spellText(t))
         r.line:SetWidth(KP.lineW); r.line:SetText(string.format(L.TRAINER_LEVEL, t.level))
         r.line:SetHeight(h - 6)
-        r.source:SetText('game')
+        r.source:SetText(t.src or 'game')                     -- D-038: the row's real source
         if r.icon and not UI.GameIcon(r.icon, t.icon) then r.icon:Hide() end
       elseif k == 'trainerNote' then
         r.note:SetWidth(KP.noteW); r.note:SetText(item.text); r.note:SetHeight(h - 6)
