@@ -1,17 +1,35 @@
 # Session handoff
 
-Last updated: 2026-12-21.
+Last updated: 2026-12-24.
 
-- **Phase:** M3. D-033 (0.3.20-m3): Interface 16001, 16002; health formula in the sim (grid rerun); probe buffs, no-gear key, build info, E-25 Sunder/Expose debuff; fit_stats.py; Reports/D033_Report.md; waiting for the user's PTR test and fit output. No CurseForge release until the PTR test passes and 1.60.2 is live. D-032 (0.3.19-m3): the probe crash on secret stats fixed (NS.num, NS.diff, P.Num guards; secret records marked, never a base; E-24 secret log); Reports/D032_Report.md; waiting for the user's test. D-031 (0.3.18-m3): E-17 gear and armor fields; recorded health and the sanity grid; mob damage source checked (kept); Reports/D031_Report.md; waiting for the user's new E-17 records. D-030 (tools only, model d030-1): fight model gaps filled (hit table, cast heals, crowd control, debuffs, staggered arrival, potions as an option), Windfury with Stormstrike, Flurry and gear Strength (depends on gear, about 900-1,300 attack power at 50-60); Reports/D030_Report.md; waiting for the user's sanity run with --levelstats. D-029: band 2 (10-19) built, tools only (no add-on change, 0.3.17-m3 stays): talent search on one score, Sunder, pets, Bear Form, imbues, guide comparison, imbue sweep, threshold checks, `run_band.ps1 -All`; preliminary run here in Reports/Band2_D029_Report.md; waiting for the user's overnight run. D-028 fix 1 (results stamped with the model version; old results never read or resumed; steps 5-6 skipped when step 4 does not run; Reports/D028_Fix1_Report.md). D-028 (sim first; food and water from rows; travel and pull-size range; guide check and export to Data/BandSim.lua; movement model; probe E-23) sent as 0.3.17-m3 (Reports/D028_Report.md); band 1: no clear winner anywhere. Next: band 2 (talent search on one score, movement talents included). D-027 (D-026 approved with limits): part 1, the E-19 talent build per fight, bounded and tested, sent as 0.3.16-m3; part 2 (band 2 model and comparison) next. Community upload design-only until after a public release. D-025 follow-up (shared calibration, verdict wording, E-19 health and mana) sent as 0.3.15-m3; D-026 talent validation Phase 0 written (Talent_Validation_Phase0.md), waiting for approval. D-025 band model (tools/levelsim/bandsim.py, band 1 = levels 1-9, every class; run_band.ps1/.sh; Tests/test_bandsim.py) and E-19 schema 2 sent as 0.3.14-m3; waiting for the user's 1-9 leveling file to fit band 1. Next add-on part: the "when an enemy reaches you" step per ranged class (D-025). D-016 leveling sim fixes done (model v2, pause and resume, levelstats builder, check60, estimate; Reports/LevelSim_Fix1_Report.md); run on the user's PC, all steps ok (D-017); no full run until check60 is within 10% and E-19 has calibrated mob damage. Part 3 (Rogue, 0.3.3-m3) sent (D-018). D-019 (ideal rotation, E-19, E-20) sent as 0.3.4-m3; part 4 (Druid) sent as 0.3.5-m3; part 5 (Mage) sent as 0.3.6-m3; D-020 situations sent as 0.3.7-m3 (Core/Situation.lua, probe E-21); Druid and Mage situation review and part 6 (Warlock) sent as 0.3.8-m3; D-021 (fight length by class) and D-022 (wands, E-22) sent as 0.3.9-m3; part 7 (Hunter) sent as 0.3.10-m3 (D-023: build on without waiting for tests; fix results before the next part); part 8 (Priest) sent as 0.3.11-m3; part 9 (Shaman) sent as 0.3.12-m3: every class built; next the user's in-game results. The Ret level 60 gap waits for the user's word. D-014 part 2 (0.3.2-m3: Warrior My kit and How to play) sent; part 1 (0.3.1-m3: Paladin talent variants, Exorcism, E-18) in the user's test; Leveling sim Phase 0 docs and prototype written (Leveling_Sim_Phase0.md), waiting for the user's PC run. Before that: M3. M2 merged (PR #3, `345b552`, D-013). 0.3.0-m3 sent: How to play (WoWSims pin `784897e`, Method and Warcraft Tavern guide steps). **M4 not started. Talent plan queued, not started.** No alpha until M3 is tested.
-- **Approved:** D-001 .. D-037 (class order; grow our own leveling model; sim fixes before a full run). 0.2.2-alpha1 cut for private testers (D-010; A-8(f) skipped for it only); not merged to main.
-- **Pending the user:** M3 test (Reports/M3_Report.md); decide on merging the M2 PR; approve M3.
-- **Branches / PRs:** PR #1 and #2 merged. PR #3 merged. `claude/eloquent-pasteur-ijq1le` = M3 (from main `345b552`), PR to open.
-- **Installed versions:** the user's test 2 file (version per run in `v`); 0.3.0-m3 sent; ClassIntelCheck stays installed.
-- **Checks:** `lua5.1 Tests/run.lua` and `lua5.3 Tests/run.lua` (430 pass); `python3 -I Tests/test_fightlen.py`; `python3 -I tools/levelsim/fightlen.py <checkout> [--wand]`; `python3 -I Tests/test_import.py`; `python3 -I tools/levelsim/levelsim.py selftest`; `python3 -I Tests/test_levelsim.py` (35 checks); `python3 -I Tests/test_bandsim.py`; `python3 -I Tests/test_band2.py`; `python3 -I Tests/test_d030.py`; `python3 tools/import_wowsims.py <checkout> --check`; `python3 tools/build_package.py --check`; `python3 tools/build_package.py` (test package); `--release` for a release (refuses a -mN version).
-- **Open:** BiSIntel API (Q-02b) is a BiSIntel milestone, not started. WoWSims pin is chosen at M3 (newest commit).
-- **User's next step:** install, test, send the file.
+## Now
+- **Phase:** M3 (How to play, every class built; sim work alongside). Waiting for the user's in-game results of 0.3.23-m3. **Start nothing new until they arrive** (D-037).
+- **Installed (the user, 2026-12-24):** 0.3.23-m3 (`f5d047a`, sha256 `86ae00e5…201f98`) on live (`_forever_`) and the PTR (`_classic_beta_`, 1.60.2), checked file by file; the user rebuilt the same sha256 and ran 437 Lua tests. ClassIntelCheck stays installed.
+- **Tests underway (the user):** spells due before a trainer visit, weapon master window, class trainer, buying a spell, `/cicheck` on Priest 19 (cloth), Rogue 19 and Druid 11 (leather), fights (E-19), PTR load and pages. Steps: Reports/D037_Report.md.
+- **When the results come:** fix what fails (regression test, audit, a new version), then fit what the readings allow: leather armor (Rogue, Druid), the Priest +10 health / -60 mana offset (Priest 19, `fit_stats.py`).
 
-- D-034 (2026-12-21): WoWSims pin fd91935 (only Arms Cleave 30 rage changed; no step moves); armor from the user's E-17 record (mail 44 a level + 2 x Agility), model d034-1; `bandsim.py sanity --damage-side`; report Reports/D034_Report.md. No new package (0.3.20-m3 stays).
-- D-035 (2026-12-22): 0.3.21-m3 (pin text only in the add-on). Sim d035-1: weapon damage range 0.30, Lightning Shield by rank, Shaman Bolt way fixed; fingerprint, noise margin, sense checks, `bandsim.py pilot` (run_band step 3b), shipped ledger `ClassIntel_Docs/Release/shipped.json` (`build_package.py --record` when a zip is sent, `--diff OLD.zip`). LESSONS.md holds the rules and every miss. Report Reports/D035_Report.md.
-- D-036 (2026-12-23): 0.3.22-m3: E-19 fight list per class (`byClass.<C>.recent`), `Lv.Safe` error count (`leveling.errors`); sim d036-1 cloth = 74/11 from the Priest 11 record. Priest health +10 / mana -60 against the formula at 11 and 19: not fitted yet. Report Reports/D036_Report.md.
-- D-037 (2026-12-24): 0.3.23-m3: class-trainer check (`Tr.ClassSpell`), spells due from Learn.lua (`Tr.Due`, label sim, race table `LEARN.<C>.races` from WoWSims). Waiting for the user's in-game results; nothing new until then.
+## Branches and PRs
+- main `345b552` (M2). PR #1, #2, #3 merged.
+- `claude/eloquent-pasteur-ijq1le` = M3, open as **PR #4**, not merged; merges only on the user's word.
+
+## Versions
+- Every zip sent is in `ClassIntel_Docs/Release/shipped.json`; `tools/build_package.py` refuses a changed zip under a sent name (`--record` when a zip is sent, `--diff OLD.zip` for proof of what changed).
+- Last three: 0.3.21-m3 (D-035), 0.3.22-m3 (D-036), 0.3.23-m3 (D-037, includes D-036).
+- No CurseForge release until the PTR test passes and 1.60.2 is live (D-033). Only 0.2.2-alpha1 was cut (D-010).
+
+## Decisions
+D-001 .. D-037 in Decisions.md, with the user's words. Rules learned from misses: LESSONS.md (standing orders Part A item 9).
+
+## Open, not started
+- M4 (Role cards), M5 (gear), Talent plan Phase 0: queued.
+- The "when an enemy reaches you" step per ranged class (D-025).
+- Sim: the band fit's way of playing should come from E-19's recorded casts (TODO, D-036). No full band run until the pilot passes and E-19 calibrates enemy damage. The Ret level 60 gap waits for the user's word.
+- BiSIntel API (Q-02b): a BiSIntel milestone.
+
+## Checks
+- Lua: `lua5.1 Tests/run.lua` and `lua5.3 Tests/run.lua` (437 pass).
+- Python, each with `python3 -I -B`: `Tests/test_d030.py`, `test_d034.py`, `test_d035.py`, `test_d036.py`, `test_bandsim.py` (about 20 min), `test_band2.py` (about 10 min), `test_import.py`, `test_levelsim.py`, `test_fightlen.py`, `test_fitstats.py`, `test_build.py`.
+- Build: `python3 tools/build_package.py --check` (test package, both folders); `--release` for a release (refuses a `-mN` version).
+
+## History
+Per decision in Decisions.md, per package in Changelog.md, per part in Reports/. The previous long-form handoff is in git history (before this commit).
