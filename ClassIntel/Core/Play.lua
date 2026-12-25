@@ -28,6 +28,7 @@ local G = P.Game
 local Pl = {}
 CI.Play = Pl
 Pl.MAX = 7
+Pl.MAX_TAC = 3   -- D-041: at most 3 steps for one situation (Data/SituationSteps.lua), not counted in MAX
 Pl.mode = nil                 -- 'cat' | 'bear' (Feral's form buttons); nil = the first. Situations: Core/Situation.lua
 Pl.BIS_LEVEL = 60
 
@@ -281,15 +282,16 @@ function Pl.Build(m, mode)
   end
   if def and Id and Pl.showIdeal then
     out.showIdeal = true
-    local free = 0
+    local free, tacs = 0, 0
     for _, e in ipairs(Id.Steps(m, def, p.class, sp.key, stepMode, out.ideal, out.idealExtras)) do
       if #out.lines - free >= Pl.MAX then break end
       local st = e.step
-      if st.free then free = free + 1 end
-      out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide], missing = e.missing, note = st.noteKey and CI.L and CI.L[st.noteKey], wand = st.wand }
+      if st.tac then tacs = tacs + 1 end
+      if st.free or st.tac then free = free + 1 end
+      if not (st.tac and tacs > Pl.MAX_TAC) then out.lines[#out.lines + 1] = { tac = st.tac, text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide], missing = e.missing, note = st.noteKey and CI.L and CI.L[st.noteKey], wand = st.wand } end
     end
   else
-    local free = 0
+    local free, tacs = 0, 0
     local wandless = Pl.WAND_CLASSES[p.class] and G.HasWand() == false
     for _, st in ipairs(steps) do
       if #out.lines - free >= Pl.MAX then break end
@@ -297,10 +299,11 @@ function Pl.Build(m, mode)
       -- D-041 fix 5: no wand in the ranged slot (E-22 says so for sure): a step that uses one is left out; the
       -- note above the steps says to get one
       if text and st.wand and wandless then text = st.noWand; out.noWand = true end   -- noWand: Data/StepTexts.lua
+      if text and st.tac then tacs = tacs + 1; if tacs > Pl.MAX_TAC then text = false end end
       if text then
-        if st.free then free = free + 1 end
-        out.lines[#out.lines + 1] = { spells = st.spells, text = text, source = st.source, guide = st.guide and data.GUIDES[st.guide], note = st.noteKey and CI.L and CI.L[st.noteKey], wand = st.wand and not wandless or nil }
-      elseif Si and Si.SHORT[sit] and Si.Dropped(st, p.class) and Si.Of(st, p.class, true)[sit] then
+        if st.free or st.tac then free = free + 1 end
+        out.lines[#out.lines + 1] = { tac = st.tac, spells = st.spells, text = text, source = st.source, guide = st.guide and data.GUIDES[st.guide], note = st.noteKey and CI.L and CI.L[st.noteKey], wand = st.wand and not wandless or nil }
+      elseif text == nil and Si and Si.SHORT[sit] and Si.Dropped(st, p.class) and Si.Of(st, p.class, true)[sit] then
         -- D-020: a step the short fight leaves out (sim); named under the steps when the player could use it
         local alt = { spells = st.spells, vs = st.vs, minRank = st.minRank }
         if fits(alt, known, 'boss', out.variant or 'base', ctx) then out.dropped[#out.dropped + 1] = st.spells[1] end

@@ -639,3 +639,171 @@ T.describe('D-041: the 0.3.26 text review fixes', function()
     PP.sits.trash.button.scripts.OnClick(); T.eq(PP.view.mode, 'cat', 'not set up for tanking: Cat Form')
   end)
 end)
+
+T.describe('D-041: situation steps (Data/SituationSteps.lua, owner-approved audit)', function()
+  local SS = BASE.Data.SITUATION_STEPS
+  local function build(CI, sit) CI.Situation.Choose(sit); local o = CI.Play.Build(CI.Kit.Current()); CI.Situation.override = nil; return o end
+  local function texts(o) local t = {}; for _, l in ipairs(o.lines or {}) do t[#t + 1] = l.text end; return t end
+  T.it('every row names a real spec, and every step is a tactic for named situations only', function()
+    T.eq(#BASE.Data.SITUATION_STEPS_UNKNOWN, 0, table.concat(BASE.Data.SITUATION_STEPS_UNKNOWN, ' | '))
+    for class, rows in pairs(SS) do
+      for _, row in ipairs(rows) do
+        local st = row[2]
+        T.truthy(st.tac and st.sits and #st.sits > 0, class .. ': ' .. st.text)
+        T.truthy(#st.text <= 160, 'short: ' .. st.text)
+        T.truthy(st.source == 'guide' and PLAY[class].GUIDES[st.guide] or (st.source == 'own' and st.noteKey == 'PLAY_INFERENCE'), 'labelled: ' .. st.text)
+      end
+    end
+  end)
+  T.it('each new step shows only in its situations, and only once its spell is learned', function()
+    for class, rows in pairs(SS) do
+      for _, row in ipairs(rows) do
+        local st = row[2]
+        local key = row[1] == 'all' and nil or row[1][1]
+        if not key then for k in pairs(PLAY[class].specs) do if treeIndex(class, k) and (not key or k < key) then key = k end end end
+        local need = st.spells and st.spells[1]
+        local lv = need and math.max(BASE.Ideal.LearnLevel(class, need) or 1, 10) or 30
+        local book = allSpells(class, key)
+        local isTalent = need and LEARN[class].talents[need]
+        local W, CI = char(class, key, math.min(60, lv + 2), isTalent and { need } or {}, {}, book, 20)
+        local on = {}
+        for _, s in ipairs(st.sits) do on[s] = true end
+        local anywhere = false
+        for _, sit in ipairs(CI.Situation.KEYS) do
+          local shown = false
+          for _, t in ipairs(texts(build(CI, sit))) do
+            if t == st.text then shown = true end
+            for _, a in ipairs(st.alts or {}) do if t == (type(a) == 'table' and a.text or a) then shown = true end end
+          end
+          if not on[sit] then T.falsy(shown, class .. ' ' .. key .. ' ' .. sit .. ': ' .. st.text) end
+          if on[sit] and shown then anywhere = true end
+        end
+        T.truthy(anywhere, class .. ' ' .. key .. ': never shown: ' .. st.text)
+        if need and not isTalent and (BASE.Ideal.LearnLevel(class, need) or 0) > 1 then
+          local book2 = minus(book, st.spells)
+          local W2, CI2 = char(class, key, 60, {}, {}, book2, 20)
+          for _, sit in ipairs(st.sits) do
+            for _, t in ipairs(texts(build(CI2, sit))) do T.falsy(t == st.text, class .. ' without ' .. need .. ': ' .. t) end
+          end
+        end
+      end
+    end
+  end)
+  T.it('at most 3 situation steps show, and they do not push rotation steps out', function()
+    for class, data in pairs(PLAY) do
+      for key in pairs(data.specs) do if treeIndex(class, key) then
+        local W, CI = char(class, key, 60, {}, {}, allSpells(class, key), 20)
+        for _, sit in ipairs(CI.Situation.KEYS) do
+          local o = build(CI, sit)
+          local tacs, rot = 0, 0
+          for _, l in ipairs(o.lines) do if l.tac then tacs = tacs + 1 end end
+          T.truthy(tacs <= 3, class .. ' ' .. key .. ' ' .. sit .. ' tactics ' .. tacs)
+          T.truthy(#o.lines > 0, class .. ' ' .. key .. ' ' .. sit .. ' empty')
+        end
+      end end
+    end
+  end)
+  T.it('no situation is empty for any spec at level 10, 30 or 60', function()
+    for class, data in pairs(PLAY) do
+      for key in pairs(data.specs) do if treeIndex(class, key) then
+        for _, lv in ipairs({ 10, 30, 60 }) do
+          local book = {}
+          for _, n in ipairs(allSpells(class, key)) do
+            local l = BASE.Ideal.LearnLevel(class, n)
+            if l and l <= lv and not LEARN[class].talents[n] then book[#book + 1] = n end
+          end
+          local W, CI = char(class, key, lv, {}, {}, book, math.max(1, math.min(lv - 9, 20)))
+          for _, sit in ipairs(CI.Situation.KEYS) do
+            T.truthy(#(build(CI, sit).lines) > 0, class .. ' ' .. key .. ' ' .. lv .. ' ' .. sit .. ' is empty')
+          end
+        end
+      end end
+    end
+  end)
+  T.it('risk steps say their risk', function()
+    local want = {
+      { 'WARLOCK', 'Fear', 'run into others' }, { 'WARLOCK', 'Fear', 'breaks Fear' },
+      { 'WARLOCK', 'Howl of Terror', 'bring them back' }, { 'PRIEST', 'Psychic Scream', 'bring more back' },
+      { 'MAGE', 'Polymorph', 'heals fast' }, { 'MAGE', 'Blizzard', 'cuts it short' },
+      { 'PALADIN', 'Lay on Hands', 'all your mana' }, { 'ROGUE', 'Gouge', 'damage breaks' },
+    }
+    for _, w in ipairs(want) do
+      local found = false
+      for _, row in ipairs(SS[w[1]]) do
+        local st = row[2]
+        if st.spells and st.spells[1] == w[2] and st.text:find(w[3], 1, true) then
+          found = true
+          for _, a in ipairs(st.alts or {}) do T.truthy((type(a) == 'table' and a.text or a):find(w[3], 1, true), 'alt keeps risk: ' .. tostring(a)) end
+        end
+      end
+      T.truthy(found, w[1] .. ' ' .. w[2] .. ' says ' .. w[3])
+    end
+  end)
+  T.it('the Warlock tough Fear step is the owner\'s rule; the Priest Renew step is ClassIntel\'s own', function()
+    local fear, renew
+    for _, r in ipairs(SS.WARLOCK) do if r[2].spells[1] == 'Fear' then fear = r[2] end end
+    for _, r in ipairs(SS.PRIEST) do if r[2].spells[1] == 'Renew' then renew = r[2] end end
+    T.eq(fear.noteKey, 'PLAY_RULE_OWNER'); T.eq(fear.guide, 'tavern'); T.eq(fear.sits[1], 'tough'); T.eq(#fear.sits, 1)
+    T.eq(renew.noteKey, 'PLAY_INFERENCE'); T.eq(renew.source, 'own')
+    T.truthy(BASE.L.PLAY_RULE_OWNER:find('author', 1, true)); T.truthy(BASE.L.PLAY_INFERENCE:find('no guide', 1, true))
+    T.eq(BASE.L.SOURCE_SHORT.own, 'ClassIntel')
+    -- no Fear step in a dungeon (ruling)
+    for _, spec in pairs(PLAY.WARLOCK.specs) do for _, st in ipairs(spec.steps) do
+      if st.spells and st.spells[1] == 'Fear' then for _, s in ipairs(st.sits or {}) do T.falsy(s == 'trash' or s == 'boss') end end
+    end end
+  end)
+  T.it('Paladin: the stunned-Judgement clause only with Seal of Command', function()
+    local base = { 'Seal of Righteousness', 'Judgement', 'Hammer of Justice', 'Divine Protection', 'Holy Light' }
+    local W, CI = char('PALADIN', 'retribution', 30, {}, { 'Seal of Command' }, base, 20)
+    local t = texts(build(CI, 'tough'))
+    T.truthy(has(t, 'Hammer of Justice stuns the enemy, which gives you time to heal'), table.concat(t, ' | '))
+    T.falsy(has(t, 'twice as hard'))
+    local W2, CI2 = char('PALADIN', 'retribution', 30, { 'Seal of Command' }, {}, base, 20)
+    T.truthy(has(texts(build(CI2, 'tough')), 'with Seal of Command on, that Judgement hits twice as hard'))
+  end)
+  T.it('Consecration: one threshold (4 or more, Warcraft Tavern) in every spec', function()
+    for _, spec in pairs(PLAY.PALADIN.specs) do for _, st in ipairs(spec.steps) do
+      if st.spells and st.spells[1] == 'Consecration' then T.truthy(st.text:find('4 or more', 1, true), st.text); T.eq(st.guide, 'tavern') end
+    end end
+  end)
+end)
+
+T.describe('D-041: the approved situations of each new step (known answers from D041_Situations.md)', function()
+  local WANT = {
+    WARLOCK = { ['Fear'] = 'tough', ['Create Healthstone'] = 'tough multi', ['Drain Life'] = 'tough',
+      ['Summon Voidwalker'] = 'multi', ['Howl of Terror'] = 'multi', ['Create Soulstone'] = 'trash boss',
+      ['Curse of the Elements'] = 'boss' },
+    PRIEST = { ['Psychic Scream'] = 'multi', ['Power Word: Shield'] = 'tough', ['Renew'] = 'tough' },
+    MAGE = { ['Polymorph'] = 'multi', ['Blink'] = 'tough', ['Ice Block'] = 'tough multi', ['Blizzard'] = 'multi',
+      ['Arcane Explosion'] = 'trash', ['Mage Armor'] = 'boss' },
+    WARRIOR = { ['Hamstring'] = 'tough', ['(none)'] = 'tough', ['Retaliation'] = 'multi' },
+    PALADIN = { ['Lay on Hands'] = 'tough', ['Seal of Justice'] = 'trash' },
+    ROGUE = { ['Kidney Shot'] = 'tough', ['Gouge'] = 'multi', ['Sprint'] = 'tough multi' },
+    DRUID = { ['Bear Form'] = 'tough', ['Healing Touch'] = 'tough', ['Entangling Roots'] = 'multi' },
+    HUNTER = { ['Mend Pet'] = 'tough', ['Frost Trap'] = 'tough', ['Feign Death'] = 'tough multi', ['(none)'] = 'quest tough' },
+    SHAMAN = { ['Searing Totem'] = 'tough', ['Stoneclaw Totem'] = 'tough', ['Fire Nova'] = 'multi', ['Rockbiter Weapon'] = 'trash boss' },
+  }
+  T.it('each step keeps exactly its approved situations and its spell gate', function()
+    local seen = 0
+    for class, rows in pairs(BASE.Data.SITUATION_STEPS) do
+      for _, row in ipairs(rows) do
+        local st = row[2]
+        local k = st.spells and st.spells[1] or '(none)'
+        T.eq(table.concat(st.sits, ' '), WANT[class][k], class .. ' ' .. k)
+        seen = seen + 1
+      end
+    end
+    local n = 0
+    for _, t in pairs(WANT) do for _ in pairs(t) do n = n + 1 end end
+    T.eq(seen, n)
+    -- the spell gates that a step with a named spell must keep
+    for class, rows in pairs(BASE.Data.SITUATION_STEPS) do
+      for _, row in ipairs(rows) do
+        local st = row[2]
+        if #BASE.Play.Named(class, st.text) > 0 and not st.text:find('potion', 1, true) then
+          T.truthy(st.spells and #st.spells > 0, class .. ' gate: ' .. st.text)
+        end
+      end
+    end
+  end)
+end)

@@ -71,7 +71,6 @@ CI.Data.STEP_TEXTS = {
       { text = 'Pull with Smite from range, until you learn Mind Blast.', opt = { 'Mind Blast' } } } },
   },
   WARLOCK = {
-    ['Before you pull: Demon Skin (Demon Armor from 20) on, your demon out; send it in first.'] = { opt = { 'Demon Armor' } },
     ['In a dungeon: Demon Armor (Demon Skin before 20) on and your demon out. Let the tank pull and hit first, and slow down if an enemy turns on you.'] = { alts = {
       'In a dungeon: Demon Skin on and your demon out. Let the tank pull and hit first, and slow down if an enemy turns on you.' } },
     -- D-041 fix 5: with no wand in the ranged slot, the step's own fallback (its text: Shadow Bolt until you have a wand)

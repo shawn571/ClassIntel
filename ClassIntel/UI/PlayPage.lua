@@ -262,7 +262,7 @@ function PP.Draw()
       r.text:SetText(line.missing and (line.text .. ' ' .. L.PLAY_NOT_LEARNED) or line.text)
       local c = line.missing and T.C.dim or T.C.text
       r.text:SetTextColor(c[1], c[2], c[3], c[4] or 1)
-      r.source:SetText(line.source); r.button:Show()
+      r.source:SetText(L.SOURCE_SHORT[line.source] or line.source); r.button:Show()
     else r.button:Hide() end
   end
   local note

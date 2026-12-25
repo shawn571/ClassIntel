@@ -975,3 +975,18 @@ A) Situation audit, before 1.0.0, report first (no code yet). Write ClassIntel_D
 B) Hunter pet skills, design only, after 1.0.0. Write ClassIntel_Docs/Reports/D042_PetSkills_Plan.md: how pet skills are learned on Forever (primary source; don't assume Classic), what the API can read (pet family, known skills and ranks, training points; propose a probe if unknown), a data source for which beasts teach which skill rank and where, with a license that fits a public MIT repo (not Questie's GPL data). Rules: never suggest rares, elites or quest beasts; beast level at or below the player's; prefer the current zone, then same-continent zones in level range, then the faction's side; skip true distance for now. Display only. Include effort, test plan and open questions. No code until approved."
 
 Claude, within: fix 2's cause was not the ID filter: Ferocious Bite's Forever first level is 32 (the Forever pages; WoWSims has a rank row at 24), and the ideal note read the rank row while Ready now used the pages. 0.3.26 is built as a test package now; the situation changes wait for approval and go into the next build with these fixes.
+
+## D-041 rulings (2026-12-25): situation steps approved; build 0.3.27
+
+The user's words: "0.3.26 installed on live and PTR (all 12 changed files verified byte-for-byte; sha256 aa981dd1…6e197b matches my rebuild; 464/464 tests). Not testing it in game: the D-041 steps change How to play for every class, so I'll run one nine-class text review on the combined build.
+D-041 rulings:
+- Approved as proposed, with these changes:
+- Warlock single tough enemy Fear + damage over time: keep it, with both warnings (it can run into others; a big hit breaks Fear). It's my requirement, so label it as the owner's rule plus [WT], not as an inference.
+- Fear in a dungeon group: leave it out.
+- Priest Renew on a tough enemy: keep it, labelled as a ClassIntel inference.
+- Paladin: reword. It's Judgement of Command that hits a stunned enemy harder, not the Seal. Check it against Forever's data first, and drop the clause if it isn't so.
+- Consecration: one threshold across specs (pick from the guide and say which).
+Build D-041 together with the 0.3.26 fixes as 0.3.27, tests as in your section 4, then report. Don't merge.
+D-042: approved as a plan for after 1.0.0. Ruling on Q6: the player's own faction zones plus contested zones; never the other faction's zones. No code until 1.0.0 is out."
+
+Claude, within: Judgement of Command's double damage on a stunned enemy is confirmed in WoWSims Forever (sim/paladin/seal_of_command.go at fd91935; the game halves it otherwise), so the clause stays, gated on the Seal of Command talent. Consecration threshold: Warcraft Tavern's "about 4", written "4 or more", in Retribution and Protection.

@@ -44,6 +44,7 @@ Owner requirements. Test id = `Tests/<file>#<text in it>`; checked by `tools/che
 | N-10 | Spells limited by target type say so (Exorcism: Undead or Demons) | `Tests/test_play.lua#Exorcism` |
 | N-12 | A step's text names only spells the player has (a short form, else hidden); no wand: wand steps left out; a shown spell is never "left out" | `Tests/test_ideal.lua#fix 1, every class and spec at 60: take away any one spell` |
 | N-13 | Druid with tanking talents: Dungeon trash and boss open in Bear Form | `Tests/test_ideal.lua#opens the dungeon situations in Bear Form` |
+| N-14 | Situation steps: only in their approved situations, at most 3, risks said, labelled guide, the owner's rule or ClassIntel's own | `Tests/test_ideal.lua#each step keeps exactly its approved situations and its spell gate` |
 | N-11 | At 60 with BiSIntel: only an "Open BiSIntel" button; own list only when it is missing | `Tests/test_play.lua#BiSIntel` |
 | R-1 | Roles page (tank or heal as class/spec, off-specs: you have / the real spec also has / 2-3 tips) | not built; hidden (`ready = false`) |
 | G-1 | Gear page (weapon DPS and main stat first, Stamina and Spirit for downtime; hit a little; hands over to BiSIntel at 60) | not built; hidden |

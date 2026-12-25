@@ -39,8 +39,11 @@ local EXORCISM = 'Exorcism when the enemy is Undead or a Demon and it is ready.'
 -- stops all damage for a few seconds and Hammer of Justice stuns to give time to heal (Method); Righteous Fury
 -- raises the threat you cause (Method); Blessing or Seal of Wisdom for mana, and Lay on Hands, a full heal that uses
 -- all your mana (Warcraft Tavern). Neither guide says how to pull or when to wait for the tank.
-local TOUGH = guide('method', { 'Divine Protection' }, 'Tough fight: when your health gets low, Divine Protection. Nothing can hurt you for a few seconds.', { 'tough' })
-local HOJ = guide('method', { 'Hammer of Justice' }, 'Tough fight: Hammer of Justice stuns the enemy, which gives you time to heal.', { 'tough' })
+local TOUGH = guide('tavern', { 'Divine Protection' }, 'Tough fight: when your health gets low, Divine Protection (nothing can hurt you for a few seconds), then heal yourself with Holy Light.', { 'tough' })
+-- D-041: Judgement of Command (the Judgement of Seal of Command) deals twice the damage to a stunned enemy
+-- (WoWSims Forever sim/paladin/seal_of_command.go at fd91935: the game halves it on an enemy not stunned).
+local HOJ = guide('tavern', { 'Hammer of Justice' }, 'Tough fight: Hammer of Justice to stun the enemy, then Judgement while it is stunned: with Seal of Command on, that Judgement hits twice as hard.', { 'tough' })
+HOJ.alts = { 'Tough fight: Hammer of Justice stuns the enemy, which gives you time to heal.' }
 local WATER = guide('tavern', nil, 'Carry water. Between fights, sit and drink when your mana runs low.')
 
 CI.Data.PLAY.PALADIN = {
@@ -67,7 +70,7 @@ CI.Data.PLAY.PALADIN = {
         sim({ 'Judgement' }, 'Judgement whenever it is ready. Your Seal stays on.'),
         sim({ 'Hammer of Wrath' }, 'Hammer of Wrath when the enemy is nearly dead (it only works then).'),
         sim({ 'Holy Strike' }, 'Holy Strike whenever it is ready.'),
-        sim({ 'Consecration' }, 'Consecration when two or more enemies are around you. It costs a lot of mana.', 'multi'),
+        guide('tavern', { 'Consecration' }, 'Consecration when 4 or more enemies are around you. It costs a lot of mana.', 'multi'),   -- D-041: one threshold, Warcraft Tavern's "about 4"
         sim({ 'Exorcism' }, EXORCISM),
         WATER,
       },
@@ -94,7 +97,7 @@ CI.Data.PLAY.PALADIN = {
         guide('method', { 'Righteous Fury' }, 'In a dungeon you tank: keep Righteous Fury on, so the enemies attack you and not your group.', { 'trash', 'boss' }),
         TOUGH, HOJ,
         guide('tavern', { 'Seal of Fury' }, 'Keep Seal of Fury on. Its Judgement makes the enemy attack you.'),
-        guide('tavern', { 'Consecration' }, 'Gather the enemies around you (about 4), then Consecration.', 'multi'),
+        guide('tavern', { 'Consecration' }, 'Gather 4 or more enemies around you, then Consecration.', 'multi'),
         sim({ 'Judgement' }, 'Judgement whenever it is ready. Your Seal stays on.'),
         sim({ 'Swift Judgement' }, 'Swift Judgement whenever it is ready: a second Judgement with its own wait.'),
         sim({ 'Holy Shock' }, 'Holy Shock while your Consecration is on the enemy (Consecrated Ground makes it hit harder then).', nil, { cg = true }),

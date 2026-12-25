@@ -17,6 +17,8 @@ One row per mistake class. Add or widen a row in the same commit as the fix. Old
 | A tie or noise read as a winner (or rounding hides a bug) | twice the measured noise; finalists re-run; tie check counts casts | `Tests/test_d035.py#the BiSIntel lessons` |
 | A model detail wrong (rank by level, double cost, no damage range) | known-answer test per fix; sense checks and a 5% pilot before a run | `Tests/test_d035.py#the D-035 known answers` |
 | A step's text names more than its gate checks (any-of gate, all-of text) | every name in the text checked; short forms in Data/StepTexts.lua; drop-one-spell test over every spec | `Tests/test_ideal.lua#fix 1, every class and spec at 60: take away any one spell` |
+| A test reads its expected values from the data it checks (a wrong situation passed) | known-answer table in the test, not derived from the data | `Tests/test_ideal.lua#each step keeps exactly its approved situations and its spell gate` |
+| A loop over situations set state the code does not read (only Questing was tested) | assert the state the code reports (`out.sit`) | `Tests/test_ideal.lua#fix 1, every class and spec at 60: take away any one spell` |
 | Two readers of one fact disagree (learn level, trainer vs list) | one function per fact, used by every reader | `Tests/test_ideal.lua#Ferocious Bite is learned at 32` |
 | A spell's limit missed (target type, shared cooldown) | the step says the limit; creature-type sense check | `Tests/test_play.lua#Exorcism` |
 | "Unchanged" claimed without proof; a sent version changed | byte diff; shipped ledger refuses a different zip | `Tests/test_d035.py#the build refuses a different zip under a version that was sent` |

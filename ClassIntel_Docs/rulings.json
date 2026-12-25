@@ -426,6 +426,54 @@
    "ruling": "Hunter pet skills: design only, after 1.0.0; no code until approved",
    "kind": "manual",
    "test": "manual"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Situation steps from the approved audit, each only in its approved situations and from its spell's level",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#each step keeps exactly its approved situations and its spell gate"
+  },
+  {
+   "id": "D-041",
+   "ruling": "At most 3 situation steps show; they do not count toward the 7 steps",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#at most 3 situation steps show"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Risk steps say their risk (Fear, Howl of Terror, Psychic Scream, Polymorph, Blizzard, Lay on Hands, Gouge)",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#risk steps say their risk"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Warlock tough Fear plus damage over time: the owner's rule plus Warcraft Tavern; no Fear step in a dungeon; Priest Renew: ClassIntel's own step",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#the Warlock tough Fear step is the owner"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Paladin: the stunned Judgement of Command clause only with Seal of Command",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#the stunned-Judgement clause only with Seal of Command"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Consecration: one threshold, 4 or more (Warcraft Tavern), in every spec",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#one threshold (4 or more"
+  },
+  {
+   "id": "D-041",
+   "ruling": "No situation is empty for any spec at 10, 30 or 60",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#no situation is empty for any spec at level 10, 30 or 60"
+  },
+  {
+   "id": "D-042",
+   "ruling": "Pet skills: the player's own faction zones plus contested zones; never the other faction's zones",
+   "kind": "manual",
+   "test": "manual"
   }
  ]
 }

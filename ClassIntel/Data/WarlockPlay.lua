@@ -34,7 +34,8 @@ local function sim(spells, text, when, vs) local w, s = sits(when); return { spe
 local function guide(g, spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'guide', guide = g, when = w, sits = s, vs = vs } end
 local function set(...) local o = {}; for _, k in ipairs({ ... }) do o[k] = true end return o end
 
-local BUFF = guide('tavern', { 'Demon Armor', 'Demon Skin' }, 'Before you pull: Demon Skin (Demon Armor from 20) on, your demon out; send it in first.', { 'quest', 'tough', 'multi' })
+local BUFF = guide('tavern', { 'Demon Armor', 'Demon Skin' }, 'Before you pull: Demon Armor on, your demon out; send it in first.', { 'quest', 'tough', 'multi' })
+BUFF.alts = { 'Before you pull: Demon Skin on (Demon Armor from 20), your demon out; send it in first.' }   -- D-041
 -- D-021: in a dungeon, from Warcraft Tavern's threat guide (keep your threat below the tank's; slow down if needed)
 -- and its healing guide (the tank pulls). No guide we use covers Fear or Soulstone in a group: PLAY_GAP_WARLOCK.
 local GROUP = guide('threat', { 'Demon Armor', 'Demon Skin' }, 'In a dungeon: Demon Armor (Demon Skin before 20) on and your demon out. Let the tank pull and hit first, and slow down if an enemy turns on you.', { 'trash', 'boss' })
@@ -45,7 +46,7 @@ local WAND = guide('method', nil, 'Once your damage over time spells are on: fin
 WAND.wand = true      -- D-022: a wand step (the note says so when the ranged slot holds no wand)
 local WANDSTART = guide('tavern', { 'Shadow Bolt' }, 'Shadow Bolt until it dies, or your wand once you have one.')
 WANDSTART.wand = true
-local FEAR = guide('tavern', { 'Fear' }, 'If a second enemy comes: Fear it, put your damage over time on it, and finish the first.', { 'multi' })
+local FEAR = guide('tavern', { 'Fear' }, 'If a second enemy comes: Fear it, put your damage over time on it, and finish the first. Watch where it runs: it can bring more back.', { 'multi' })
 local REST = guide('tavern', { 'Life Tap' }, 'Between fights: Life Tap for mana, then eat to get your health back.', 'solo')
 local DOOM = sim({ 'Bane of Doom' }, 'On an enemy that will live a minute or more, like a boss: Bane of Doom.')
 local CORR = sim({ 'Corruption' }, 'Corruption on each enemy that will live a while.')
@@ -54,7 +55,6 @@ AGONY.keep = { 'method', 'tavern' }   -- D-021 point 2: both guides put it on ev
 local TAP = sim({ 'Life Tap' }, 'When your mana is low and your health high: Life Tap.')
 local HELL = sim({ 'Hellfire' }, 'With three or more enemies close around you: Hellfire (it burns you too).', 'multi')
 local LEVEL60 = 'a level 60 item the list uses before the pull or in a long fight; gear, not a leveling step'
-local DEATHCOIL = 'the level 60 list casts it only in the last second of a fight for its damage; leveling, the guides keep it to stop an enemy (My kit)'
 
 CI.Data.PLAY.WARLOCK = {
   GUIDES = {
@@ -62,7 +62,7 @@ CI.Data.PLAY.WARLOCK = {
     tavern = { name = 'Warcraft Tavern', url = 'warcrafttavern.com/forever/guides/warlock-leveling' },
     threat = { name = 'Warcraft Tavern threat guide', url = 'warcrafttavern.com/wow-classic/guides/threat-guide-reference-table', group = true },
   },
-  gaps = { 'Fear', 'Soulstone' },     -- D-021: group advice no guide we use gives (PLAY_GAP_WARLOCK)
+  gaps = { 'Fear' },     -- D-021: group advice no guide we use gives (PLAY_GAP_WARLOCK)
   starter = {
     guide('method', { 'Demon Skin', 'Summon Imp' }, 'Before you pull: Demon Skin on, and your Imp out.'),
     PET,
@@ -102,7 +102,6 @@ CI.Data.PLAY.WARLOCK = {
       },
       skip = {
         ['Amplify Curse'] = 'a cooldown the list uses right before Bane of Agony; the Bane of Agony step names it',
-        ['Death Coil'] = DEATHCOIL,
       },
     },
     demonology = {
@@ -132,7 +131,6 @@ CI.Data.PLAY.WARLOCK = {
         gearItems = LEVEL60,
       },
       skip = {
-        ['Death Coil'] = DEATHCOIL,
       },
     },
     destruction = {
@@ -159,7 +157,6 @@ CI.Data.PLAY.WARLOCK = {
         ['Soul Fire'] = 'the list opens with this slow cast, which uses a Soul Shard; leveling, keep your shards for your demons and Healthstones (guide)',
         ['Amplify Curse'] = 'a cooldown the list uses right before Bane of Agony; the Bane of Agony step names it',
         ['Searing Pain'] = 'the level 60 list casts it only in the last second of a fight; leveling, Shadow Bolt or Incinerate does that job',
-        ['Death Coil'] = DEATHCOIL,
       },
     },
   },

@@ -68,6 +68,8 @@ T.describe('M3: the imported WoWSims lists and our steps agree', function()
           end
           if opener then idx = nil end                                  -- an opener step may come first
           if idx then T.truthy(idx > last or (st.vs and idx == last), key .. ': out of order: ' .. st.text); last = idx end
+        elseif st.source == 'own' then                                 -- D-041 ruling: ClassIntel's own step, said so
+          T.eq(st.noteKey, 'PLAY_INFERENCE', 'own step marked: ' .. st.text)
         else
           T.eq(st.source, 'guide'); T.truthy(G[st.guide], 'guide named: ' .. st.text)
         end
@@ -110,7 +112,7 @@ T.describe('M3: How to play right now', function()
     local W, CI = session({ book = book({ 'Seal of Righteousness', 'Judgement', 'Consecration' }) })
     W:slash('/classintel', 'play')
     CI.PlayPage.sits.multi.button.scripts.OnClick()
-    T.truthy(has(steps(CI), 'Consecration when two or more enemies'))
+    T.truthy(has(steps(CI), 'Consecration when 4 or more enemies'))
     T.truthy(CI.PlayPage.sits.multi.on)
     CI.PlayPage.sits.quest.button.scripts.OnClick()
     T.falsy(has(steps(CI), 'Consecration'))
@@ -190,7 +192,7 @@ T.describe('M3: How to play right now', function()
     local s = steps(CI)
     T.truthy(s[2]:find('Seal of Fury', 1, true)); T.truthy(has(s, 'Holy Shield')); T.falsy(has(s, 'Gather'))
     CI.PlayPage.sits.multi.button.scripts.OnClick()
-    T.truthy(steps(CI)[3]:find('Gather the enemies', 1, true))
+    T.truthy(has(steps(CI), 'Gather 4 or more enemies'))
   end)
   T.it('a class with no play data: one plain line, no steps, no toggle', function()
     local W, CI = session({ class = 'HUNTER', classLoc = 'Hunter', noData = 'HUNTER', level = 13,

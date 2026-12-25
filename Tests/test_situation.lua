@@ -285,11 +285,12 @@ T.describe('D-021: Warlock in a dungeon: group advice from a named guide, and th
     T.truthy(g); T.eq(g.noteKey, 'PLAY_GAP_WARLOCK'); T.truthy(g.free)
     local of = Si.Of(g, 'WARLOCK')
     T.truthy(of.trash and of.boss); T.falsy(of.quest or of.tough or of.multi)
-    T.truthy(BASE.L.PLAY_GAP_WARLOCK:find('Fear', 1, true)); T.truthy(BASE.L.PLAY_GAP_WARLOCK:find('Soulstone', 1, true))
-    T.eq(W.gaps[1], 'Fear'); T.eq(W.gaps[2], 'Soulstone')
+    T.truthy(BASE.L.PLAY_GAP_WARLOCK:find('Fear', 1, true)); T.falsy(BASE.L.PLAY_GAP_WARLOCK:find('Soulstone', 1, true))
+    -- D-041 ruling: Soulstone now has a Warcraft Tavern step; Fear in a group stays out (a gap, said plainly)
+    T.eq(W.gaps[1], 'Fear'); T.eq(W.gaps[2], nil)
     for _, spec in pairs(W.specs) do
       for _, st in ipairs(spec.steps) do
-        T.falsy(st.spells and (st.spells[1] == 'Soulstone' or st.spells[1] == 'Create Soulstone') and st.sits and st.sits[1] == 'trash')
+        T.falsy(st.spells and st.spells[1] == 'Fear' and st.sits and (st.sits[1] == 'trash' or st.sits[1] == 'boss'))
       end
     end
   end)

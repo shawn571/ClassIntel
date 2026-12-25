@@ -45,7 +45,7 @@ Tests use a fake client stub for each call.
 ## 4. Rules the code enforces (each with a test)
 - Never suggest a rare, elite or quest beast.
 - The beast's level is at or below the player's.
-- Order: the current zone; then zones on the same continent in level range; then the faction's side. No true distance.
+- Zones: the player's own faction zones and contested zones only, never the other faction's (D-042 ruling). Order: the current zone; then zones on the same continent in level range. No true distance.
 - Show only abilities the pet's family can learn, and only ranks the pet doesn't have.
 - Display only. Our own words; labels: game for run-time reads, ClassIntel for the table.
 
@@ -68,4 +68,4 @@ Tests use a fake client stub for each call.
 3. Does the pet trainer list ranks the hunter hasn't learned yet? Answered by E-26.
 4. Can Beast Lore's tooltip be read? Answered by E-26.
 5. Is attack speed still listed as an ability (it was in the beta)?
-6. **Your ruling:** both faction sides, or only the player's? Neutral zones?
+6. Answered (D-042 ruling): the player's own faction zones plus contested zones; never the other faction's zones.

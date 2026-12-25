@@ -139,7 +139,6 @@ CI.Data.PLAY.MAGE = {
       },
       skip = {
         ['Cold Snap'] = 'the level 60 list uses it to make Cone of Cold ready again; leveling, the guides keep it for Ice Block or Frost Nova (My kit)',
-        ['Blink'] = 'the level 60 list blinks before the pull to move into place; leveling, you pull from where you stand',
       },
     },
   },

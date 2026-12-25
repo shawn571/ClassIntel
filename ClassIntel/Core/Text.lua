@@ -135,7 +135,9 @@ L.PLAY_TIP_SIM = 'This step is in the WoWSims level 60 list for your spec. The w
 L.PLAY_TIP_GUIDE = 'A leveling change, from %s (%s). The words are ours.'
 L.PLAY_TIP_GUIDE_GROUP = 'Group advice, from %s (%s). The words are ours.'
 -- D-021: group advice no guide we use gives yet; said in the step's tooltip, not guessed
-L.PLAY_GAP_WARLOCK = 'Not covered yet: when to Fear in a group, and who to Soulstone. No guide we use gives advice on these, so we say nothing rather than guess.'
+L.PLAY_GAP_WARLOCK = 'Not covered: when to Fear in a group. No guide we use gives advice on it, so we say nothing rather than guess.'
+L.PLAY_RULE_OWNER = 'ClassIntel\'s own rule, set by its author, with Warcraft Tavern\'s advice on Fear and its warnings.'
+L.PLAY_INFERENCE = 'ClassIntel\'s own step: no guide we use says when to do this.'
 
 -- the Trainer section at the top of My kit (D-012 UX change), and its line on Home
 L.TRAINER_HEAD = 'TRAINER'
@@ -202,8 +204,9 @@ L.SOURCES = {
   guide = 'guide: our short summary of what the leveling guides say. The game\'s own text comes first.',
   sim = 'sim: from WoWSims, a tool that tests rotations at level 60. The game\'s own text comes first.',
   list = "ClassIntel: ClassIntel's own spell list, until you visit your class trainer. After a visit, the trainer's own list is shown.",
+  own = "ClassIntel: ClassIntel's own step, where no guide we use says when to do it.",
 }
-L.SOURCE_SHORT = { list = 'ClassIntel' }      -- D-041 fix 6: the row's source column; other sources show their key
+L.SOURCE_SHORT = { list = 'ClassIntel', own = 'ClassIntel' }      -- D-041 fix 6: the row's source column; other sources show their key
 
 -- glossary words for every class (class words are in Data/<Class>.lua, `terms`)
 L.TERMS = {

@@ -153,10 +153,14 @@ local function footerText()
 end
 
 --- "Sources: game / sim" with only the sources the shown page uses (D-011 bug 6); '' for none.
-W.SOURCE_ORDER = { 'game', 'sim', 'guide', 'list' }
+W.SOURCE_ORDER = { 'game', 'sim', 'guide', 'list', 'own' }
 function W.SourcesText(set)
   local out = {}
-  for _, k in ipairs(W.SOURCE_ORDER) do if set and set[k] then out[#out + 1] = L.SOURCE_SHORT[k] or k end end
+  local had = {}
+  for _, k in ipairs(W.SOURCE_ORDER) do
+    local s = L.SOURCE_SHORT[k] or k
+    if set and set[k] and not had[s] then had[s] = true; out[#out + 1] = s end
+  end
   return #out > 0 and string.format(L.FOOTER_SOURCES, table.concat(out, ' / ')) or ''
 end
 
