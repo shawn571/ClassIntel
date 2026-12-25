@@ -10,3 +10,6 @@
 - 1.60.2: confirm Sunder Armor and Expose Armor share one debuff (E-25), then the Rogue step note.
 - Talent plan Phase 0 (clean room): queued, needs approval.
 - Community upload: design only until after a public release.
+
+- Not now (D-041): hover-only text for Revive and Call Bird of Prey; Warrior Tough enemy matching Questing.
+- After 1.0.0 (D-042): Hunter pet skills, per Reports/D042_PetSkills_Plan.md, once approved.
