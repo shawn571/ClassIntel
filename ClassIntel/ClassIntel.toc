@@ -1,7 +1,7 @@
-## Interface: 16001
+## Interface: 16001, 16002
 ## Title: ClassIntel
 ## Notes: What your class's abilities are for, in plain words.
-## Version: 0.2.4-m2
+## Version: 0.3.27
 ## SavedVariablesPerCharacter: ClassIntelCharDB
 
 Core/Text.lua
@@ -12,11 +12,38 @@ UI/Theme.lua
 Core/Store.lua
 Data/Specs.lua
 Data/Paladin.lua
+Data/PaladinPlay.lua
+Data/Warrior.lua
+Data/WarriorPlay.lua
+Data/Rogue.lua
+Data/RoguePlay.lua
+Data/Druid.lua
+Data/DruidPlay.lua
+Data/Mage.lua
+Data/MagePlay.lua
+Data/Warlock.lua
+Data/WarlockPlay.lua
+Data/Hunter.lua
+Data/HunterPlay.lua
+Data/Priest.lua
+Data/PriestPlay.lua
+Data/Shaman.lua
+Data/ShamanPlay.lua
+Data/StepTexts.lua
+Data/SituationSteps.lua
+Data/Learn.lua
+Data/Rotations.lua
+Data/BandSim.lua
 Core/Glossary.lua
 Core/Kit.lua
 Core/Trainer.lua
+Core/Situation.lua
+Core/Ideal.lua
+Core/Play.lua
 UI/Table.lua
 UI/Window.lua
 UI/KitPage.lua
+UI/PlayPage.lua
 UI/Home.lua
+UI/Review.lua
 Core/Boot.lua

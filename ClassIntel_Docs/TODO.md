@@ -1,14 +1,15 @@
-# TODO
+# TODO (next versions; one line each)
+- 1.0.0: text review on one character per class; PTR test of 0.3.25; owner approves merging PR #4.
+- Roles page (R-1) and Gear page (G-1): need approval to start.
+- Leveling sim: calibrate enemy damage and drink rates from E-19 per band; close the Ret level 60 gap (check60); then band 3+.
+- Sim: take each class's way of playing from E-19's recorded casts, not the fit.
+- Sim: the 25 s / 180 s WoWSims fight-length run needs WoWSims protos generated.
+- Guides: no named source yet for waiting for the tank, healer mana, pulling, Fear and Soulstone in groups.
+- Fit leather armor from readings with buffs separated out.
+- E-24: read when stats return secret (combat or form) and record it as an API fact.
+- 1.60.2: confirm Sunder Armor and Expose Armor share one debuff (E-25), then the Rogue step note.
+- Talent plan Phase 0 (clean room): queued, needs approval.
+- Community upload: design only until after a public release.
 
-## After the M2 fix 4 test (0.2.4-m2)
-- Read `mobLog` (saved, errors, secretAPI) and `mobs[n].secret`; record whether `issecretvalue` / `canaccessvalue` exist on Forever (D-012).
-- Read the E-16 chat lines at login and after /reload: if "not read" then a count, the login timing was the cause.
-- Trainer section and Home line on the Paladin 60, including a dual-spec switch; the Warrior's row count.
-- 0.2.3-alpha1 is not cut (D-012). The next alpha waits for a passing test and the A-8(f) review.
-- The user decides on merging the M2 PR. M3 not started.
-
-## Queued after M2 is approved (D-009 point 8)
-- Talent plan Phase 0, docs only, no code until approved: sources (game / sim / guide), clean-room process in two sessions (principles from guides; orders from principles plus game data), scope (Solo and Dungeon plan per spec, next point with a reason, "off plan" note; no auto-learn, no clicking, no stat weights), feasibility of a WoWSims fork against our own small model (effort, accuracy, upkeep, sessions; a recommendation), a Paladin Ret example. Never read Sharpie's builds or code. Base stats evidence: D-009 point 7.
-
-## Later
-- A class-table fallback for "Coming soon" (guide) needs a named source for Forever's levels (D-007).
+- Not now (D-041): hover-only text for Revive and Call Bird of Prey; Warrior Tough enemy matching Questing.
+- After 1.0.0 (D-042): Hunter pet skills, per Reports/D042_PetSkills_Plan.md, once approved.

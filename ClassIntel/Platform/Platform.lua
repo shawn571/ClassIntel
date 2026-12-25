@@ -18,7 +18,7 @@ CI = CI or {}
 local P = CI.Platform or {}
 CI.Platform = P
 
-P.VERSION = '0.2.4-m2'
+P.VERSION = '0.3.27'
 P.env = P.env or _G
 P.handlers = P.handlers or {}
 P.unexpected = P.unexpected or {}
@@ -33,6 +33,21 @@ function P.Call(name, ...)
   local r = packN(pcall(f, ...))
   if not r[1] then return nil end
   return unpack(r, 2, r.n)
+end
+
+--- A plain number from the game, or nil (D-032): a secret value never reaches ClassIntel's arithmetic.
+function P.Num(v)
+  if v == nil then return nil end
+  local e = P.env
+  if type(e.issecretvalue) == 'function' then
+    local ok, r = pcall(e.issecretvalue, v)
+    if ok and r then return nil end
+  end
+  if type(e.canaccessvalue) == 'function' then
+    local ok, r = pcall(e.canaccessvalue, v)
+    if ok and r == false then return nil end
+  end
+  return tonumber(v)
 end
 
 --- Calls P.env[tableName][fnName] under pcall.
@@ -109,7 +124,7 @@ function P.Player()
   local classLoc, class = P.Call('UnitClass', 'player')
   local level = P.Call('UnitLevel', 'player')
   local _, race = P.Call('UnitRace', 'player')
-  return { classLoc = classLoc, class = class, level = tonumber(level), race = race }
+  return { classLoc = classLoc, class = class, level = P.Num(level), race = race }
 end
 
 --- Runs fn after sec seconds (C_Timer.After). Returns false when the client has no timer (the caller runs it now).

@@ -38,8 +38,13 @@ local function text(parent, size, color, wrap)
   return fs
 end
 
---- The page to start on: My kit (How to play is filled in M3; then 10+ starts there).
-function H.StartPage() return 'kit' end
+--- The page to start on (FR-WELCOME-1): How to play from level 10 with a spec, else My kit.
+function H.StartPage(m)
+  m = m or H.model or K.Current()
+  local sp = m and m.spec or {}
+  if m and m.supported and sp.state == 'found' and W.Ready('play') then return 'play' end
+  return 'kit'
+end
 
 function H.Texts(m)
   local p, sp = m.player, m.spec
@@ -54,15 +59,20 @@ function H.Texts(m)
   else spec = L.WELCOME_UNREADABLE end
   if not m.supported then
     return { who = who, spec = spec, start = string.format(L.WELCOME_UNSUPPORTED, CI.Data.Supported()) .. ' '
-      .. L.WELCOME_UNSUPPORTED_KIT, lit = false }
+      .. L.WELCOME_UNSUPPORTED_KIT, lit = false, page = 'kit' }
   end
-  return { who = who, spec = spec, start = L.WELCOME_START, lit = true }
+  local page = H.StartPage(m)
+  return { who = who, spec = spec, start = page == 'play' and L.WELCOME_START_PLAY or L.WELCOME_START, lit = true, page = page }
 end
 
 --- The trainer line on Home (D-012 UX change), from the same lists as My kit's Trainer section.
 function H.TrainerText(player)
   local l = CI.Trainer.Lists(player)
-  if not l.has then return L.HOME_TRAINER_VISIT end
+  if not l.has then
+    if #l.ready == 1 then return L.HOME_TRAINER_ONE end                     -- D-037: due by our spell data
+    if #l.ready > 1 then return string.format(L.HOME_TRAINER_MANY, #l.ready) end
+    return L.HOME_TRAINER_VISIT
+  end
   if l.changed then return L.HOME_TRAINER_CHANGED end
   if #l.ready == 1 then return L.HOME_TRAINER_ONE end
   if #l.ready > 1 then return string.format(L.HOME_TRAINER_MANY, #l.ready) end
@@ -112,7 +122,6 @@ function H.Build(pane, head)
       H.pageLines[t.key] = text(pane, T.SIZE.small, C.soft)
     end
   end
-  H.startButton = H.pageButtons[H.StartPage()]
   H.hint = text(pane, T.SIZE.small, C.dim)
   H.hint:SetText(L.WELCOME_HINT)
   -- the first-run tick box: "Don't show this again"
@@ -203,8 +212,9 @@ function H.Draw()
   H.who:SetText(t.who)
   H.spec:SetText(t.spec)
   H.trainerText:SetText(H.TrainerText(m.player))
-  for key, line in pairs(H.pageLines) do line:SetText(key == 'kit' and t.start or L.PAGES[key].line) end
-  for key, o in pairs(H.pageButtons) do o.Set(key == H.StartPage() and t.lit == true) end
+  for key, line in pairs(H.pageLines) do line:SetText(key == t.page and t.start or L.PAGES[key].line) end
+  for key, o in pairs(H.pageButtons) do o.Set(key == t.page and t.lit == true) end
+  H.startButton = H.pageButtons[t.page]
   H.lit = t.lit == true
   H.SetTick(S.WelcomeSeen())
   H.Layout()

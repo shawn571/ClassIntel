@@ -13,14 +13,17 @@ and its own defaults otherwise). The build fails if a file has CR line endings (
 Usage (from the repository root):
   python3 tools/build_package.py           -> dist/ClassIntel_<milestone>_v<version>.zip (milestone from the version: 0.2.0-m2 -> M2)
   python3 tools/build_package.py --check   builds twice and fails unless both sha256 match
+  --diff OLD.zip   lists each file added, removed or changed against OLD.zip (byte proof)
+  --record         adds the built zip to ClassIntel_Docs/Release/shipped.json once it is sent; a listed name
+                   never builds to a different sha256 (D-035)
   python3 tools/build_package.py --release [--check]   the release zip (standing orders A-8, D-009):
       ClassIntel only (never ClassIntelCheck); fails if the version carries a milestone (-mN), if any shipped file
       names ClassIntelCheck or /cicheck, or if the release tests fail (Tests/run.lua test_release: banned words,
       every visible page ready, the welcome on a class with no data). Output: dist/ClassIntel_v<version>.zip.
-      Before any release the user sends one screenshot per screen on a supported and an unsupported class (A-8f).
+      Before any release the user's Claude chat reviews the pages' text that /cicheck saves (A-8f, D-039).
 """
 import re
-import hashlib, os, shutil, subprocess, sys, zipfile
+import hashlib, json, os, shutil, subprocess, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADDONS = ['ClassIntel', 'ClassIntelCheck']
@@ -30,18 +33,37 @@ def fail(msg):
     print('PACKAGE ERROR:', msg)
     sys.exit(1)
 
+# D-033: one TOC loads on live (1.60.1, 16001) and the 1.60.2 PTR (16002): "## Interface: 16001, 16002"
+NEEDED_INTERFACES = ('16001', '16002')
+
+def check_interface(addon, value):
+    """The Interface line is a comma-separated list of 5-digit numbers, with no repeats, holding every NEEDED one."""
+    parts = [p.strip() for p in value.split(',')]
+    if not parts or any(not (p.isdigit() and len(p) == 5) for p in parts):
+        fail('%s.toc: Interface must be 5-digit numbers separated by commas, not %r' % (addon, value.strip()))
+    if len(set(parts)) != len(parts):
+        fail('%s.toc: Interface lists a number twice: %r' % (addon, value.strip()))
+    missing = [n for n in NEEDED_INTERFACES if n not in parts]
+    if missing:
+        fail('%s.toc: Interface lacks %s' % (addon, ', '.join(missing)))
+    return parts
+
 def files_of(addon):
     folder = os.path.join(ROOT, addon)
     toc = os.path.join(folder, addon + '.toc')
-    listed, version = [], None
+    listed, version, interface = [], None, None
     for line in open(toc, encoding='ascii').read().splitlines():
         s = line.strip()
         if s.startswith('## Version:'):
             version = s.split(':', 1)[1].strip()
+        if s.startswith('## Interface:'):
+            interface = check_interface(addon, s.split(':', 1)[1])
         if s and not s.startswith('#'):
             if '\\' in s:
                 fail('backslash in TOC path: ' + s)
             listed.append(s)
+    if interface is None:
+        fail(addon + '.toc has no ## Interface line')
     shipped = [addon + '.toc', 'README.txt'] + listed
     for rel in shipped:
         path = os.path.join(folder, rel)
@@ -101,7 +123,25 @@ def main():
     else:
         out = os.path.join(ROOT, 'dist', 'ClassIntel_' + ('M' + ms.group(1) if ms else 'pkg') + '_v' + version + '.zip')
     entries = sorted((a + '/' + r, os.path.join(ROOT, a, r)) for a, r in allfiles)
-    digest = build(out, entries)
+    # D-035 (BiSIntel lesson 5): a version that was sent never changes. Build beside the old zip first, then refuse a
+    # different zip under a name in the shipped ledger, keeping the zip that was sent.
+    tmp = out + '.new'
+    digest = build(tmp, entries)
+    ledger = json.load(open(LEDGER)) if os.path.exists(LEDGER) else {'shipped': {}}
+    sent = ledger['shipped'].get(os.path.basename(out))
+    if sent and sent != digest:
+        os.remove(tmp)
+        fail('%s was sent as sha256 %s; these files give %s. A changed shipped file needs a new version in both TOCs '
+             '(see --diff for what changed).' % (os.path.basename(out), sent, digest))
+    os.replace(tmp, out)
+    if '--diff' in sys.argv:
+        old_zip = sys.argv[sys.argv.index('--diff') + 1]
+        for line in diff_zip(old_zip, out): print('diff:', line)
+    if '--record' in sys.argv:
+        ledger['shipped'][os.path.basename(out)] = digest
+        ledger['shipped'] = dict(sorted(ledger['shipped'].items()))
+        with open(LEDGER, 'w') as f: json.dump(ledger, f, indent=1); f.write('\n')
+        print('recorded as shipped:', os.path.basename(out), digest)
     if '--check' in sys.argv:
         again = build(out + '.check', entries)
         os.remove(out + '.check')
@@ -111,6 +151,18 @@ def main():
     print('built', os.path.relpath(out, ROOT), 'version', version, len(entries), 'files, sha256', digest)
     for name, path in entries:
         print('  ', hashlib.sha256(open(path, 'rb').read()).hexdigest()[:16], name)
+
+LEDGER = os.path.join(ROOT, 'ClassIntel_Docs', 'Release', 'shipped.json')
+
+def diff_zip(old_path, new_path):
+    """Byte proof of what changed between two zips: each file added, removed or different (sha256), or 'no change'."""
+    def files(p):
+        with zipfile.ZipFile(p) as z:
+            return {n: hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist()}
+    a, b = files(old_path), files(new_path)
+    out = ['added ' + n for n in sorted(set(b) - set(a))] + ['removed ' + n for n in sorted(set(a) - set(b))]
+    out += ['changed ' + n for n in sorted(set(a) & set(b)) if a[n] != b[n]]
+    return out or ['no change: every file is byte for byte the same']
 
 def build(out, entries):
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as z:

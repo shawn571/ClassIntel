@@ -1,0 +1,441 @@
+# How each class ability is learned on WoW Forever, one line per ability (or per race where it differs):
+#   Name | first level | T trainer, D known from the start, Q quest, B book or codex, O other (the page names a
+#   source without saying what kind) [ (Race) : the game's race file name; a spell whose every line has a race is
+#   only for those races ]
+# Facts read from warcraft.wiki.gg/wiki/<Class>_abilities_(Forever), 2026-12-24 (D-038; THIRD_PARTY.md). Our own
+# list of names, levels and sources, no page text. Talents are not listed (Data/Learn.lua has them from WoWSims).
+# Refresh: read the nine pages again and update this file, then run tools/import_learn.py.
+## PRIEST
+Power Word: Fortitude | 1 | T
+Power Word: Shield | 6 | T
+Confounding Flash | 10 | Q (Gnome)
+Starshards | 10 | O (NightElf)
+Inner Fire | 12 | T
+Dispel Magic | 18 | T
+Contingency Plan | 20 | Q (Gnome)
+Elune's Grace | 20 | Q (NightElf)
+Feedback | 20 | Q (Human)
+Shackle Undead | 20 | T
+Mana Burn | 24 | T
+Divine Spirit | 30 | T
+Levitate | 34 | T
+Prayer of Fortitude | 48 | B
+Prayer of Spirit | 60 | T
+Lesser Heal | 1 | D
+Smite | 1 | D
+Renew | 8 | T
+Desperate Prayer | 10 | Q (Dwarf)
+Divine Grace | 10 | Q (Human)
+Resurrection | 10 | T
+Cure Disease | 14 | T
+Heal | 16 | T
+Fear Ward | 20 | T
+Flash Heal | 20 | T
+Holy Fire | 20 | T
+Prayer of Healing | 30 | T
+Abolish Disease | 32 | T
+Shadow Word: Death | 32 | T
+Greater Heal | 40 | T
+Shadow Word: Pain | 4 | T
+Fade | 8 | T
+Hex of Weakness | 10 | Q (Troll)
+Mind Blast | 10 | T
+Touch of Weakness | 10 | Q (Scourge)
+Psychic Scream | 14 | T
+Dark Sacrifice | 20 | Q (Scourge)
+Devouring Plague | 20 | T
+Mind Soothe | 20 | T
+Shadowguard | 20 | Q (Troll)
+Mind Vision | 22 | T
+Mind Control | 30 | T
+Shadow Protection | 30 | T
+Prayer of Shadow Protection | 56 | B
+## WARRIOR
+Battle Stance | 1 | D
+Heroic Strike | 1 | D
+Charge | 4 | T
+Rend | 4 | T
+Thunder Clap | 6 | T
+Hamstring | 8 | T
+Overpower | 12 | T
+Tactical Mastery | 14 | T
+Mocking Blow | 16 | T
+Retaliation | 20 | T
+Victory Rush | 20 | T
+Battle Shout | 1 | T
+Demoralizing Shout | 14 | T
+Cleave | 20 | T
+Slam | 20 | T
+Intimidating Shout | 22 | T
+Execute | 24 | T
+Challenging Shout | 26 | T
+Berserker Rage | 30 | T
+Berserker Stance | 30 | Q
+Intercept | 30 | Q
+Whirlwind | 36 | T
+Pummel | 38 | T
+Recklessness | 50 | T
+Bloodrage | 10 | T
+Defensive Stance | 10 | Q
+Sunder Armor | 10 | Q
+Taunt | 10 | Q
+Shield Bash | 12 | T
+Revenge | 14 | T
+Shield Block | 16 | T
+Disarm | 18 | T
+Shield Wall | 28 | T
+Parry | 6 | T
+Dual Wield | 20 | T
+Plate Mail | 40 | T
+## PALADIN
+Holy Light | 1 | D
+Holy Light | 2 | Q (Scourge)
+Seal of Righteousness | 1 | D
+Purify | 8 | T
+Lay on Hands | 10 | T
+Redemption | 12 | O
+Redemption | 12 | Q (Scourge)
+Blessing of Wisdom | 14 | T
+Consecration | 20 | T
+Exorcism | 20 | T
+Flash of Light | 20 | T
+Sense Undead | 20 | O
+Turn Undead | 24 | T
+Seal of Light | 30 | T
+Seal of Wisdom | 38 | T
+Summon Warhorse | 40 | O
+Summon Warhorse | 40 | Q (Scourge)
+Cleanse | 42 | T
+Hammer of Wrath | 44 | T
+Holy Wrath | 50 | T
+Greater Blessing of Wisdom | 54 | T
+Summon Charger | 60 | Q
+Summon Forsaken Charger | 60 | Q (Scourge)
+Devotion Aura | 1 | T
+Divine Protection | 6 | T
+Hammer of Justice | 8 | T
+Blessing of Protection | 10 | T
+Righteous Fury | 10 | T
+Seal of Fury | 10 | T
+Blessing of Freedom | 18 | T
+Blessing of Kings | 20 | T
+Concentration Aura | 22 | T
+Seal of Justice | 22 | T
+Shadow Resistance Aura | 28 | T
+Divine Intervention | 30 | T
+Frost Resistance Aura | 32 | T
+Divine Shield | 34 | T
+Fire Resistance Aura | 36 | T
+Blessing of Sacrifice | 46 | T
+Greater Blessing of Kings | 60 | T
+Blessing of Might | 4 | T
+Judgement | 4 | T
+Holy Strike | 6 | T
+Seal of the Crusader | 6 | T
+Retribution Aura | 16 | T
+Greater Blessing of Might | 52 | T
+Parry | 8 | T
+Plate Mail | 40 | T
+## ROGUE
+Eviscerate | 1 | D
+Slice and Dice | 10 | T
+Expose Armor | 14 | T
+Garrote | 14 | T
+Ambush | 18 | T
+Rupture | 20 | T
+Cheap Shot | 26 | T
+Kidney Shot | 30 | T
+Sinister Strike | 1 | D
+Backstab | 4 | T
+Gouge | 6 | T
+Evasion | 8 | T
+Sprint | 10 | T
+Kick | 12 | T
+Feint | 16 | T
+Shank | 24 | T
+Stealth | 1 | T
+Pick Pocket | 4 | T
+Sap | 10 | T
+Poised | 18 | T
+Distract | 22 | T
+Vanish | 22 | T
+Detect Traps | 24 | T
+Disarm Trap | 30 | T
+Blind | 34 | T
+Safe Fall | 40 | T
+Dual Wield | 10 | T
+Parry | 12 | T
+Pick Lock | 16 | T
+Poisons | 20 | Q
+Crippling Poison | 20 | T
+Instant Poison | 20 | Q
+Mind-numbing Poison | 24 | T
+Deadly Poison | 30 | T
+Wound Poison | 32 | T
+Blinding Powder | 34 | T
+## HUNTER
+Auto Shot | 1 | D
+Serpent Sting | 4 | T
+Arcane Shot | 6 | T
+Hunter's Mark | 6 | T
+Concussive Shot | 8 | T
+Distracting Shot | 12 | T
+Multi-Shot | 18 | T
+Aimed Shot | 20 | T
+Scorpid Sting | 22 | T
+Rapid Fire | 26 | T
+Flare | 32 | T
+Viper Sting | 36 | T
+Volley | 40 | T
+Raptor Strike | 1 | D
+Track Beasts | 1 | T
+Track Humanoids | 10 | T
+Wing Clip | 12 | T
+Immolation Trap | 16 | T
+Mongoose Bite | 16 | T
+Track Undead | 18 | T
+Disengage | 20 | T
+Freezing Trap | 20 | T
+Track Hidden | 24 | T
+Track Elementals | 26 | T
+Frost Trap | 28 | T
+Feign Death | 30 | T
+Track Demons | 32 | T
+Explosive Trap | 34 | T
+Track Giants | 40 | T
+Track Dragonkin | 50 | T
+Aspect of the Monkey | 4 | T
+Aspect of the Hawk | 10 | T
+Call Pet | 10 | O
+Dismiss Pet | 10 | O
+Feed Pet | 10 | O
+Revive Pet | 10 | O
+Tame Beast | 10 | O
+Mend Pet | 12 | T
+Eagle Eye | 14 | T
+Scare Beast | 14 | T
+Eyes of the Beast | 14 | T
+Aspect of the Cheetah | 20 | T
+Beast Lore | 24 | T
+Aspect of the Beast | 30 | T
+Aspect of the Pack | 40 | T
+Aspect of the Wild | 46 | T
+Tranquilizing Shot | 60 | B
+Parry | 8 | T
+Beast Training | 10 | O
+Dual Wield | 20 | T
+Mail | 40 | T
+## MAGE
+Arcane Intellect | 1 | T
+Conjure Water | 4 | T
+Comprehend Scroll | 6 | T
+Conjure Food | 6 | T
+Arcane Missiles | 8 | T
+Polymorph | 8 | T
+Dampen Magic | 12 | T
+Slow Fall | 12 | T
+Arcane Explosion | 14 | T
+Amplify Magic | 18 | T
+Remove Lesser Curse | 18 | T
+Blink | 20 | T
+Evocation | 20 | T
+Mana Shield | 20 | T
+Study | 20 | Q
+Counterspell | 24 | T
+Conjure Mana Agate | 28 | T
+Mage Armor | 34 | T
+Conjure Mana Jade | 38 | T
+Conjure Mana Citrine | 48 | T
+Arcane Brilliance | 56 | B
+Conjure Mana Ruby | 58 | T
+Polymorph: Pig | 60 | Q
+Polymorph: Turtle | 60 | B
+Teleport: Ironforge | 20 | O
+Teleport: Orgrimmar | 20 | O
+Teleport: Stormwind | 20 | O
+Teleport: Undercity | 20 | O
+Teleport: Darnassus | 30 | O
+Teleport: Thunder Bluff | 30 | O
+Portal: Ironforge | 40 | O
+Portal: Orgrimmar | 40 | O
+Portal: Stormwind | 40 | O
+Portal: Undercity | 40 | O
+Portal: Darnassus | 50 | O
+Portal: Thunder Bluff | 50 | O
+Teleport: Dalaran | 50 | O
+Fireball | 1 | D
+Fire Blast | 6 | T
+Flamestrike | 16 | T
+Fire Ward | 20 | T
+Scorch | 22 | T
+Frostfire Bolt | 40 | T
+Frost Armor | 1 | D
+Frostbolt | 4 | T
+Frost Nova | 10 | T
+Blizzard | 20 | T
+Frost Ward | 22 | T
+Cone of Cold | 26 | T
+Ice Armor | 30 | T
+## WARLOCK
+Corruption | 4 | T
+Curse of Weakness | 4 | T
+Life Tap | 6 | T
+Bane of Agony | 8 | T
+Fear | 8 | T
+Drain Soul | 10 | T
+Curse of Recklessness | 14 | T
+Drain Life | 14 | T
+Curse of the Elements | 20 | T
+Drain Mana | 24 | T
+Curse of Tongues | 26 | T
+Howl of Terror | 40 | T
+Death Coil | 42 | T
+Bane of Doom | 60 | T
+Immolate | 1 | T
+Shadow Bolt | 1 | D
+Searing Pain | 18 | T
+Rain of Fire | 20 | T
+Hellfire | 30 | T
+Soul Fire | 48 | T
+Demon Skin | 1 | D
+Summon Imp | 1 | Q
+Create Healthstone | 10 | T
+Summon Voidwalker | 10 | O
+Health Funnel | 12 | T
+Unending Breath | 16 | T
+Create Soulstone | 18 | T
+Demon Armor | 20 | T
+Ritual of Summoning | 20 | T
+Summon Incubus | 20 | O
+Summon Succubus | 20 | O
+Eye of Kilrogg | 22 | T
+Sense Demons | 24 | T
+Detect Invisibility | 26 | T
+Banish | 28 | T
+Create Firestone | 28 | T
+Subjugate Demon | 30 | T
+Summon Felhunter | 30 | O
+Shadow Ward | 32 | T
+Create Spellstone | 36 | T
+Summon Felsteed | 40 | Q
+Inferno | 50 | Q
+Ritual of Doom | 60 | Q
+Summon Dreadsteed | 60 | Q
+Firebolt | 1 | D
+Blood Pact | 4 | B
+Phase Shift | 12 | B
+Fire Shield | 14 | B
+Torment | 10 | D
+Sacrifice | 16 | B
+Consume Shadows | 18 | B
+Suffering | 24 | B
+Lash of Pain | 20 | D
+Soothing Kiss | 22 | B
+Seduction | 26 | B
+Lesser Invisibility | 32 | B
+Devour Magic | 30 | D
+Tainted Blood | 32 | B
+Spell Lock | 36 | B
+Paranoia | 42 | B
+## DRUID
+Wrath | 1 | D
+Moonfire | 4 | T
+Thorns | 6 | T
+Entangling Roots | 8 | T
+Teleport: Moonglade | 10 | Q
+Nature's Grasp | 10 | T
+Faerie Fire | 18 | T
+Hibernate | 18 | T
+Omen of Clarity | 20 | T
+Starfire | 20 | T
+Soothe Animal | 22 | T
+Hurricane | 40 | T
+Barkskin | 44 | T
+Bear Form | 10 | Q
+Demoralizing Roar | 10 | T
+Growl | 10 | Q
+Maul | 10 | Q
+Enrage | 12 | T
+Bash | 14 | T
+Aquatic Form | 16 | Q
+Swipe | 16 | T
+Cat Form | 20 | Q
+Claw | 20 | Q
+Prowl | 20 | Q
+Rip | 20 | Q
+Shred | 20 | T
+Rake | 24 | T
+Dash | 26 | T
+Challenging Roar | 28 | T
+Cower | 28 | T
+Travel Form | 30 | T
+Ferocious Bite | 32 | T
+Poised | 32 | T
+Ravage | 32 | T
+Track Humanoids | 32 | T
+Frenzied Regeneration | 36 | T
+Pounce | 36 | T
+Dire Bear Form | 40 | T
+Feline Grace | 40 | T
+Healing Touch | 1 | D
+Mark of the Wild | 1 | T
+Rejuvenation | 4 | T
+Regrowth | 12 | T
+Revive | 12 | T
+Cure Poison | 14 | Q
+Rebirth | 20 | T
+Remove Curse | 24 | T
+Abolish Poison | 26 | T
+Tranquility | 30 | T
+Innervate | 40 | T
+Gift of the Wild | 50 | B
+## SHAMAN
+Lightning Bolt | 1 | D
+Earth Shock | 4 | T
+Earthbind Totem | 6 | T
+Stoneclaw Totem | 8 | T
+Flame Shock | 10 | T
+Searing Totem | 10 | Q
+Fire Nova | 12 | T
+Purge | 12 | T
+Call of the Elements | 20 | T
+Frost Shock | 20 | T
+Totemic Recall | 20 | T
+Magma Totem | 26 | T
+Call of the Ancestors | 30 | T
+Chain Lightning | 32 | T
+Call of the Spirits | 40 | T
+Rockbiter Weapon | 1 | T
+Stoneskin Totem | 4 | O
+Lightning Shield | 8 | T
+Flametongue Weapon | 10 | T
+Strength of Earth Totem | 10 | T
+Frostbrand Weapon | 20 | T
+Ghost Wolf | 20 | T
+Totemic Call | 22 | T
+Water Breathing | 22 | T
+Frost Resistance Totem | 24 | T
+Far Sight | 26 | T
+Fire Resistance Totem | 28 | T
+Flametongue Totem | 28 | T
+Water Walking | 28 | T
+Astral Recall | 30 | T
+Grounding Totem | 30 | T
+Nature Resistance Totem | 30 | T
+Windfury Weapon | 30 | T
+Windfury Totem | 32 | T
+Sentry Totem | 34 | T
+Windwall Totem | 36 | T
+Grace of Air Totem | 42 | T
+Healing Wave | 1 | D
+Ancestral Spirit | 12 | T
+Cure Poison | 16 | T
+Tremor Totem | 18 | T
+Healing Stream Totem | 20 | O
+Lesser Healing Wave | 20 | T
+Cure Disease | 22 | T
+Poison Cleansing Totem | 22 | T
+Mana Spring Totem | 26 | T
+Reincarnation | 30 | T
+Disease Cleansing Totem | 38 | T
+Chain Heal | 40 | T

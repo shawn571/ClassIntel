@@ -1,12 +1,12 @@
-# Session handoff
+# Session handoff (current state only; overwritten each session)
+Updated 2026-12-25.
 
-Last updated: 2026-12-19.
-
-- **Phase:** M2. 0.2.4-m2 sent (D-012: Trainer section on My kit and Home, Ready now = available only, row-count fix, secret-safe mob log, E-16 line after every run). **M3 not started. Talent plan queued, not started.** 0.2.3-alpha1 not cut (D-012).
-- **Approved:** D-001 .. D-012. 0.2.2-alpha1 cut for private testers (D-010; A-8(f) skipped for it only); not merged to main.
-- **Pending the user:** M2 fix 4 test (Reports/M2_Fix4_Report.md); decide on merging the M2 PR; approve M3.
-- **Branches / PRs:** PR #1 and #2 merged. `claude/eloquent-pasteur-ijq1le` = M2 (restarted from main `ef01ee4`), PR open, not merged.
-- **Installed versions:** the user's test 2 file (version per run in `v`); 0.2.4-m2 sent; ClassIntelCheck stays installed.
-- **Checks:** `lua5.1 Tests/run.lua` and `lua5.3 Tests/run.lua` (180 pass); `python3 tools/build_package.py --check`; `python3 tools/build_package.py` (test package); `--release` for a release (refuses a -mN version).
-- **Open:** BiSIntel API (Q-02b) is a BiSIntel milestone, not started. WoWSims pin is chosen at M3 (newest commit).
-- **User's next step:** install, test, send the file.
+- **Branch/PR:** `claude/eloquent-pasteur-ijq1le`, PR #4 (M3), open, not merged. Main `345b552` (M2).
+- **Last release:** 0.3.25, `ClassIntel_v0.3.25.zip` sha256 `aa696a9d…5edb7`, Beta on CurseForge.
+- **Sent, not yet installed:** 0.3.27 test package (`ClassIntel_pkg_v0.3.27.zip`, sha256 `f76b2366…`): 0.3.26 fixes plus the D-041 situation steps. Installed: 0.3.26 test package on live and the PTR (verified by the owner; not tested in game).
+- **1.0.0 waits for:** the owner's nine-class text review of 0.3.27 on live and the PTR; the owner's approval to merge PR #4.
+- **Open owner questions:** none.
+- **Tests:** 473 Lua (5.1 and 5.3); every Python suite; `tools/check_docs.py`.
+- **WoWSims pin:** `fd91935`.
+- **After 1.0.0:** D-042 pet skills (plan approved; own faction plus contested zones).
+- **Queue:** TODO.md. Not now: hover-only text for Revive and Call Bird of Prey; Warrior Tough enemy matching Questing.

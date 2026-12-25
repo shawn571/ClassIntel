@@ -7,6 +7,10 @@ local function session(opts, saved)
   local ui = FU.install(W, opts)
   W.env.ClassIntelCharDB = saved
   local CI = F.load(W, 'ClassIntel', root)
+  -- D-037: the Trainer section also lists spells Data/Learn.lua says are due and the test character doesn't know.
+  -- The test character knows only a few spells, so the tests written before D-037 (about the trainer's own rows and
+  -- the page) turn that part off; the D-037 tests pass { due = true } and get it.
+  if not (opts and opts.due) and CI.Trainer then CI.Trainer.Due = function() return {} end end
   W:fire('ADDON_LOADED', 'ClassIntel')
   W:fire('PLAYER_LOGIN')
   return W, CI, ui
@@ -84,13 +88,13 @@ T.describe('ClassIntel M2: reading the kit', function()
     W:slash('/classintel', 'kit')
     T.truthy(CI.KitPage.note.text:find('cannot read your spellbook', 1, true))
   end)
-  T.it('another class: every ability under Other, and the page says plainly ClassIntel supports Paladin for now', function()
-    local book = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' } }
-    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', book = book, talents = false, level = 5 })
+  T.it('another class: every ability under Other, and the page says plainly which classes ClassIntel supports', function()
+    local book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' } }
+    local W, CI = session({ class = 'HUNTER', classLoc = 'Hunter', noData = 'HUNTER', book = book, talents = false, level = 5 })
     local m = CI.Kit.Read()
     T.falsy(m.supported); T.eq(#m.abilities, 2); T.eq(m.abilities[1].role, 'other')
     W:slash('/classintel', 'kit')
-    T.truthy(CI.KitPage.head.text:find('ClassIntel supports Paladin for now', 1, true))
+    T.truthy(CI.KitPage.head.text:find('ClassIntel supports Paladin, Warrior, Rogue, Druid, Mage, Warlock, Priest and Shaman for now', 1, true))
   end)
 end)
 
@@ -281,7 +285,7 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     for _, r in ipairs(CI.KitPage.rows) do
       if r.button.shown and r.item then
         local k = r.item.kind
-        if k == 'trainerHead' then out[#out + 1] = 'H:' .. r.head.text
+        if k == 'trainerHead' then out[#out + 1] = 'H:' .. r.head.text .. (r.note.shown and r.note.text ~= '' and (' ' .. r.note.text) or '')
         elseif k == 'trainerSub' then out[#out + 1] = 'S:' .. r.head.text
         elseif k == 'trainerNote' then out[#out + 1] = 'N:' .. r.note.text
         elseif k == 'train' then out[#out + 1] = 'R:' .. r.name.text .. ' | ' .. r.line.text end
@@ -328,8 +332,13 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     T.eq(#CI.Trainer.Lists().ready, 1)
     W.env.C_SpellBook.IsSpellKnown = function(id) return id == 19750 end
     T.eq(#CI.Trainer.Lists().ready, 0)
+    -- D-041 fix 4 (the owner's ruling): the trainer showed nothing to come, so ClassIntel's list fills Coming soon;
+    -- the one-line "nothing" (D-013 nit 2) is tested below with an empty list
+    T.truthy(CI.Trainer.Lists().soonFromList)
+    CI.Data.LEARN.PALADIN.how = {}                     -- no spell to come on the list either
     W:slash('/classintel', 'kit')
-    T.truthy(section(CI):find('S:Ready now\nN:Nothing new to learn at your trainer right now.', 1, true))
+    T.eq(section(CI), 'H:TRAINER Nothing new to learn now, and nothing more on the list.')    -- D-013 nit 2: one line
+    T.eq(CI.KitPage.lines[2].kind, 'role')
   end)
   T.it('a level up moves a "coming soon" spell to "ready now"', function()
     local W, CI = session(); trainer(W, { { 'Exorcism', 'unavailable', 26, 879 } })
@@ -337,7 +346,8 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     T.eq(#CI.Trainer.Lists().soon, 1)
     W:setLevel(26)
     local l = CI.Trainer.Lists()
-    T.eq(#l.soon, 0); T.eq(l.ready[1].name, 'Exorcism')
+    T.eq(l.ready[1].name, 'Exorcism')
+    for _, r in ipairs(l.soon) do T.truthy(r.level > 26, r.name); T.eq(r.src, 'list') end   -- D-041 fix 4: the list fills
   end)
   T.it('the rank text is shown for a rank of a spell you know', function()
     local W, CI = session(); trainer(W, { { 'Holy Light', 'unavailable', 30, 1026 } })
@@ -461,7 +471,148 @@ T.describe('ClassIntel M2 fix 4: Ready now and Coming soon (D-012 bug 3, UX chan
     trainer(W, { { 'Exorcism', 'unavailable', 26, 879 } }); openTrainer(W); closeTrainer(W)
     T.eq(CI.Home.TrainerText(), 'Next at your trainer: Exorcism at level 26')
     W.env.C_SpellBook.IsSpellKnown = function() return true end
+    T.truthy(CI.Home.TrainerText():find('Next at your trainer', 1, true))   -- D-041 fix 4: the list's next spell
+    CI.Data.LEARN.PALADIN.how = {}
     T.eq(CI.Home.TrainerText(), CI.L.HOME_TRAINER_NOTHING)
+  end)
+end)
+
+T.describe('ClassIntel D-037 and D-038: the class trainer\'s list, spells due, and where each is learned', function()
+  -- the user's Dwarf Priest 12 (D-038 screenshot): knows its spells but the 7 below; like any character it doesn't
+  -- know other races' spells (Gnome Confounding Flash, Human Divine Grace, Troll Hex of Weakness, Undead Touch of
+  -- Weakness, Night Elf Starshards) or Shadowfiend 401977, which is not on Forever
+  local MISSING = { [586] = true, [2053] = true, [2006] = true, [13908] = true, [588] = true, [1244] = true, [592] = true,
+    [8102] = true,   -- 8102: Mind Blast rank 2 (16), on the test trainer's list
+    [1277455] = true, [1277370] = true, [9035] = true, [2652] = true, [10797] = true, [401977] = true }
+  local function priest(level, race)
+    return session({ class = 'PRIEST', classLoc = 'Priest', level = level or 12, race = { race or 'Dwarf', race or 'Dwarf', 3 },
+      due = true, isPlayerSpell = function(id) return not MISSING[id] end })
+  end
+  local WEAPONS = { { 'Daggers', 'available', 1, 1180 }, { 'Staves', 'available', 1, 227 } }
+  -- what the user's Priest trainer offered at 12 (D-038)
+  local OFFER = { { 'Fade', 'available', 8, 586 }, { 'Lesser Heal', 'available', 10, 2053 }, { 'Resurrection', 'available', 10, 2006 },
+    { 'Inner Fire', 'available', 12, 588 }, { 'Power Word: Fortitude', 'available', 12, 1244 },
+    { 'Power Word: Shield', 'available', 12, 592 }, { 'Mind Blast', 'unavailable', 16, 8102 } }
+  local SIX = 'Fade, Inner Fire, Lesser Heal, Power Word: Fortitude, Power Word: Shield, Resurrection'
+  local function names(list) local o = {}; for _, r in ipairs(list or {}) do o[#o + 1] = r.name end; table.sort(o); return table.concat(o, ', ') end
+  local function page(CI)
+    local txt = {}
+    for _, x in ipairs((CI.KitPage.TrainerLines())) do txt[#txt + 1] = x.text or (x.r and x.r.name) or x.note or x.kind end
+    return table.concat(txt, ' / ')
+  end
+  -- D-038 changed what D-037 expected (the user's decision): quest spells left Ready now, and after a class
+  -- trainer visit Ready now is exactly the trainer's list
+  T.it('before any visit: the 6 trainer spells under Ready now (list), Desperate Prayer under From a quest (list)', function()
+    local W, CI = priest()
+    local l = CI.Trainer.Lists()
+    T.eq(names(l.ready), SIX)
+    for _, r in ipairs(l.ready) do T.eq(r.src, 'list') end      -- D-041 fix 6 (the owner's ruling): was 'sim'
+    T.eq(names(l.elsewhere), 'Desperate Prayer')
+    T.eq(l.elsewhere[1].src, 'list'); T.eq(l.elsewhere[1].how, 'quest')   -- D-041 fix 6: was 'guide'
+    T.eq(CI.Home.TrainerText(), '6 new spells waiting at your trainer')
+    local all = page(CI)
+    T.falsy(all:find('Nothing', 1, true), all)
+    T.truthy(all:find(CI.L.TRAINER_VISIT_CHECK, 1, true), all)
+    T.truthy(all:find('From a quest / Desperate Prayer', 1, true), all)
+  end)
+  T.it('the user\'s exact case: after the class trainer visit, Ready now is the 6 it offers, Desperate Prayer from a quest', function()
+    local W, CI = priest()
+    trainer(W, OFFER); openTrainer(W); closeTrainer(W)
+    local l = CI.Trainer.Lists()
+    T.eq(names(l.ready), SIX)
+    for _, r in ipairs(l.ready) do T.falsy(r.src, 'a trainer row: label game') end
+    T.eq(names(l.elsewhere), 'Desperate Prayer')
+    T.eq(names(l.soon), 'Mind Blast')
+    local all = page(CI)
+    for _, n in ipairs({ 'Shadowfiend', 'Confounding Flash', 'Divine Grace', 'Feedback', 'Contingency Plan' }) do
+      T.falsy(all:find(n, 1, true), n .. ' in: ' .. all)
+    end
+    local ready = all:match('Ready now / (.-) / From a quest')
+    T.eq(ready, 'Fade / Lesser Heal / Resurrection / Inner Fire / Power Word: Fortitude / Power Word: Shield')
+  end)
+  T.it('after a class trainer visit, a spell-list row the trainer didn\'t show never stays under Ready now', function()
+    local W, CI = priest()
+    trainer(W, { { 'Inner Fire', 'available', 12, 588 } }); openTrainer(W); closeTrainer(W)
+    T.eq(names(CI.Trainer.Lists().ready), 'Inner Fire')
+  end)
+  T.it('a weapon master\'s window never replaces the saved class trainer list', function()
+    local W, CI = priest()
+    trainer(W, { { 'Inner Fire', 'available', 12, 588 }, { 'Mind Blast', 'unavailable', 16, 8102 } }); openTrainer(W); closeTrainer(W)
+    T.eq(#W.env.ClassIntelCharDB.trainer.rows, 2)
+    trainer(W, WEAPONS); openTrainer(W); closeTrainer(W)
+    local rows = W.env.ClassIntelCharDB.trainer.rows
+    T.eq(#rows, 2); T.eq(rows[1].n, 'Inner Fire')
+    T.eq(CI.Trainer.Lists().soon[1].name, 'Mind Blast')
+  end)
+  T.it('a weapon master\'s list saved before D-037 counts as no visit, and the spells due still show', function()
+    local W, CI = priest()
+    W.env.ClassIntelCharDB.trainer = { level = 12, rows = { { s = 1180, n = 'Daggers', l = 1, t = 'available' },
+      { s = 227, n = 'Staves', l = 1, t = 'available' } } }
+    local l = CI.Trainer.Lists()
+    T.falsy(l.has); T.eq(names(l.ready), SIX)
+  end)
+  T.it('race spells only for their race, from the Forever pages (Gnome, Human too); talent spells never; never above the level', function()
+    local function due(level, race) local W, CI = priest(level, race); local l = CI.Trainer.Lists(); return l, CI end
+    T.eq(names(due(12, 'Troll').elsewhere), 'Hex of Weakness')
+    T.eq(names(due(12, 'Gnome').elsewhere), 'Confounding Flash')
+    T.eq(names(due(12, 'Human').elsewhere), 'Divine Grace')
+    T.eq(names(due(12, 'Scourge').elsewhere), 'Touch of Weakness')
+    T.eq(names(due(12, 'NightElf').elsewhere), 'Starshards')
+    local l60, CI60 = due(60, 'Dwarf')
+    for _, r in ipairs(l60.ready) do
+      T.falsy(CI60.Data.LEARN.PRIEST.talents[r.name], 'talent ' .. r.name)
+      T.eq(r.how, 'trainer'); T.truthy(r.level <= 60)
+    end
+    T.eq(names(due(9, 'Dwarf').ready), 'Fade')
+    T.eq(names(due(9, 'Dwarf').elsewhere), '')
+  end)
+  T.it('Data/Learn.lua has no other game version\'s spells (Shadowfiend 401977 and the rest), and every race spell is a Forever one', function()
+    local W, CI = priest()
+    local LEARN = CI.Data.LEARN
+    T.falsy(LEARN.PRIEST.spells['Shadowfiend'])
+    for cls, d in pairs(LEARN) do
+      if type(d) == 'table' and d.spells then
+        for name, ranks in pairs(d.spells) do
+          local old = false
+          for _, rk in ipairs(ranks) do if rk[1] >= 40000 and rk[1] < 1000000 then old = true end end
+          if old then T.truthy(d.how[name] or d.talents[name], cls .. ' ' .. name .. ': another version\'s ID, not on the Forever pages') end
+        end
+        for name in pairs(d.races) do T.truthy(d.how[name], cls .. ' ' .. name) end
+      end
+    end
+  end)
+  T.it('each row shows its real source: game for the trainer\'s rows, ClassIntel\'s list for the rest (D-041 fix 6)', function()
+    local W, CI = priest()
+    local function sources()
+      local o = {}
+      for _, x in ipairs((CI.KitPage.TrainerLines())) do if x.kind == 'train' then o[#o + 1] = x.r.name .. '=' .. (x.r.src or 'game') end end
+      return table.concat(o, ', ')
+    end
+    T.truthy(sources():find('Fade=list', 1, true)); T.truthy(sources():find('Desperate Prayer=list', 1, true))
+    trainer(W, OFFER); openTrainer(W); closeTrainer(W)
+    T.truthy(sources():find('Fade=game', 1, true)); T.truthy(sources():find('Desperate Prayer=list', 1, true))
+  end)
+  T.it('on the page, the source column shows each trainer row\'s real source', function()
+    local W, CI = priest()
+    W:slash('/classintel', 'kit')
+    local seen = {}
+    for _, r in ipairs(CI.KitPage.rows) do
+      if r.button.shown and r.item and r.item.kind == 'train' then seen[r.item.r.name] = r.source.text end
+    end
+    T.eq(seen['Fade'], 'ClassIntel'); T.eq(seen['Desperate Prayer'], 'ClassIntel')   -- D-041 fix 6: was sim / guide
+    T.truthy(CI.Window.footRight.text:find('ClassIntel', 1, true), CI.Window.footRight.text)
+  end)
+  T.it('a spell the Forever pages give a later first level (from) is not due before it', function()
+    local W, CI = priest()
+    local d = CI.Data.LEARN.PRIEST
+    d.from = { ['Inner Fire'] = 14 }
+    local l = CI.Trainer.Lists()
+    T.falsy(names(l.ready):find('Inner Fire', 1, true), names(l.ready))
+    local W2, CI2 = priest(14)
+    CI2.Data.LEARN.PRIEST.from = { ['Inner Fire'] = 14 }
+    local inner
+    for _, r in ipairs(CI2.Trainer.Lists().ready) do if r.name == 'Inner Fire' then inner = r end end
+    T.truthy(inner); T.eq(inner.level, 14)
   end)
 end)
 
@@ -659,11 +810,13 @@ T.describe('ClassIntel M2 fix 3: Home and its first-run welcome (D-011)', functi
   T.it('a page button opens that page; Home lists only ready pages', function()
     local W, CI = session()
     enter(W, true, false)
-    for _, k in ipairs({ 'play', 'roles', 'gear' }) do T.falsy(CI.Home.pageButtons[k].button.shown, k) end
-    T.truthy(CI.Home.pageButtons.kit.button.shown)
-    T.eq(CI.Home.pageLines.kit.text, CI.L.WELCOME_START)
+    for _, k in ipairs({ 'roles', 'gear' }) do T.falsy(CI.Home.pageButtons[k].button.shown, k) end
+    T.truthy(CI.Home.pageButtons.kit.button.shown); T.truthy(CI.Home.pageButtons.play.button.shown)
+    T.eq(CI.Home.pageLines.play.text, CI.L.WELCOME_START_PLAY)           -- level 24 Retribution: start on How to play
+    T.eq(CI.Home.pageLines.kit.text, CI.L.PAGES.kit.line)
+    T.truthy(CI.Home.pageButtons.play.on); T.falsy(CI.Home.pageButtons.kit.on)
     CI.Home.startButton.button.scripts.OnClick()
-    T.eq(CI.Window.Tab(), 'kit'); T.falsy(CI.Welcome.IsShown())
+    T.eq(CI.Window.Tab(), 'play'); T.falsy(CI.Welcome.IsShown())
     for _, t in ipairs(CI.Window.TABS) do t.ready = true end          -- as a later version will
     CI.Window.Show('home')
     T.truthy(CI.Home.pageButtons.roles.button.shown)
@@ -671,15 +824,14 @@ T.describe('ClassIntel M2 fix 3: Home and its first-run welcome (D-011)', functi
     T.eq(CI.Window.Tab(), 'roles')
     T.eq(CI.Home.hint.text, 'Open ClassIntel any time with /classintel.')
   end)
-  T.it('a class with no data: says plainly it supports Paladin for now, and lights nothing (D-009 3b, A-8d)', function()
-    local W, CI = session({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = WARRIOR_BOOK_W,
-      groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0 }, { groupID = 502, displayName = 'Fury', orderIndex = 1 },
-        { groupID = 503, displayName = 'Protection', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } })
+  T.it('a class with no data: says plainly which classes it supports, and lights nothing (D-009 3b, A-8d)', function()
+    local W, CI = session({ class = 'HUNTER', classLoc = 'Hunter', noData = 'HUNTER', level = 13, book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' } },
+      groups = { { groupID = 501, displayName = 'Beast Mastery', orderIndex = 0 }, { groupID = 502, displayName = 'Marksmanship', orderIndex = 1 }, { groupID = 503, displayName = 'Survival', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } })
     enter(W, true, false)
     local H = CI.Home
     T.truthy(CI.Welcome.IsShown())
-    T.eq(H.spec.text, 'Your talents point to: Protection (tanking).')
-    T.truthy(H.pageLines.kit.text:find('ClassIntel supports Paladin for now.', 1, true))
+    T.eq(H.spec.text, 'Your talents point to: Survival (damage).')
+    T.truthy(H.pageLines.kit.text:find('ClassIntel supports Paladin, Warrior, Rogue, Druid, Mage, Warlock, Priest and Shaman for now.', 1, true))
     T.falsy(H.pageLines.kit.text:find('Start here', 1, true))
     for _, o in pairs(H.pageButtons) do T.falsy(o.on) end
   end)
@@ -738,6 +890,12 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
       { 772, 'Rend', 1, false, 'Rank 1', 'Warrior' }, { 6546, 'Rend', 1, false, 'Rank 2', 'Warrior' } },
     groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0 }, { groupID = 502, displayName = 'Fury', orderIndex = 1 },
       { groupID = 503, displayName = 'Protection', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } }
+  -- a class with no data (D-014 part 6: Warlock is supported now)
+  local LOCK = { class = 'HUNTER', classLoc = 'Hunter', noData = 'HUNTER', level = 13,
+    book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' },
+      { 1978, 'Serpent Sting', 1, false, 'Rank 1', 'Hunter' }, { 13549, 'Serpent Sting', 1, false, 'Rank 2', 'Hunter' } },
+    groups = { { groupID = 501, displayName = 'Beast Mastery', orderIndex = 0 }, { groupID = 502, displayName = 'Marksmanship', orderIndex = 1 },
+      { groupID = 503, displayName = 'Survival', orderIndex = 2 } }, talents = { { 101, { 503 }, 4, 1 } } }
   local function visible(o)
     while o do
       if o.shown == false then return false end
@@ -760,19 +918,20 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     T.truthy(n > 5, what .. ': texts checked')
   end
   for _, size in ipairs({ { 640, 440 }, { 520, 320 } }) do
-    for _, who in ipairs({ { 'Paladin', nil }, { 'Warrior', WAR } }) do
-      T.it(who[1] .. ' at ' .. size[1] .. 'x' .. size[2] .. ': Home and My kit, every text wraps or fits', function()
+    for _, who in ipairs({ { 'Paladin', nil }, { 'Warrior', WAR }, { 'Hunter', LOCK } }) do
+      T.it(who[1] .. ' at ' .. size[1] .. 'x' .. size[2] .. ': Home, My kit and How to play, every text wraps or fits', function()
         local W, CI, ui = session(who[2], { version = 1, window = { x = 0, y = 0, w = size[1], h = size[2] } })
         W:slash('/classintel'); checkFonts(ui, who[1] .. ' Home')
         W:slash('/classintel', 'kit'); checkFonts(ui, who[1] .. ' My kit')
+        W:slash('/classintel', 'play'); checkFonts(ui, who[1] .. ' How to play')
       end)
     end
   end
   T.it('the unsupported intro line wraps inside the page (the bug: it ran off the right edge)', function()
-    local W, CI = session(WAR)
+    local W, CI = session(LOCK)
     W:slash('/classintel', 'kit')
     local head = CI.KitPage.head
-    T.truthy(head.text:find('supports Paladin for now', 1, true))
+    T.truthy(head.text:find('supports Paladin, Warrior, Rogue, Druid, Mage, Warlock, Priest and Shaman for now', 1, true))
     T.truthy(head.wrap); T.eq(head.w, 638 - 24)
   end)
   T.it('role and All tooltips open below the button, not over the title bar (bug 5)', function()
@@ -785,7 +944,7 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     end
   end)
   T.it('a class with no data: the hover line once at the top, empty row lines, footer "Sources: game" (bug 6)', function()
-    local W, CI, ui = session(WAR)
+    local W, CI, ui = session(LOCK)
     W:slash('/classintel', 'kit')
     local KP = CI.KitPage
     T.truthy(KP.head.text:find('hover one to read what the game says it does', 1, true))
@@ -793,7 +952,7 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     for _, r in ipairs(KP.rows) do
       if r.button.shown and r.item.kind == 'spell' then rows = rows + 1; T.eq(r.line.text, ''); T.eq(r.source.text, 'game') end
     end
-    T.eq(rows, 3)                                                  -- Rend once, at Rank 2
+    T.eq(rows, 3)                                                  -- Corruption once, at Rank 2
     T.eq(CI.Window.footRight.text, 'Sources: game')
     local r = KP.rows[2]
     r.button.scripts.OnEnter(r.button)

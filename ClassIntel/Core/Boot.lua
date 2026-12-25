@@ -83,6 +83,7 @@ function B.Start()
   P.On('PLAYER_REGEN_ENABLED', function() W.OnCombat(false) end)
   K.Start()
   Tr.Start()
+  if CI.Situation then CI.Situation.Start() end
 end
 
 B.Start()

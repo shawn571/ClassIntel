@@ -1,0 +1,479 @@
+{
+ "note": "Owner rulings (D-040). The owner's full words: ClassIntel_Docs/archive/Decisions.md. test: Tests/<file>#<text in it>, or \"manual\" with kind \"manual\".",
+ "rulings": [
+  {
+   "id": "D-001",
+   "ruling": "Display only: never casts, targets, buys or clicks for the player",
+   "kind": "test",
+   "test": "Tests/test_static.lua#static: display only"
+  },
+  {
+   "id": "D-001",
+   "ruling": "Public repo: no character names, GUIDs or account names",
+   "kind": "test",
+   "test": "Tests/test_static.lua#static: privacy (public repo)"
+  },
+  {
+   "id": "D-001",
+   "ruling": "Never push to main or force-push; merges and releases only on the owner's word",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-001",
+   "ruling": "Every tip carries its source label: game, sim or guide",
+   "kind": "test",
+   "test": "Tests/test_release.lua#release rules: what a player sees"
+  },
+  {
+   "id": "D-001",
+   "ruling": "Never copy guide text; our own words, link the guide",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-001",
+   "ruling": "Licences: BiSIntel, VendorIntel and CMaNGOS are GPL, never copied; CMaNGOS data stays local",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-002",
+   "ruling": "Answers Q-01..Q-12 (Q-03: at 60 with BiSIntel, only an Open BiSIntel button)",
+   "kind": "test",
+   "test": "Tests/test_play.lua#BiSIntel"
+  },
+  {
+   "id": "D-002",
+   "ruling": "Saved data per character, no Name-Realm keys",
+   "kind": "test",
+   "test": "Tests/test_window.lua#ClassIntel: saved data (per character, D-002 Q-08)"
+  },
+  {
+   "id": "D-002",
+   "ruling": "WoWSims pinned at one commit; own .siml reader",
+   "kind": "test",
+   "test": "Tests/test_d034.py#the WoWSims re-pin"
+  },
+  {
+   "id": "D-003",
+   "ruling": "/reload is enough, even for a new add-on folder; packages never say restart",
+   "kind": "test",
+   "test": "Tests/test_static.lua#static: /reload is enough (D-003)"
+  },
+  {
+   "id": "D-004",
+   "ruling": "Correct answers are never reported as failures by the probe",
+   "kind": "test",
+   "test": "Tests/test_check.lua#ClassIntelCheck: correct answers are not failures (M1 fixes)"
+  },
+  {
+   "id": "D-005",
+   "ruling": "Events are hints: re-read and compare, never trust the event",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#ClassIntel M2: events are hints (NFR-11)"
+  },
+  {
+   "id": "D-006",
+   "ruling": "Trainer \"unavailable\" means level too low; levels from GetTrainerServiceLevelReq, label game",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)"
+  },
+  {
+   "id": "D-007",
+   "ruling": "A trainer visit combines every read, by service type and spell ID",
+   "kind": "test",
+   "test": "Tests/test_check.lua#ClassIntelCheck: E-15 audit"
+  },
+  {
+   "id": "D-007",
+   "ruling": "M1 approved and merged",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-008",
+   "ruling": "Spec from the 3 display groups only; never show \"group N\"",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#ClassIntel M2: spec from talent points (E-04 / E-05)"
+  },
+  {
+   "id": "D-008",
+   "ruling": "The welcome is a proper Intel window; text wraps",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)"
+  },
+  {
+   "id": "D-009",
+   "ruling": "A-8a/b: all player text in Core/Text.lua; banned words fail the build",
+   "kind": "test",
+   "test": "Tests/test_release.lua#release rules: player text (A-8a, A-8b)"
+  },
+  {
+   "id": "D-009",
+   "ruling": "A-8c: a ready flag per page; unfinished pages hidden; release fails on a shown unready page",
+   "kind": "test",
+   "test": "Tests/test_release.lua#release rules: pages (A-8c)"
+  },
+  {
+   "id": "D-009",
+   "ruling": "A-8d: the welcome tested on a class with no data",
+   "kind": "test",
+   "test": "Tests/test_release.lua#release rules: what a player sees (A-8b, A-8d)"
+  },
+  {
+   "id": "D-009",
+   "ruling": "A-8e: the release zip holds ClassIntel only, no probe names",
+   "kind": "test",
+   "test": "Tests/test_release.lua#release rules: the release zip (A-8e)"
+  },
+  {
+   "id": "D-009",
+   "ruling": "Talent plan: clean room, never read Sharpie's builds or code",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-010",
+   "ruling": "0.2.2-alpha1 cut for private testers",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-011",
+   "ruling": "Home is the first tab; /classintel opens on it; one row per ability at its highest rank",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#ClassIntel M2 fix 3: Home and its first-run welcome (D-011)"
+  },
+  {
+   "id": "D-012",
+   "ruling": "Enemy health is secret on Forever: never used",
+   "kind": "test",
+   "test": "Tests/test_check.lua#ClassIntel: secret game values never reach arithmetic (D-032)"
+  },
+  {
+   "id": "D-012",
+   "ruling": "Trainer section: Ready now (available, highest rank) and Coming soon",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#ClassIntel M2 fix 4: Ready now and Coming soon (D-012 bug 3, UX change)"
+  },
+  {
+   "id": "D-013",
+   "ruling": "M2 approved and merged (PR #3); M3 started",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-014",
+   "ruling": "Talents pick the rotation variant, for every class",
+   "kind": "test",
+   "test": "Tests/test_play.lua#M3 part 1: talents pick the steps (D-014)"
+  },
+  {
+   "id": "D-014",
+   "ruling": "Exorcism only on Undead or Demons; target-type spells say so",
+   "kind": "test",
+   "test": "Tests/test_play.lua#Exorcism"
+  },
+  {
+   "id": "D-015",
+   "ruling": "Class order; build parts without waiting; grow our own leveling model",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-016",
+   "ruling": "Leveling sim: pause and resume give the same result as an unbroken run",
+   "kind": "test",
+   "test": "Tests/test_levelsim.py#--resume"
+  },
+  {
+   "id": "D-017",
+   "ruling": "No full sim run until check60 is within 10% and E-19 calibrates enemy damage",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-018",
+   "ruling": "Part 3 (Rogue)",
+   "kind": "test",
+   "test": "Tests/test_play.lua#M3 part 3: Rogue (D-014, D-015)"
+  },
+  {
+   "id": "D-019",
+   "ruling": "The ideal rotation note: at most 2 items, current main tree only, never \"wrong\"",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#D-019: the ideal rotation for the level"
+  },
+  {
+   "id": "D-020",
+   "ruling": "How to play by situation, picked out of combat, the override holds until the situation changes",
+   "kind": "test",
+   "test": "Tests/test_situation.lua#D-020: the page follows the game, and your own pick holds until the situation changes"
+  },
+  {
+   "id": "D-021",
+   "ruling": "Long-fight rule by class fight length; two agreeing guides win",
+   "kind": "test",
+   "test": "Tests/test_situation.lua#D-021: the long-fight rule by class fight length, with the guides winning when two agree"
+  },
+  {
+   "id": "D-022",
+   "ruling": "Wands for casters; \"get one\" note; never for Druid or Shaman",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#D-022: wands for casters"
+  },
+  {
+   "id": "D-023",
+   "ruling": "Build the rest without waiting for tests; fix results before the next part",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-024",
+   "ruling": "Flame Shock and Earth Shock share a cooldown; Earth Shock to interrupt casters",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#D-024: Flame Shock and Earth Shock share a cooldown"
+  },
+  {
+   "id": "D-025",
+   "ruling": "Leveling model by band; sim steps off until calibrated",
+   "kind": "test",
+   "test": "Tests/test_bandsim.py#the leveling model by level band (D-025)"
+  },
+  {
+   "id": "D-026",
+   "ruling": "Talent validation Phase 0; community upload design-only until after a public release",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-027",
+   "ruling": "E-19 talent build per fight, bounded per class and band",
+   "kind": "test",
+   "test": "Tests/test_check.lua#E-19: the leveling log (D-018)"
+  },
+  {
+   "id": "D-028",
+   "ruling": "Sim first: a winner must win across gear, travel and pull size and agree with the guides",
+   "kind": "test",
+   "test": "Tests/test_bandsim.py#the leveling model by level band (D-025)"
+  },
+  {
+   "id": "D-029",
+   "ruling": "Band 2 and guide thresholds tested at their values",
+   "kind": "test",
+   "test": "Tests/test_band2.py#band 2 of the leveling model"
+  },
+  {
+   "id": "D-030",
+   "ruling": "Fight model: hit table, heals, crowd control, staggered arrival, potions",
+   "kind": "test",
+   "test": "Tests/test_d030.py#the d030 fight model"
+  },
+  {
+   "id": "D-031",
+   "ruling": "E-17 gear and armor fields",
+   "kind": "test",
+   "test": "Tests/test_check.lua#ClassIntelCheck: race, stats records and mobs (E-17, D-009)"
+  },
+  {
+   "id": "D-032",
+   "ruling": "Secret stats never reach arithmetic; never a base record",
+   "kind": "test",
+   "test": "Tests/test_check.lua#ClassIntelCheck: secret stats never crash a run (D-032)"
+  },
+  {
+   "id": "D-033",
+   "ruling": "Health = basehp + 20 + 15 x (Stamina - 20), x racial; mana 15 per Intellect",
+   "kind": "test",
+   "test": "Tests/test_fitstats.py#checks the health and mana formulas"
+  },
+  {
+   "id": "D-033",
+   "ruling": "TOC Interface 16001, 16002",
+   "kind": "test",
+   "test": "Tests/test_build.py#\"16001, 16002\" is accepted"
+  },
+  {
+   "id": "D-034",
+   "ruling": "WoWSims pin fd91935; armor from the user's record",
+   "kind": "test",
+   "test": "Tests/test_d034.py#the armor fitted from the user"
+  },
+  {
+   "id": "D-035",
+   "ruling": "Lessons: fingerprint, noise margin, sense checks, pilot, a sent version never changes",
+   "kind": "test",
+   "test": "Tests/test_d035.py#the BiSIntel lessons"
+  },
+  {
+   "id": "D-036",
+   "ruling": "Fights kept per class; errors counted; cloth armor from the record",
+   "kind": "test",
+   "test": "Tests/test_d036.py#the cloth armor rule"
+  },
+  {
+   "id": "D-037",
+   "ruling": "Only a class trainer's window replaces the saved list",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#window never replaces the saved class trainer list"
+  },
+  {
+   "id": "D-038",
+   "ruling": "Race and how-learned from the Forever ability pages; quest spells never under Ready now",
+   "kind": "test",
+   "test": "Tests/test_learn_wiki.py#D-038: the Forever ability pages"
+  },
+  {
+   "id": "D-038",
+   "ruling": "After a class trainer visit, Ready now is exactly its list",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#exact case: after the class trainer visit"
+  },
+  {
+   "id": "D-039",
+   "ruling": "Text review replaces screenshots: /cicheck saves every ready page's text per class",
+   "kind": "test",
+   "test": "Tests/test_review.lua#ClassIntel D-039: the text review"
+  },
+  {
+   "id": "D-039",
+   "ruling": "Releases no longer wait for 1.60.2 to go live",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-039",
+   "ruling": "0.3.25 cut; goes to CurseForge as Beta; 1.0.0 after the text review per class, the PTR test and merging PR #4",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-040",
+   "ruling": "Owner role: owner gives requirements, rulings, approvals and tests; Code decides how and proves it",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-040",
+   "ruling": "Must-read set <= 30 KB; Session_Handoff <= 3 KB; SPEC <= 15 KB",
+   "kind": "test",
+   "test": "Tests/test_check_docs.py#this repo passes"
+  },
+  {
+   "id": "D-040",
+   "ruling": "Every ruling has a test, or is marked manual",
+   "kind": "test",
+   "test": "Tests/test_rulings.py#every ruling has a test or is manual"
+  },
+  {
+   "id": "D-041",
+   "ruling": "A step's text names only spells the player has; else a short form, else hidden",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#fix 1, every class and spec at 60: take away any one spell"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Learn level: the Forever pages' first level wins over an earlier WoWSims rank (Ferocious Bite 32)",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#Ferocious Bite is learned at 32"
+  },
+  {
+   "id": "D-041",
+   "ruling": "A spell a shown step uses is never listed as left out",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#a spell a shown step uses is not \"left out\""
+  },
+  {
+   "id": "D-041",
+   "ruling": "Coming soon never says nothing more while ClassIntel's list has a spell to come",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#still shows Psychic Scream at 14"
+  },
+  {
+   "id": "D-041",
+   "ruling": "No wand: wand steps are left out and the note says get one",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#no wand: the note says get one, and no step uses a wand"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Rows from ClassIntel's list are labelled ClassIntel, not sim or guide",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#list for the rest (D-041 fix 6)"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Druid with tanking talents: Dungeon trash and boss open in Bear Form; the toggle still works",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#opens the dungeon situations in Bear Form"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Not now: hover-only text for Revive and Call Bird of Prey; Warrior Tough enemy matching Questing",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Situation audit report first (D041_Situations.md); changes built once after approval, with 0.3.26 fixes",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-042",
+   "ruling": "Hunter pet skills: design only, after 1.0.0; no code until approved",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Situation steps from the approved audit, each only in its approved situations and from its spell's level",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#each step keeps exactly its approved situations and its spell gate"
+  },
+  {
+   "id": "D-041",
+   "ruling": "At most 3 situation steps show; they do not count toward the 7 steps",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#at most 3 situation steps show"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Risk steps say their risk (Fear, Howl of Terror, Psychic Scream, Polymorph, Blizzard, Lay on Hands, Gouge)",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#risk steps say their risk"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Warlock tough Fear plus damage over time: the owner's rule plus Warcraft Tavern; no Fear step in a dungeon; Priest Renew: ClassIntel's own step",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#the Warlock tough Fear step is the owner"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Paladin: the stunned Judgement of Command clause only with Seal of Command",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#the stunned-Judgement clause only with Seal of Command"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Consecration: one threshold, 4 or more (Warcraft Tavern), in every spec",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#one threshold (4 or more"
+  },
+  {
+   "id": "D-041",
+   "ruling": "No situation is empty for any spec at 10, 30 or 60",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#no situation is empty for any spec at level 10, 30 or 60"
+  },
+  {
+   "id": "D-042",
+   "ruling": "Pet skills: the player's own faction zones plus contested zones; never the other faction's zones",
+   "kind": "manual",
+   "test": "manual"
+  }
+ ]
+}

@@ -478,7 +478,27 @@ T.describe('ClassIntelCheck: race, stats records and mobs (E-17, D-009)', functi
     T.eq(e.maxHealth, 500); T.eq(e.maxMana, 400); T.eq(e.meleeCrit, 5.5); T.eq(e.dodge, 4.25)
     T.eq(e.spellCrit.holy, 3.2); T.eq(e.form, 0)
   end)
-  local K24, K25 = 'PALADIN:Human:24:spec Retribution:cfg77:form0', 'PALADIN:Human:25:spec Retribution:cfg77:form0'
+  T.it('E-17 (D-031): armor from UnitArmor, and Stamina, Intellect and armor summed from the worn items', function()
+    local W, NS, db = boot({ worn = { [5] = 'item:5', [16] = 'item:1' } })
+    local e = db.runs[1].results.E17
+    T.eq(e.armor.base, 300); T.eq(e.armor.effective, 330); T.eq(e.armor.pos, 30)
+    T.eq(e.gear.worn, 2); T.eq(e.gear.sta, 16); T.eq(e.gear.int, 3); T.eq(e.gear.armor, 90); T.eq(e.gear.notLoaded, 0)
+    T.eq(e.gear.noGear, false)
+    local rec
+    for _, r in pairs(db.stats) do rec = r end
+    T.eq(rec.gear.sta, 16); T.eq(rec.armor.effective, 330)
+  end)
+  T.it('E-17 (D-031): a character wearing nothing is marked noGear, with zero gear stats', function()
+    local W, NS, db = boot({ naked = true })
+    local e = db.runs[1].results.E17
+    T.eq(e.gear.worn, 0); T.eq(e.gear.noGear, true); T.eq(e.gear.sta, 0)
+  end)
+  T.it('E-17 (D-031): an item not loaded yet is counted, and its stats are left out of the sums', function()
+    local W, NS, db = boot({ itemLate = true, worn = { [5] = 'item:5', [16] = 'item:1' } })
+    local e = db.runs[1].results.E17
+    T.eq(e.gear.worn, 2); T.eq(e.gear.notLoaded, 1); T.eq(e.gear.sta, 12)
+  end)
+  local K24, K25 = 'PALADIN:Human:24:spec Retribution:cfg77:form0:gearworn', 'PALADIN:Human:25:spec Retribution:cfg77:form0:gearworn'
   T.it('one stats record per class, race, level and form, kept apart from the 12-run cap', function()
     local W, NS, db = boot()
     T.truthy(db.stats[K24])
@@ -493,7 +513,7 @@ T.describe('ClassIntelCheck: race, stats records and mobs (E-17, D-009)', functi
     local W, NS, db = boot({ class = 'DRUID', classLoc = 'Druid', race = { 'Tauren', 'Tauren', 6 }, talents = false, level = 11 })
     W.env.UnitStat = function(u, i) if W.form == 1 then return 30 + i, 30 + i, 0, 0 end; return 20 + i, 20 + i, 0, 0 end
     W:setForm(0); W:setForm(1)
-    local rec = db.stats['DRUID:Tauren:11:spec none:cfgnone:form1']
+    local rec = db.stats['DRUID:Tauren:11:spec none:cfgnone:form1:gearworn']
     T.truthy(rec); T.eq(rec.vsNoForm.str.base, 10); T.eq(rec.vsNoForm.str.stat, 10)
   end)
   T.it('a target mob: level, classification, max health, kind; once per kind; never a player', function()
@@ -567,7 +587,7 @@ T.describe('ClassIntelCheck: M2 fix 3 probe bugs (D-011)', function()
   T.it('(c) stats are keyed by talent loadout too: a dual-spec switch is a new record, not a "form"', function()
     local W = F.new()
     local NS, db = boot(W)
-    T.truthy(db.stats['PALADIN:Human:24:spec Retribution:cfg77:form0'])
+    T.truthy(db.stats['PALADIN:Human:24:spec Retribution:cfg77:form0:gearworn'])
     -- the switch: another config, points in Protection
     W.env.C_ClassTalents.GetActiveConfigID = function() return 78 end
     local cfg = W.env.C_Traits.GetConfigInfo
@@ -575,15 +595,15 @@ T.describe('ClassIntelCheck: M2 fix 3 probe bugs (D-011)', function()
     local node = W.env.C_Traits.GetNodeInfo
     W.env.C_Traits.GetNodeInfo = function(c, n) local i = node(77, n); if i then i.groupIDs = { 2 } end; return i end
     NS.Run.RunAll('talents')
-    local rec = db.stats['PALADIN:Human:24:spec Protection:cfg78:form0']
+    local rec = db.stats['PALADIN:Human:24:spec Protection:cfg78:form0:gearworn']
     T.truthy(rec); T.eq(rec.spec, 'Protection'); T.eq(rec.configID, 78)
-    T.truthy(db.stats['PALADIN:Human:24:spec Retribution:cfg77:form0'], 'the first spec kept')
+    T.truthy(db.stats['PALADIN:Human:24:spec Retribution:cfg77:form0:gearworn'], 'the first spec kept')
   end)
   T.it('(c) the aura or stance on is saved by name with each record', function()
     local W = F.new({ names = { [465] = 'Devotion Aura' }, form = 1 })
     W.env.GetShapeshiftFormInfo = function(i) if i == 1 then return 135893, true, true, 465 end end
     local NS, db = boot(W)
-    local rec = db.stats['PALADIN:Human:24:spec Retribution:cfg77:form1']
+    local rec = db.stats['PALADIN:Human:24:spec Retribution:cfg77:form1:gearworn']
     T.truthy(rec); T.eq(rec.formSpell, 465); T.eq(rec.formName, 'Devotion Aura')
   end)
 
@@ -668,5 +688,778 @@ T.describe('ClassIntelCheck: M2 fix 3 probe bugs (D-011)', function()
     for _, l in ipairs(W.chat) do if l:find('E-16: talent groups not read', 1, true) then n = n + 1 end end
     T.eq(n, 4); T.eq(#W.timers, 0)
   end)
+  T.it('D-013 nit 1: a mob log from another version starts again (no old lastError beside errors 0)', function()
+    local W = F.new({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, groups = WAR3, talents = { { 101, { 503 }, 2, 1 } } })
+    W.env.UnitIsPlayer = function(u) if u == 'player' then return true end end
+    W.env.ClassIntelCheckDB = { version = 1, runs = {}, mobLog = { version = '0.2.3-m2', events = 12, saved = 0, errors = 0,
+      lastError = "Run.lua:197: invalid value (secret) at index 3 in table for 'concat'" } }
+    local NS, db = boot(W)
+    W:setTarget({ 13, 'normal', 300, false, 'Beast' })
+    T.eq(db.mobLog.version, NS.VERSION); T.isnil(db.mobLog.lastError); T.eq(db.mobLog.events, 1); T.eq(db.mobLog.errors, 0)
+    NS.Checks.Target = function() error('boom') end
+    W:setTarget({ 14, 'normal', 300, false, 'Beast' })
+    T.eq(db.mobLog.lastErrorVersion, NS.VERSION); T.eq(db.mobLog.errors, 1)
+  end)
 end)
 
+T.describe('ClassIntelCheck: E-18 the talents that pick the steps (D-014)', function()
+  local NAMES = { [7001] = 'Unsealed Wrath', [7002] = 'Seal of Command', [7003] = 'Consecrated Ground' }
+  local function probe(opts)
+    local W = F.new(opts)
+    F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W.env.ClassIntelCheckDB.runs[1].results.E18
+  end
+  T.it('finds each name in the tree with its spell ID and ranks, bought or not; IsPlayerSpell agrees: pass', function()
+    local bought = { [7002] = true }
+    local e = probe({ level = 40, names = NAMES, isPlayerSpell = function(id) return bought[id] == true end,
+      talents = { { 1, 3, 0, 7001 }, { 2, 3, 1, 7002 }, { 3, 1, 0, 7003 }, { 4, 3, 5, 20117 } } })
+    T.eq(e.status, 'pass'); T.eq(e.found, 3); T.eq(e.agree, 3)
+    T.eq(e.talents['Unsealed Wrath'].spell, 7001); T.eq(e.talents['Unsealed Wrath'].bought, false)
+    T.eq(e.talents['Seal of Command'].rank, 1); T.eq(e.talents['Seal of Command'].known.ip, true)
+  end)
+  T.it('IsPlayerSpell disagreeing with the ranks bought: fallback, not pass', function()
+    local e = probe({ level = 40, names = NAMES, isPlayerSpell = function() return false end,
+      talents = { { 1, 3, 1, 7001 }, { 2, 3, 1, 7002 }, { 3, 1, 0, 7003 } } })
+    T.eq(e.status, 'fallback'); T.eq(e.agree, 1)
+  end)
+  T.it('a name missing from the tree: fallback; none: fail; another class or no talents: n/a', function()
+    T.eq(probe({ level = 40, names = NAMES, talents = { { 1, 3, 1, 7001 } } }).status, 'fallback')
+    T.eq(probe({ level = 40, names = NAMES, talents = { { 4, 3, 5, 20117 } } }).status, 'fail')
+    T.eq(probe({ class = 'NOCLASS', classLoc = 'Noclass', level = 40 }).status, 'n/a')
+    T.eq(probe({ class = 'WARRIOR', classLoc = 'Warrior', level = 40, names = { [12862] = 'Improved Slam', [20500] = 'Improved Berserker Rage', [1310222] = 'Spearing Strike' },
+      talents = { { 1, 1, 1, 12862 }, { 2, 2, 0, 20500 }, { 3, 1, 1, 1310222 } } }).found, 3)
+    T.eq(probe({ level = 5, talents = false }).status, 'n/a')
+  end)
+end)
+
+T.describe('E-18: the probe checks every talent that picks a step variant (D-014)', function()
+  T.it('for each class with steps, BRANCH_TALENTS names every talent a variant needs', function()
+    local W = F.new()
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local CI = F.load(F.new(), 'ClassIntel', root)
+    local n = 0
+    for cls, P in pairs(CI.Data.PLAY) do
+      local want = {}
+      for _, name in ipairs(NS.Checks.BRANCH_TALENTS[cls] or {}) do want[name] = true end
+      for _, def in pairs(P.specs) do
+        for _, v in ipairs(def.variants or {}) do
+          for _, name in ipairs(v.needs) do n = n + 1; T.truthy(want[name], cls .. ': the probe does not check ' .. name) end
+        end
+      end
+    end
+    T.truthy(n >= 10)
+  end)
+end)
+
+T.describe('E-19: the leveling log (D-018)', function()
+  local function lvl(opts)
+    local W = F.new(opts)
+    local t, xp, hp = 100, 50, 300
+    W.env.GetTime = function() return t end
+    W.env.UnitXP = function() return xp end
+    W.env.UnitXPMax = function() return 400 end
+    W.env.UnitHealth = function() return hp end
+    W.env.UnitHealthMax = function() return 300 end
+    W.env.UnitPower = function() return 400 end
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, function(a, b, c) t = a or t; xp = b or xp; hp = c or hp end
+  end
+  T.it('a fight: its length, the experience it gave, and the rest until health is full', function()
+    local W, NS, set = lvl({ level = 12 })
+    W:fire('PLAYER_REGEN_DISABLED')
+    set(112, 80, 150)
+    W:fire('PLAYER_REGEN_ENABLED')
+    set(130, nil, 300)
+    W:fire('UNIT_HEALTH', 'player')
+    local L = W.env.ClassIntelCheckDB.leveling
+    local r = L.byClass.PALADIN.byLevel['12']
+    T.eq(r.fights, 1); T.eq(r.xpFights, 1); T.eq(r.fightSec, 12); T.eq(r.rests, 1); T.eq(r.restSec, 18)
+    T.eq(L.byClass.PALADIN.recent[1].xp, 30); T.eq(L.byClass.PALADIN.recent[1].rest, 18)
+    T.eq(NS.Leveling.E19().status, 'pass')
+  end)
+  T.it('a rest cut short by the next fight, and a death', function()
+    local W, NS, set = lvl({ level = 12 })
+    W:fire('PLAYER_REGEN_DISABLED'); set(110, 60, 100); W:fire('PLAYER_REGEN_ENABLED')
+    set(115); W:fire('PLAYER_REGEN_DISABLED')
+    set(120, nil, 0); W:fire('PLAYER_DEAD'); W:fire('PLAYER_REGEN_ENABLED')
+    local r = W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.byLevel['12']
+    T.eq(r.restsCut, 1); T.eq(r.restSec, 5); T.eq(r.deaths, 1); T.eq(r.fights, 2)
+    T.truthy(W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.recent[2].died)
+  end)
+  T.it('schema 2 (D-025): per class, kept across probe versions; schema 1 rows kept under legacy', function()
+    local W = F.new({ level = 5, class = 'MAGE', classLoc = 'Mage' })
+    W.env.ClassIntelCheckDB = { leveling = { version = '0.3.0-m3', byLevel = { ['4'] = { fights = 3 } }, recent = {}, secret = {} } }
+    local t, hp = 100, 300
+    W.env.GetTime = function() return t end
+    W.env.UnitHealth = function() return hp end
+    W.env.UnitHealthMax = function() return 300 end
+    W.env.UnitPower = function() return 400 end
+    W.env.UnitPowerMax = function() return 400 end
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    W:fire('PLAYER_LOGIN'); W:flush()
+    W:fire('PLAYER_REGEN_DISABLED'); t = 110; hp = 200; W:fire('PLAYER_REGEN_ENABLED')
+    local L = W.env.ClassIntelCheckDB.leveling
+    T.eq(L.schema, 2); T.eq(L.legacy['4'].fights, 3)
+    T.eq(L.byClass.MAGE.byLevel['5'].fights, 1); T.isnil(L.byClass.PALADIN)
+    L.version = 'an older probe'                       -- a new probe version keeps the log
+    W:fire('PLAYER_REGEN_DISABLED'); t = 120; W:fire('PLAYER_REGEN_ENABLED')
+    T.eq(W.env.ClassIntelCheckDB.leveling.byClass.MAGE.byLevel['5'].fights, 2)
+    T.eq(NS.Leveling.E19().classes, 'MAGE')
+  end)
+  T.it('travel from full health and mana to the next pull (capped), tough fights and the spells cast', function()
+    local W, NS, set = lvl({ level = 12 })
+    W:fire('PLAYER_REGEN_DISABLED'); set(110, 60, 300); W:fire('PLAYER_REGEN_ENABLED')   -- ends full: travel starts
+    set(130); W:setTarget({ 16, 'normal', 500 }); W:fire('PLAYER_REGEN_DISABLED')
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'Cast-guid-1', 20271)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'Cast-guid-2', 20271)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'target', 'Cast-guid-3', 9999)        -- not the player's: not counted
+    set(140, 90, 300); W:fire('PLAYER_REGEN_ENABLED')
+    set(1000); W:fire('PLAYER_REGEN_DISABLED')                                 -- a long break: capped
+    local C = W.env.ClassIntelCheckDB.leveling.byClass.PALADIN
+    local r = C.byLevel['12']
+    T.eq(r.travels, 2); T.eq(r.travelSec, 20 + NS.Leveling.TRAVEL_CAP); T.eq(r.toughFights, 1)
+    T.eq(C.casts['12'][20271], 2); T.isnil(C.casts['12'][9999])
+    for k in pairs(C.casts['12']) do T.eq(type(k), 'number') end
+  end)
+  T.it('health lost and mana used in each fight, in % of max (D-025: sets enemy damage apart from food speed)', function()
+    local W, NS, set = lvl({ level = 12 })
+    local mana = 400
+    W.env.UnitPowerMax = function() return 400 end
+    W.env.UnitPower = function() return mana end
+    W:fire('PLAYER_REGEN_DISABLED'); set(110, 60, 150); mana = 100; W:fire('PLAYER_REGEN_ENABLED')
+    local r = W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.byLevel['12']
+    T.eq(r.hpFights, 1); T.eq(r.hpLost, 50); T.eq(r.manaFights, 1); T.eq(r.manaUsed, 75)
+    set(200, nil, 300); mana = 400; W:fire('UNIT_HEALTH', 'player')
+    W:fire('PLAYER_REGEN_DISABLED'); set(210, nil, 270); W:fire('PLAYER_REGEN_ENABLED')
+    T.eq(r.hpLost, 60); T.eq(r.manaUsed, 75)
+    T.eq(W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.recent[2].hpLost, 10)
+  end)
+  T.it('the talent build of each fight (D-026): read on login and on a talent event, never in a fight', function()
+    local W, NS, set = lvl({ level = 12, talents = { { 301, 1, 2, 1001 }, { 205, 1, 1, 1002 }, { 400, 2, 0, 1003 } } })
+    local C = function() return W.env.ClassIntelCheckDB.leveling.byClass.PALADIN end
+    T.eq(NS.Leveling.build, '205:1,301:2')
+    local calls, real = 0, W.env.C_Traits.GetNodeInfo
+    W.env.C_Traits.GetNodeInfo = function(...) calls = calls + 1; return real(...) end
+    W:fire('PLAYER_REGEN_DISABLED'); set(110, 60, 150); W:fire('PLAYER_REGEN_ENABLED')
+    T.eq(calls, 0, 'no talent read at a fight\'s start or end')
+    local id = next(C().byBuild['12'])
+    T.eq(C().builds[id].s, '205:1,301:2'); T.eq(C().builds[id].band, 2); T.eq(C().byBuild['12'][id].fights, 1)
+    T.eq(C().byBuild['12'][id].hpLost, 50)
+    set(200, nil, 300); W:fire('UNIT_HEALTH', 'player')
+    T.eq(C().byBuild['12'][id].rests, 1)
+    W.env.C_Traits.GetNodeInfo = function(c, n) local r = real(c, n); if r and n == 400 then r.ranksPurchased = 1 end; return r end
+    W:fire('TRAIT_CONFIG_UPDATED')
+    T.eq(NS.Leveling.build, '205:1,301:2,400:1')
+    W:fire('PLAYER_REGEN_DISABLED'); set(210, nil, 150); W:fire('PLAYER_REGEN_ENABLED')
+    local n = 0; for _ in pairs(C().byBuild['12']) do n = n + 1 end
+    T.eq(n, 2, 'the new build has its own row'); T.eq(C().byLevel['12'].fights, 2)
+    W:fire('PLAYER_REGEN_DISABLED')            -- the rest after it is cut short by the next pull: still counted
+    local new; for i, b in pairs(C().builds) do if b.s == '205:1,301:2,400:1' then new = i end end
+    T.eq(C().byBuild['12'][new].rests, 1)
+  end)
+  T.it('below level 10 the build is none; level bands match bandsim.py', function()
+    local _, NS = lvl({ level = 5, talents = false })
+    T.eq(NS.Leveling.build, 'none')
+    T.eq(NS.Leveling.Band(1), 1); T.eq(NS.Leveling.Band(9), 1); T.eq(NS.Leveling.Band(10), 2); T.eq(NS.Leveling.Band(19), 2)
+    T.eq(NS.Leveling.Band(50), 6); T.eq(NS.Leveling.Band(60), 6)
+  end)
+  T.it('bounded: at most BUILDS_MAX builds per class and band, the oldest used dropped with its rows', function()
+    local W, NS, set = lvl({ level = 12 })
+    local Lv, t = NS.Leveling, 1000
+    for i = 1, Lv.BUILDS_MAX + 4 do
+      Lv.build = 'b' .. i
+      t = t + 20; set(t); W:fire('PLAYER_REGEN_DISABLED'); t = t + 10; set(t); W:fire('PLAYER_REGEN_ENABLED')
+    end
+    local C = W.env.ClassIntelCheckDB.leveling.byClass.PALADIN
+    local n, names = 0, {}
+    for id, b in pairs(C.builds) do n = n + 1; names[b.s] = id end
+    T.eq(n, Lv.BUILDS_MAX)
+    T.isnil(names.b1); T.isnil(names.b4); T.truthy(names.b5); T.truthy(names['b' .. (Lv.BUILDS_MAX + 4)])
+    local rows = 0; for _ in pairs(C.byBuild['12']) do rows = rows + 1 end
+    T.eq(rows, Lv.BUILDS_MAX, 'a dropped build\'s rows go too')
+    -- a build used again is kept over older ones
+    Lv.build = 'b5'; t = t + 20; set(t); W:fire('PLAYER_REGEN_DISABLED'); t = t + 10; set(t); W:fire('PLAYER_REGEN_ENABLED')
+    Lv.build = 'new'; t = t + 20; set(t); W:fire('PLAYER_REGEN_DISABLED'); t = t + 10; set(t); W:fire('PLAYER_REGEN_ENABLED')
+    names = {}; for id, b in pairs(C.builds) do names[b.s] = id end
+    T.truthy(names.b5, 'used recently: kept'); T.isnil(names.b6, 'the oldest used went instead')
+  end)
+  T.it('cost per fight (D-026): a fight\'s start and end stay small in time and saved size', function()
+    local W, NS, set = lvl({ level = 12 })
+    local t = 1000
+    collectgarbage('collect')
+    local t0 = os.clock()
+    for i = 1, 3000 do
+      t = t + 20; set(t, nil, 300); W:fire('PLAYER_REGEN_DISABLED')
+      W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g', 20000 + (i % 100))
+      t = t + 10; set(t, nil, 200); W:fire('PLAYER_REGEN_ENABLED')
+    end
+    local per = (os.clock() - t0) / 3000
+    T.truthy(per < 0.002, string.format('%.3f ms a fight in the test client', per * 1000))
+    if os.getenv('CI_COST') then print(string.format('E-19 cost: %.4f ms a fight', per * 1000)) end
+    local L = W.env.ClassIntelCheckDB.leveling
+    T.eq(#L.byClass.PALADIN.recent, NS.Leveling.LOG_MAX)   -- D-036: per class
+    local ids = 0; for _ in pairs(L.byClass.PALADIN.casts['12']) do ids = ids + 1 end
+    T.eq(ids, NS.Leveling.CAST_IDS_MAX, 'spells cast per level are capped')
+    local function size(x, seen)
+      if type(x) ~= 'table' then return 1 end
+      local n = 1
+      for k, v in pairs(x) do n = n + size(k) + size(v) end
+      return n
+    end
+    local s1 = size(L)
+    for i = 1, 3000 do
+      t = t + 20; set(t, nil, 300); W:fire('PLAYER_REGEN_DISABLED'); t = t + 10; set(t, nil, 200); W:fire('PLAYER_REGEN_ENABLED')
+    end
+    T.eq(size(L), s1, 'the saved data does not grow with more fights at one level and build')
+  end)
+  T.it('no fight yet: not yet; a secret health is never used', function()
+    local W, NS = lvl({ level = 12 })
+    T.truthy(NS.Leveling.E19().status:find('not yet', 1, true))
+    W.env.issecretvalue = function(v) return v == 300 end
+    W:fire('PLAYER_REGEN_DISABLED'); W:fire('PLAYER_REGEN_ENABLED')
+    T.truthy(W.env.ClassIntelCheckDB.leveling.secret.health)
+  end)
+  -- D-036: a Priest 11's fights were missing from the shared list of 30, which a level 60's fights filled
+  T.it('D-036: a level 60\'s fights never push out another class\'s, and each fight names the probe version', function()
+    local W, NS, set = lvl({ level = 11, class = 'PRIEST' })
+    W:fire('PLAYER_REGEN_DISABLED'); set(115, 90, 200); W:fire('PLAYER_REGEN_ENABLED')
+    local L = W.env.ClassIntelCheckDB.leveling
+    W.env.UnitClass = function() return 'Paladin', 'PALADIN' end
+    W.env.UnitLevel = function() return 60 end
+    for i = 1, 40 do set(200 + 20 * i); W:fire('PLAYER_REGEN_DISABLED'); set(210 + 20 * i); W:fire('PLAYER_REGEN_ENABLED') end
+    T.eq(#L.byClass.PRIEST.recent, 1); T.eq(L.byClass.PRIEST.recent[1].lv, 11)
+    T.eq(#L.byClass.PALADIN.recent, NS.Leveling.LOG_MAX)
+    T.eq(L.byClass.PRIEST.recent[1].v, NS.VERSION)
+    T.eq(L.byClass.PRIEST.byLevel['11'].fights, 1)
+  end)
+  T.it('D-036: an error in the fight log is counted and kept with the version, not lost', function()
+    local W, NS = lvl({ level = 11, class = 'PRIEST' })
+    local real = NS.Leveling.FightEnd
+    NS.Leveling.FightEnd = function() error('boom') end
+    W:fire('PLAYER_REGEN_DISABLED'); W:fire('PLAYER_REGEN_ENABLED')
+    NS.Leveling.FightEnd = real
+    local E = W.env.ClassIntelCheckDB.leveling.errors
+    T.eq(E.count, 1); T.truthy(E.last:find('FightEnd', 1, true)); T.truthy(E.last:find(NS.VERSION, 1, true))
+    T.truthy(NS.Leveling.E19().status:find('fail', 1, true))
+  end)
+end)
+
+T.describe('E-20: Data/Learn.lua against the game (D-019)', function()
+  local function learn()
+    local W = F.new()
+    return F.load(W, 'ClassIntel', root).Data.LEARN
+  end
+  T.it('the probe\'s expected tiers, max ranks and learn levels equal Data/Learn.lua, for every talent E-18 checks', function()
+    local W = F.new()
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local L, Lv = learn(), NS.Leveling
+    for cls, names in pairs(NS.Checks.BRANCH_TALENTS) do
+      for _, n in ipairs(names) do
+        local exp, t = Lv.TIERS[cls] and Lv.TIERS[cls][n], L[cls].talents[n]
+        T.truthy(exp, cls .. ': E-20 has no tier for ' .. n)
+        T.eq(exp[1], t.tier, cls .. ' ' .. n .. ' tier'); T.eq(exp[2], t.max, cls .. ' ' .. n .. ' max')
+      end
+    end
+    for cls, list in pairs(Lv.LEARN_LEVELS) do
+      for n, lv in pairs(list) do T.eq(lv, L[cls].spells[n][1][2], cls .. ' ' .. n) end
+    end
+  end)
+  T.it('tiers from posY per group, max ranks and the trainer: pass; a wrong tier: fallback; below 10: n/a', function()
+    local names = { [1311001] = 'Unsealed Wrath', [20375] = 'Seal of Command', [1311002] = 'Consecrated Ground' }
+    -- tree 3 rows by posY 0..3600 (7 rows): Seal of Command on row 3, Unsealed Wrath on row 7; tree 1: Consecrated Ground on row 5
+    local tal = { { 1, 3, 1, 7, 0, 5 }, { 2, 3, 0, 9, 600, 5 }, { 3, 3, 0, 20375, 1200, 1 }, { 4, 3, 0, 10, 1800, 5 }, { 5, 3, 0, 11, 2400, 5 },
+      { 6, 3, 0, 12, 3000, 5 }, { 7, 3, 0, 1311001, 3600, 1 }, { 8, 1, 0, 13, 0, 5 }, { 9, 1, 0, 14, 600, 5 }, { 10, 1, 0, 15, 1200, 5 },
+      { 11, 1, 0, 16, 1800, 5 }, { 12, 1, 0, 1311002, 2400, 2 } }
+    local W = F.new({ level = 40, talents = tal, names = names })
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local rows = { { n = 'Exorcism', l = 20 }, { n = 'Hammer of Wrath', l = 44 }, { n = 'Seal of Fury', l = 10 }, { n = 'Holy Strike', l = 6 } }
+    local e = NS.Leveling.E20('PALADIN', rows)
+    T.eq(e.talents['Seal of Command'].tier, 3); T.eq(e.talents['Unsealed Wrath'].tier, 7); T.eq(e.talents['Consecrated Ground'].tier, 5)
+    T.eq(e.status, 'pass', e.why)
+    rows[2].l = 40
+    T.eq(NS.Leveling.E20('PALADIN', rows).status, 'fallback')
+    rows[2].l = 44
+    tal[7][6] = 2                                                    -- a max rank that differs
+    T.eq(NS.Leveling.E20('PALADIN', rows).status, 'fallback')
+    local W2 = F.new({ level = 5, talents = false })
+    local NS2 = F.load(W2, 'ClassIntelCheck', root)
+    T.eq(NS2.Leveling.E20('PALADIN', {}).status, 'n/a')
+    T.eq(NS2.Leveling.E20('NOCLASS', {}).status, 'n/a')
+  end)
+end)
+
+T.describe('E-21: the calls the situation pick reads (D-020)', function()
+  local function probe(opts)
+    local W = F.new(opts)
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS
+  end
+  T.it('a run with no target: every call there and plain, not yet (no target seen)', function()
+    local W, NS = probe({ level = 20 })
+    local e = W.env.ClassIntelCheckDB.runs[#W.env.ClassIntelCheckDB.runs].results.E21
+    T.eq(#e.missing, 0); T.eq(#e.secret, 0)
+    T.truthy(e.status:find('not yet', 1, true))
+    T.eq(e.now.target, 'none'); T.eq(e.now.inInstance, false); T.eq(e.now.instanceType, 'none')
+  end)
+  T.it('a target change in a dungeon group is kept, with the level difference; then the check passes', function()
+    local W, NS = probe({ level = 30, instance = { true, 'party' }, group = true })
+    W:setTarget({ 33, 'elite', 5000, false, 'Humanoid' })
+    W:setTarget({ -1, 'worldboss', 9, false, 'Dragonkin' })
+    local d = W.env.ClassIntelCheckDB.situation
+    local elite, boss
+    for _, r in ipairs(d.seen) do
+      if type(r.target) == 'table' and r.target.classification == 'elite' then elite = r end
+      if type(r.target) == 'table' and r.target.classification == 'worldboss' then boss = r end
+    end
+    T.eq(elite.levelDiff, 3); T.eq(elite.inGroup, true); T.eq(elite.instanceType, 'party'); T.eq(elite.reason, 'target')
+    T.eq(boss.levelDiff, 'skull')
+    T.eq(NS.Leveling.E21().status, 'pass')
+    for _, r in ipairs(d.seen) do T.falsy(r.maxHealth); T.falsy(type(r.target) == 'table' and r.target.maxHealth) end
+  end)
+  T.it('the same kind twice is counted, not saved again; the record is capped', function()
+    local W, NS = probe({ level = 30 })
+    W:setTarget({ 30, 'normal', 1, false, 'Beast' }); W:setTarget({ 31, 'normal', 1, false, 'Beast' })
+    local d = W.env.ClassIntelCheckDB.situation
+    local n = 0
+    for _, r in ipairs(d.seen) do if type(r.target) == 'table' then n = n + 1; T.eq(r.count, 2) end end
+    T.eq(n, 1)
+    NS.Leveling.SIT_MAX = #d.seen
+    W:setTarget({ 30, 'rare', 1, false, 'Beast' })
+    T.eq(d.full, 1)
+  end)
+  T.it('a secret value fails the check and is saved as secret; a missing call fails it', function()
+    local W, NS = probe({ level = 30 })
+    W.env.issecretvalue = function(v) return v == 'elite' end
+    W:setTarget({ 30, 'elite', 1, false, 'Beast' })
+    local e = NS.Leveling.E21()
+    T.eq(e.status, 'fail'); T.eq(e.secret[1], 'classification')
+    local W2, NS2 = probe({ level = 30 })
+    W2.env.IsInGroup = nil
+    T.eq(NS2.Leveling.E21().status, 'fail'); T.truthy(NS2.Leveling.E21().why:find('IsInGroup', 1, true))
+  end)
+end)
+
+T.describe('E-22: the ranged slot, for "you don\'t have a wand yet" (D-022)', function()
+  local function probe(opts)
+    local W = F.new(opts)
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS
+  end
+  T.it('an empty ranged slot: pass, empty, no wand; saved with the run', function()
+    local W, NS = probe({ level = 20 })
+    local e = W.env.ClassIntelCheckDB.runs[#W.env.ClassIntelCheckDB.runs].results.E22
+    T.eq(e.status, 'pass'); T.eq(e.empty, true); T.eq(e.isWand, false)
+  end)
+  T.it('a wand: pass, with its item class and subclass and the path that gave them', function()
+    local W, NS = probe({ level = 20, ranged = { 2, 19 } })
+    local e = NS.Leveling.E22()
+    T.eq(e.status, 'pass'); T.eq(e.isWand, true); T.eq(e.path, 'C_Item.GetItemInfoInstant')
+    T.eq(e.paths['C_Item.GetItemInfoInstant'].classID, 2); T.eq(e.paths['C_Item.GetItemInfoInstant'].subclassID, 19)
+  end)
+  T.it('a bow is not a wand; an item with no class from either call fails, saying why', function()
+    local W, NS = probe({ level = 20, ranged = { 2, 2 } })
+    T.eq(NS.Leveling.E22().isWand, false)
+    W, NS = probe({ level = 20, ranged = 'unloaded' })
+    local e = NS.Leveling.E22()
+    T.eq(e.status, 'fail'); T.truthy(e.why:find('GetItemInfoInstant', 1, true))
+  end)
+  T.it('no GetInventoryItemID at all: fail, named', function()
+    local W = F.new({ level = 20 })
+    W.env.GetInventoryItemID = nil
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local e = NS.Leveling.E22()
+    T.eq(e.status, 'fail'); T.truthy(e.why:find('GetInventoryItemID', 1, true))
+  end)
+end)
+
+T.describe('E-23: movement out of combat (D-028)', function()
+  local function probe(opts)
+    local W = F.new(opts or { level = 20 })
+    local t, speed, run, mounted, buff = 100, 0, 7, false, nil
+    W.env.GetTime = function() return t end
+    W.env.GetUnitSpeed = function() return speed, run end
+    W.env.IsMounted = function() return mounted end
+    W.env.UnitHealth = function() return 300 end
+    W.env.UnitHealthMax = function() return 300 end
+    W.env.UnitPower = function() return 400 end
+    W.env.UnitPowerMax = function() return 400 end
+    W.env.C_UnitAuras = { GetPlayerAuraBySpellID = function(id) if id == buff then return { spellId = id } end return nil end }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    W:fire('PLAYER_LOGIN'); W:flush()                       -- the login run makes the saved table
+    W.env.ClassIntelCheckDB.leveling.byClass.PALADIN = nil   -- forget the ticks the flush ran
+    return W, NS, function(o) speed = o.speed or speed; run = o.run or run; if o.mounted ~= nil then mounted = o.mounted end
+      if o.buff ~= nil then buff = o.buff or nil end; t = o.t or t end
+  end
+  local function row(W, lv) return W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.move.byLevel[tostring(lv or 20)] end
+  T.it('a ticker starts at login only when GetUnitSpeed exists, and never twice', function()
+    local W, NS = probe()
+    T.truthy(NS.Leveling.ticking); T.eq(NS.Leveling.StartMoveTicker(), false)
+    local W2 = F.new({ level = 20 }); local NS2 = F.load(W2, 'ClassIntelCheck', root); W2:fire('PLAYER_LOGIN')
+    T.isnil(NS2.Leveling.ticking); T.eq(NS2.Leveling.E23().status, 'fail'); T.truthy(NS2.Leveling.E23().why:find('GetUnitSpeed', 1, true))
+  end)
+  T.it('out of combat: seconds, seconds moving and yards; standing still adds no yards', function()
+    local W, NS, set = probe()
+    set({ speed = 7 }); NS.Leveling.MoveTick(1); NS.Leveling.MoveTick(1)
+    set({ speed = 0 }); NS.Leveling.MoveTick(1)
+    local r = row(W)
+    T.eq(r.sec, 3); T.eq(r.movingSec, 2); T.eq(r.yards, 14)
+  end)
+  T.it('nothing is counted in a fight', function()
+    local W, NS, set = probe()
+    set({ speed = 7 }); W:fire('PLAYER_REGEN_DISABLED')
+    T.eq(NS.Leveling.MoveTick(1), 'fight')
+    W.env.UnitAffectingCombat = function() return true end
+    W:fire('PLAYER_REGEN_ENABLED')
+    T.eq(NS.Leveling.MoveTick(1), 'combat')
+  end)
+  T.it('a trip: yards and seconds from one fight\'s end to the next pull, capped', function()
+    local W, NS, set = probe()
+    W:fire('PLAYER_REGEN_DISABLED'); W:fire('PLAYER_REGEN_ENABLED')
+    set({ speed = 7 }); for _ = 1, 12 do NS.Leveling.MoveTick(1) end
+    set({ speed = 0 }); for _ = 1, 3 do NS.Leveling.MoveTick(1) end
+    W:fire('PLAYER_REGEN_DISABLED')
+    local r = row(W)
+    T.eq(r.trips, 1); T.eq(r.tripYd, 84); T.eq(r.tripSec, 15)
+    W:fire('PLAYER_REGEN_ENABLED')
+    set({ speed = 7 }); for _ = 1, 100 do NS.Leveling.MoveTick(1) end
+    W:fire('PLAYER_REGEN_DISABLED')
+    T.eq(r.trips, 2); T.eq(r.tripYd, 84 + NS.Leveling.TRIP_CAP_YD, 'a long break is capped')
+    T.eq(NS.Leveling.E23().status, 'pass')
+  end)
+  T.it('speed buffs: the run speed in %, Sprint by its spell ID, and the first level on a mount', function()
+    local W, NS, set = probe()
+    set({ speed = 10.5, run = 10.5, buff = 2983 }); NS.Leveling.MoveTick(1)
+    set({ speed = 11.2, run = 11.2, mounted = true, buff = false }); NS.Leveling.MoveTick(1)
+    local M = W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.move
+    T.eq(M.speeds['150'], 1); T.eq(M.speeds['160m'], 1); T.eq(M.buffs.Sprint, 1); T.eq(M.firstMounted, 20)
+    T.eq(row(W).mountedSec, 1)
+    T.eq(NS.Leveling.E23().firstMounted, 20)
+  end)
+  T.it('bounded: at most SPEED_KEYS_MAX run speeds', function()
+    local W, NS, set = probe()
+    for i = 1, NS.Leveling.SPEED_KEYS_MAX + 10 do set({ speed = 7 + i / 10, run = 7 + i / 10 }); NS.Leveling.MoveTick(1) end
+    local n = 0; for _ in pairs(W.env.ClassIntelCheckDB.leveling.byClass.PALADIN.move.speeds) do n = n + 1 end
+    T.eq(n, NS.Leveling.SPEED_KEYS_MAX)
+  end)
+  T.it('a secret speed is never used', function()
+    local W, NS, set = probe()
+    W.env.issecretvalue = function(v) return v == 9 end
+    set({ speed = 9 }); T.eq(NS.Leveling.MoveTick(1), 'secret')
+    T.eq(NS.Leveling.E23().secretSpeed, true)
+  end)
+  T.it('the riding trainer\'s level from a trainer row, the lowest one', function()
+    local _, NS = probe()
+    local e = NS.Leveling.E23({ { n = 'Apprentice Riding', l = 40 }, { n = 'Journeyman Riding', l = 60 }, { n = 'Sprint', l = 10 } })
+    T.eq(e.riding, 40)
+  end)
+  T.it('cost: a tick stays small in the test client', function()
+    local _, NS, set = probe()
+    set({ speed = 7 })
+    local t0 = os.clock()
+    for _ = 1, 5000 do NS.Leveling.MoveTick(1) end
+    local per = (os.clock() - t0) / 5000
+    T.truthy(per < 0.001, string.format('%.4f ms a tick', per * 1000))
+  end)
+end)
+
+T.describe('ClassIntelCheck: secret stats never crash a run (D-032)', function()
+  local OLD = 'PALADIN:Scourge:60:spec Retribution:cfg812827:form0'
+  -- the record shape the user's 0.3.1-m3 file held: every UnitStat field, meleeCrit and dodge "secret"
+  local function oldRecord()
+    local st = {}
+    for _, k in ipairs({ 'str', 'agi', 'sta', 'int', 'spi' }) do st[k] = { base = 'secret', stat = 'secret', pos = 'secret', neg = 'secret' } end
+    return { class = 'PALADIN', race = 'Scourge', raceID = 5, level = 60, form = 0, spec = 'Retribution', configID = 812827,
+      stats = st, meleeCrit = 'secret', dodge = 'secret', maxHealth = 4100, maxMana = 3200, reason = 'form', v = '0.3.1-m3' }
+  end
+  local function paladin(form)
+    local W = F.new({ class = 'PALADIN', classLoc = 'Paladin', level = 60, race = { 'Undead', 'Scourge', 5 } })
+    W.env.C_ClassTalents.GetActiveConfigID = function() return 812827 end
+    W.form = form
+    return W
+  end
+  local function boot(W, preDB)
+    W.env.ClassIntelCheckDB = preDB
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return NS, W.env.ClassIntelCheckDB
+  end
+  local function formKey(db, form)
+    for k in pairs(db.stats) do if k:find('form' .. form, 1, true) and k:find(':60:', 1, true) then return k end end
+  end
+  T.it('the old 0.3.1 record: a form-2 login run saves, with vsNoForm "secret", and no error', function()
+    local W = paladin(2)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local db = W.env.ClassIntelCheckDB
+    local spec = NS.Checks.E17().loadout.spec
+    local key0 = 'PALADIN:Scourge:60:spec ' .. tostring(spec) .. ':cfg812827:form0'
+    db.stats = { [key0] = oldRecord() }
+    W:fire('PLAYER_LOGIN'); W:flush()
+    T.eq(#db.runs, 1)
+    T.falsy(db.runs[1].results.E17.recordError)
+    local rec = db.stats[formKey(db, 2)]
+    T.truthy(rec); T.truthy(tostring(rec.vsNoForm):find('secret', 1, true))
+  end)
+  T.it('the user\'s exact key and shape: RecordStats never subtracts a string', function()
+    local W = paladin(2)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local db = W.env.ClassIntelCheckDB
+    db.stats = { [OLD] = oldRecord() }
+    local e17 = NS.Checks.E17(); e17.loadout = { spec = 'Retribution', configID = 812827 }; e17.form = 2
+    local ok, key, rec = pcall(NS.Run.RecordStats, e17, 'PALADIN', 'Scourge', 5, 60, 'login')
+    T.truthy(ok, tostring(key)); T.truthy(tostring(rec.vsNoForm):find('secret', 1, true))
+  end)
+  T.it('a plain read replaces the old secret record; a secret read never replaces a plain one', function()
+    local W = paladin(0)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local db = W.env.ClassIntelCheckDB
+    local e17 = NS.Checks.E17(); e17.loadout = { spec = 'Retribution', configID = 812827 }; e17.form = 0
+    db.stats = { [OLD] = oldRecord() }
+    NS.Run.RecordStats(e17, 'PALADIN', 'Scourge', 5, 60, 'login')
+    local NEW = OLD .. ':gearworn'                        -- D-033: the new key; the old secret record is gone
+    T.isnil(db.stats[OLD])
+    T.eq(type(db.stats[NEW].stats.str.base), 'number'); T.falsy(db.stats[NEW].statsSecret)
+    local plain = db.stats[NEW]
+    local sec = NS.Checks.E17(); sec.loadout = e17.loadout; sec.form = 0
+    sec.stats.str = { base = 'secret', stat = 'secret', pos = 'secret', neg = 'secret' }
+    NS.Run.RecordStats(sec, 'PALADIN', 'Scourge', 5, 60, 'form')
+    T.eq(db.stats[NEW], plain)
+    T.eq(#db.statsSecretLog, 1); T.eq(db.statsSecretLog[1].reason, 'form')
+  end)
+  T.it('a live secret value (a number the client flags secret) is saved as "secret", marked, logged with combat state', function()
+    local W = paladin(0)
+    W.env.issecretvalue = function(v) return v == 4.25 end            -- the fake dodge
+    W.env.canaccessvalue = function(v) return v ~= 4.25 end
+    W.combat = true
+    local NS, db = boot(W, nil)
+    local rec = db.stats[formKey(db, 0)]
+    T.eq(rec.dodge, 'secret'); T.truthy(rec.statsSecret); T.eq(rec.secretFields[1], 'dodge')
+    T.eq(rec.inCombat, true); T.eq(db.statsSecretLog[1].inCombat, true)
+    T.falsy(db.runs[1].results.E17.recordError)
+  end)
+  T.it('a secret no-form record is never the base: the form record says so, and no number is made up', function()
+    local W = paladin(0)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local db = W.env.ClassIntelCheckDB
+    local e = NS.Checks.E17(); e.loadout = { spec = 'Retribution', configID = 812827 }
+    e.form = 0; e.dodge = 'secret'
+    NS.Run.RecordStats(e, 'PALADIN', 'Scourge', 5, 60, 'form')
+    local f = NS.Checks.E17(); f.loadout = e.loadout; f.form = 2
+    local _, rec = NS.Run.RecordStats(f, 'PALADIN', 'Scourge', 5, 60, 'form')
+    T.eq(type(rec.vsNoForm), 'string'); T.truthy(rec.vsNoForm:find('secret', 1, true))
+  end)
+  T.it('a plain no-form base and a form read with a secret stat: that stat\'s difference is "secret", the rest are numbers', function()
+    local W = paladin(0)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local lo = { spec = 'Retribution', configID = 812827 }
+    local e = NS.Checks.E17(); e.loadout = lo; e.form = 0
+    NS.Run.RecordStats(e, 'PALADIN', 'Scourge', 5, 60, 'login')
+    local f = NS.Checks.E17(); f.loadout = lo; f.form = 2
+    f.stats.str = { base = 'secret', stat = 'secret', pos = 0, neg = 0 }
+    local ok, _, rec = pcall(NS.Run.RecordStats, f, 'PALADIN', 'Scourge', 5, 60, 'form')
+    T.truthy(ok, tostring(_))
+    T.eq(rec.vsNoForm.str.base, 'secret'); T.eq(rec.vsNoForm.agi.base, 0)
+  end)
+  T.it('a raw secret value handed to the record (not yet turned into "secret") is still found and marked', function()
+    local W = paladin(0)
+    W.env.ClassIntelCheckDB = { version = 1, runs = {} }
+    W.env.issecretvalue = function(v) return v == 99.5 end
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    local e = NS.Checks.E17(); e.loadout = { spec = 'Retribution', configID = 812827 }; e.form = 0; e.dodge = 99.5
+    local _, rec = NS.Run.RecordStats(e, 'PALADIN', 'Scourge', 5, 60, 'login')
+    T.truthy(rec.statsSecret); T.eq(rec.secretFields[1], 'dodge')
+  end)
+  T.it('if the stats record itself fails, the run is still saved, with the error beside E-17', function()
+    local W = paladin(0)
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    NS.Run.RecordStats = function() error('boom in RecordStats') end
+    W:fire('PLAYER_LOGIN'); W:flush()
+    local db = W.env.ClassIntelCheckDB
+    T.eq(#db.runs, 1); T.truthy(tostring(db.runs[1].results.E17.recordError):find('boom', 1, true))
+  end)
+  T.it('a secret game clock: a fight starts and ends without an error, and no time is made up', function()
+    local W = paladin(0)
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    W.env.issecretvalue = function(v) return v == 1234.5 end
+    W.env.GetTime = function() return 1234.5 end
+    local ok1, e1 = pcall(NS.Leveling.FightStart); T.truthy(ok1, tostring(e1))
+    local ok2, e2 = pcall(NS.Leveling.FightEnd); T.truthy(ok2, tostring(e2))
+    T.falsy(NS.Leveling.fight)
+  end)
+  T.it('NS.num and NS.diff: numbers only; "secret", "n/a", nil and flagged values never reach arithmetic', function()
+    local W = paladin(0)
+    W.env.issecretvalue = function(v) return v == 7 end
+    local NS = F.load(W, 'ClassIntelCheck', root)
+    T.eq(NS.num(5), 5); T.eq(NS.num('12'), 12); T.eq(NS.num('secret'), nil); T.eq(NS.num('n/a'), nil); T.eq(NS.num(nil), nil)
+    T.eq(NS.num(7), nil)
+    T.eq(NS.diff(9, 4), 5); T.eq(NS.diff('secret', 4), 'secret'); T.eq(NS.diff(9, 'secret'), 'secret'); T.eq(NS.diff(7, 1), 'secret')
+    T.eq(NS.diff(nil, 4), 'n/a'); T.eq(NS.diff('n/a', 4), 'n/a')
+  end)
+  -- a stand-in for Forever's secret value: flagged by issecretvalue, and any arithmetic or comparison on it errors
+  local function boom() error('attempt to perform arithmetic on a secret value') end
+  local HOSTILE = setmetatable({}, { __add = boom, __sub = boom, __mul = boom, __div = boom, __unm = boom, __lt = boom,
+    __le = boom, __concat = boom, __tostring = function() return 'secret' end })
+  for _, SECRET in ipairs({ 13.25, HOSTILE }) do
+  T.it('every probe check survives secret values from every unit, stat and time call (' .. type(SECRET) .. ' stub)', function()
+    local W = paladin(2)
+    W.env.issecretvalue = function(v) return v == SECRET end
+    W.env.canaccessvalue = function(v) return v ~= SECRET end
+    for _, name in ipairs({ 'UnitStat', 'UnitArmor', 'UnitHealthMax', 'UnitPowerMax', 'UnitHealth', 'UnitPower', 'GetCritChance',
+      'GetSpellCritChance', 'GetDodgeChance', 'UnitDamage', 'UnitAttackSpeed', 'UnitLevel', 'UnitXP', 'UnitXPMax', 'GetTime' }) do
+      W.env[name] = function() return SECRET, SECRET, SECRET, SECRET, SECRET, SECRET end
+    end
+    local NS, db = boot(W, nil)
+    T.eq(#db.runs, 1)
+    for k, r in pairs(db.runs[1].results) do
+      local why = type(r) == 'table' and tostring(r.why or '') or ''
+      T.falsy(why:find('check raised', 1, true), k .. ': ' .. why)
+    end
+    T.falsy(db.runs[1].results.E17.recordError)
+    for _ = 1, 2 do
+      W.combat = true; W:fire('PLAYER_REGEN_DISABLED'); W.combat = false; W:fire('PLAYER_REGEN_ENABLED'); W:flush()
+      W:fire('UNIT_HEALTH', 'player'); W:fire('UNIT_POWER_UPDATE', 'player'); W:flush()
+    end
+    NS.Leveling.MoveTick(1)
+    W:setForm(0); W:setForm(2); W:fire('PLAYER_LEVEL_UP', 60); W:flush()
+  end)
+  end
+end)
+
+T.describe('ClassIntel: secret game values never reach arithmetic (D-032)', function()
+  T.it('P.Num rejects flagged values; the player level, trainer levels and talent ranks stay numbers or nil', function()
+    local SECRET = 41.5
+    local W = F.new({ class = 'PALADIN', classLoc = 'Paladin', level = 60 })
+    W.env.issecretvalue = function(v) return v == SECRET end
+    W.env.UnitLevel = function() return SECRET end
+    local CI = F.load(W, 'ClassIntel', root); W:fire('PLAYER_LOGIN'); W:flush()
+    local P = CI.Platform
+    T.eq(P.Num(SECRET), nil); T.eq(P.Num(3), 3); T.eq(P.Num('secret'), nil)
+    T.eq(P.Player().level, nil)
+    W.target = { SECRET, 'elite', 900, false, 'Beast' }
+    local ok, wh = pcall(P.Game.Whereabouts)
+    T.truthy(ok, tostring(wh)); T.eq(wh.playerLevel, nil)
+    W.env.GetNumTrainerServices = function() return 1 end
+    W.env.GetTrainerServiceInfo = function() return 'Seal of Fury', 'available', 135972 end
+    W.env.GetTrainerServiceLevelReq = function() return SECRET end
+    local t = P.Game.Trainer()
+    T.eq(#t.rows, 1); T.eq(t.rows[1].level, nil)
+    local ok2, err2 = pcall(CI.UI and CI.UI.Open or function() end)
+    T.truthy(ok2, tostring(err2))
+  end)
+end)
+
+T.describe('ClassIntelCheck: buffs with each stats record, and a no-gear key (D-033)', function()
+  local function boot(opts, setup)
+    local W = F.new(opts)
+    if setup then setup(W) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB
+  end
+  local function oneRec(db, tag)
+    for k, r in pairs(db.stats) do if not tag or k:find(tag, 1, true) then return r, k end end
+  end
+  local AURAS = { { name = 'Might of Stormwind', spellId = 460001 }, { name = 'Power Word: Fortitude', spellId = 1243 },
+    { name = 'Seal of Righteousness', spellId = 20154 } }
+  T.it('the helpful auras are saved by name and spell ID, world and health buffs flagged, and the record marked', function()
+    local W, NS, db = boot(nil, function(W)
+      W.env.C_UnitAuras = { GetAuraDataByIndex = function(u, i, f) if u == 'player' and f == 'HELPFUL' then return AURAS[i] end end }
+    end)
+    local e = db.runs[1].results.E17.buffs
+    T.eq(e.path, 'C_UnitAuras.GetAuraDataByIndex'); T.eq(e.count, 3); T.eq(e.world, 1); T.eq(e.health, 2)
+    T.eq(e.list[1].name, 'Might of Stormwind'); T.eq(e.list[1].id, 460001); T.truthy(e.list[1].world); T.truthy(e.list[1].health)
+    T.truthy(e.list[2].health); T.falsy(e.list[2].world); T.falsy(e.list[3].health)
+    local rec = oneRec(db)
+    T.eq(rec.buffed, true); T.eq(rec.buffs.count, 3)
+  end)
+  T.it('without C_UnitAuras, UnitBuff gives the same list (spell ID is its 10th value)', function()
+    local W, NS, db = boot(nil, function(W)
+      W.env.C_UnitAuras = nil
+      W.env.UnitBuff = function(u, i) local a = AURAS[i]; if a then return a.name, 1, 0, nil, 0, 0, 'player', false, false, a.spellId end end
+    end)
+    local e = db.runs[1].results.E17.buffs
+    T.eq(e.path, 'UnitBuff'); T.eq(e.count, 3); T.eq(e.list[2].id, 1243); T.eq(e.health, 2)
+  end)
+  T.it('a Stamina buff alone (no world buff), under a non-English name, is matched by its spell ID and marks the record', function()
+    local W, NS, db = boot(nil, function(W)
+      W.env.C_UnitAuras = { GetAuraDataByIndex = function(u, i, f) if i == 1 then return { name = 'Machtwort: Seelenstärke', spellId = 1243 } end end }
+    end)
+    local e = db.runs[1].results.E17.buffs
+    T.eq(e.health, 1); T.eq(e.world, 0); T.truthy(e.list[1].health)
+    T.eq(oneRec(db).buffed, true)
+  end)
+  T.it('no buffs: the record is not marked buffed', function()
+    local W, NS, db = boot(nil, function(W) W.env.C_UnitAuras = { GetAuraDataByIndex = function() return nil end } end)
+    T.eq(db.runs[1].results.E17.buffs.count, 0); T.eq(oneRec(db).buffed, false)
+  end)
+  T.it('a secret aura name or ID is kept as "secret" or left out, with no error', function()
+    local SECRET = 77.5
+    local W, NS, db = boot(nil, function(W)
+      W.env.issecretvalue = function(v) return v == SECRET end
+      W.env.C_UnitAuras = { GetAuraDataByIndex = function(u, i) if i == 1 then return { name = 'Blood Pact', spellId = SECRET } end end }
+    end)
+    local e = db.runs[1].results.E17.buffs
+    T.eq(e.count, 1); T.isnil(e.list[1].id); T.truthy(e.list[1].health)
+  end)
+  T.it('a reading with no gear gets its own record: a geared reading never overwrites it, and the reverse', function()
+    local W, NS, db = boot({ naked = true })
+    local naked, k1 = oneRec(db, ':gearnone')
+    T.truthy(naked); T.eq(naked.gear.noGear, true)
+    W.worn = { [5] = 'item:5' }
+    W.env.GetInventoryItemLink = function(u, s) return W.worn[s] end
+    NS.Run.RunAll('command')
+    local worn = oneRec(db, ':gearworn')
+    T.truthy(worn, 'the geared record'); T.eq(db.stats[k1], naked)
+  end)
+end)
+
+T.describe('ClassIntelCheck: E-25, the client build and the debuff Sunder or Expose Armor puts on a target (D-033)', function()
+  local function boot(setup)
+    local W = F.new()
+    if setup then setup(W) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB
+  end
+  T.it('each run saves GetBuildInfo; interface 16002 is marked as the PTR', function()
+    local W, NS, db = boot(function(W) W.env.GetBuildInfo = function() return '1.60.2', '71567', 'Dec 19 2026', 16002 end end)
+    local b = db.runs[1].build
+    T.eq(b.status, 'pass'); T.eq(b.version, '1.60.2'); T.eq(b.build, '71567'); T.eq(b.interface, 16002); T.eq(b.ptr, true)
+  end)
+  T.it('on live (16001) the run is not marked PTR; without GetBuildInfo it says n/a', function()
+    local _, _, db = boot(function(W) W.env.GetBuildInfo = function() return '1.60.1', '71542', 'Dec 1 2026', 16001 end end)
+    T.eq(db.runs[1].build.ptr, false)
+    local _, _, db2 = boot(function(W) W.env.GetBuildInfo = nil end)
+    T.eq(db2.runs[1].build.status, 'n/a')
+  end)
+  local function auras(list) return { GetAuraDataByIndex = function(u, i, f) if u == 'target' and f == 'HARMFUL|PLAYER' then return list[i] end end } end
+  T.it('a Sunder Armor cast saves the debuff it put on the target, its ID and the most stacks seen', function()
+    local W, NS, db = boot(function(W) W.env.C_UnitAuras = auras({ { name = 'Sundered Armor', spellId = 1400001, applications = 3 } }) end)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'cast-guid', 7386); W:flush()
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'cast-guid', 7405); W:flush()
+    local e = db.armorDebuffs.seen['Sunder Armor>Sundered Armor']
+    T.truthy(e); T.eq(e.id, 1400001); T.eq(e.times, 2); T.eq(e.maxStacks, 3); T.eq(db.armorDebuffs.casts, 2)
+    for _, s in ipairs(F.strings(db.armorDebuffs)) do T.falsy(s:find('cast-guid', 1, true), 'no cast GUID saved') end
+  end)
+  T.it('Expose Armor is kept apart from Sunder Armor; other spells and other units are ignored', function()
+    local W, NS, db = boot(function(W) W.env.C_UnitAuras = auras({ { name = 'Expose Armor', spellId = 11198, applications = 0 } }) end)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'party1', 'g', 11198); W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g', 133); W:flush()
+    T.isnil(db.armorDebuffs)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g', 11198); W:flush()
+    T.truthy(db.armorDebuffs.seen['Expose Armor>Expose Armor'])
+  end)
+  T.it('UnitDebuff is the fallback; a secret debuff name is saved as "secret", with no error', function()
+    local W, NS, db = boot(function(W)
+      W.env.C_UnitAuras = nil
+      W.env.issecretvalue = function(v) return v == 'hidden' end
+      W.env.UnitDebuff = function(u, i) if i == 1 then return 'hidden', 1, 2, nil, 30, 0, 'player', false, false, 99 end end
+    end)
+    W:fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g', 8647); W:flush()
+    local e = db.armorDebuffs.seen['Expose Armor>secret']
+    T.truthy(e); T.eq(e.id, 99); T.eq(e.maxStacks, 2)
+  end)
+end)

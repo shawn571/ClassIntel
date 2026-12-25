@@ -1,28 +1,16 @@
-# ClassIntel - Sources
-
-DOC VERSION: 1.0.0-draft  |  DATE: 2026-12-18. What each fact comes from, the label the player sees, and how it is refreshed.
-
-| Fact | Source | Label shown | Licence / use | Refresh |
-|---|---|---|---|---|
-| Class, race, level | Game: `UnitClass`, `UnitRace`, `UnitLevel` | game | client API | On login and `PLAYER_LEVEL_UP` |
-| Learned abilities | Game: spellbook (Evidence E-01..E-03) | game | client API | On login, `SPELLS_CHANGED`, `LEARNED_SPELL_IN_SKILL_LINE` |
-| Talents, spec | Game: trait tree groups (E-04..E-06) | game | client API | `TRAIT_CONFIG_UPDATED`, `PLAYER_TALENT_UPDATE`, `CHARACTER_POINTS_CHANGED` |
-| Spell tooltip text | Game: `GameTooltip:SetSpellByID` | game | shown, never stored | live |
-| Equipped weapon damage per second, main stats | Game: item stats, `UnitStat`, `UnitDamage`/`UnitAttackSpeed` (E-10, E-11) | game | client API | `PLAYER_EQUIPMENT_CHANGED`, `UNIT_INVENTORY_CHANGED` |
-| Level 60 priority lists per spec | WoWSims Forever, github.com/wowsims/forever, `ui/specs/<class>/<spec>/apls/` (and Holy's `builds/`) | sim | MIT; data imported by our tool; credit in THIRD_PARTY.md with the commit | Pinned commit; re-import on request; tool flags a changed file by sha256 |
-| "Sims level 60 only" | WoWSims `sim/core/constants.go` `CharacterLevel = 60` [user] | (header note) | MIT | Checked at each import |
-| Stat priority at 60 | WoWSims via BiSIntel (run time only) | sim | read from BiSIntel while the game runs, never copied (GPL-3.0) | live |
-| Leveling adjustments, role tips, gear hint | Leveling guides: Mobalytics, Method, Warcraft Tavern, Icy Veins [user] | guide (with the guide's name and link) | Facts only; **our own words; no text copied** [user] | Reviewed per class milestone; date of check stored per tip |
-| Ability role tag and plain line | Our table per class (`ClassIntel/Data/<Class>.lua`), keyed by English name, written in our words from what the guides say; the game tooltip is shown above it | guide (abilities not in the table: game) | ours (MIT) | Per class milestone; checked against tooltips in the live gate |
-| Forever-specific class changes | Blizzard's Forever notes, as BiSIntel records them [inherited] | guide | facts only | Per milestone (Q-04) |
-| Event and API names on 1.60.1 | Gethe/wow-ui-source branch `forever` (Blizzard_APIDocumentationGenerated), as BiSIntel's `tools/wow_events_1.60.1.txt` lists them [file] | - | reference only | When the client updates |
-| UI look | EmpireIntel `UI/Theme.lua`, `UI/Window.lua`, `UI/Table.lua`, `Platform/UI.lua` [user] | - | MIT, same author; copied and credited | Re-synced when EmpireIntel's look changes |
-
-## Rules
-
-- A tip without a source is not shipped.
-- "guide-based" is shown wherever no sim covers the case (all levels below 60, multi-mob, off-spec roles).
-- Guide links are shown as copyable text (the game cannot open a browser).
-- Each guide tip stores: guide name, URL, date read, our wording. No guide text is stored in the repo.
-
-| "Coming soon" levels | The class trainer window (`GetTrainerServiceLevelReq`), saved when it closes | game | the game | Each trainer visit (D-007) |
+# Sources (reference, not must-read)
+| Fact | Source | Label | Refresh |
+|---|---|---|---|
+| Class, race, level, spellbook, talents, spec | client API (probe E-01..E-06, E-16) | game | login, level up, spell and talent events (re-read and compare) |
+| Trainer spells and levels | class trainer window (`GetTrainerServiceInfo`, `...LevelReq`) | game | each class trainer visit |
+| Spells due before a visit; talent tiers | WoWSims Forever spell rows and talent trees → `Data/Learn.lua` (`tools/import_learn.py`) | sim | re-pin, `--check` |
+| Race-only and how-learned (trainer, quest, book) | warcraft.wiki.gg WoW Forever ability pages → `tools/data/forever_abilities.txt` | guide | when the pages change |
+| Level 60 lists and variants | WoWSims Forever `ui/specs/*/apls`, `builds` → `Data/Rotations.lua` (`tools/import_wowsims.py`), pin in THIRD_PARTY.md | sim | re-pin, `--check` |
+| Leveling steps, role advice | Method and Warcraft Tavern Forever leveling guides (named on each step); Icy Veins and Mobalytics refuse automated reads | guide | per class part |
+| Ability line and role tag | our words in `Data/<Class>.lua`, checked against the game tooltip | guide | per class part |
+| Spell tooltips | `GameTooltip:SetSpellByID`, shown live, never stored | game | live |
+| Fight lengths, wand DPS | `tools/levelsim/fightlen.py` from WoWSims data | sim | re-pin |
+| Health, mana, armor | Forever formula fitted from the owner's records (`tools/levelsim/fit_stats.py`); CMaNGOS levelstats read locally, never committed | game | new records |
+| Enemy stats | WoWSims `CreatureStatsByLevel` | sim | until E-19 calibration |
+| Level 60 stat priority, gear | BiSIntel at run time only (GPL, never copied) | sim | live |
+| Guide history per class (URLs, dates read) | archive/Sources_v1.md | - | - |

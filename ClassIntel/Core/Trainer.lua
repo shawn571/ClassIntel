@@ -16,6 +16,10 @@ local ADDON, CI = ...
 --   low, or (at or below the player's level) a spell of a talent the player has not got, such as Holy Shield in Ret;
 --   known spells ('used') have level 0 at the trainer, so they are never used for a level. A profession trainer
 --   (IsTradeskillTrainer) is ignored. Read only: no filter is set and nothing is bought.
+--   D-037: only a class trainer's window replaces the saved list: one with at least one spell of the player's class
+--   (any rank, in Data/Learn.lua), so a weapon master's (Daggers, Staves) never does. And Lists also counts the
+--   spells Data/Learn.lua says are due by the player's level (not a talent, and for the player's race) and that the
+--   player doesn't know (label sim): "nothing to learn" never shows while one is due. The trainer's own rows win.
 
 CI = CI or {}
 local P, S = CI.Platform, CI.Store
@@ -32,6 +36,24 @@ local visit, pending = nil, false
 
 local function key(r) return tostring(r.type) .. ':' .. tostring(r.spell or r.name) end
 
+local function learnData(class)
+  local D = CI.Data and CI.Data.LEARN
+  return D and class and D[class]
+end
+
+--- True when the row is a spell of the class (D-037): its spell ID is one of a rank's, or its name is a spell's.
+function Tr.ClassSpell(class, r)
+  local d = learnData(class)
+  if not (d and d.spells and r) then return false end
+  if r.name and d.spells[r.name] then return true end
+  if type(r.spell) == 'number' then
+    for _, ranks in pairs(d.spells) do
+      for _, rk in ipairs(ranks) do if rk[1] == r.spell then return true end end
+    end
+  end
+  return false
+end
+
 --- Reads the open trainer into the visit. Returns the number of rows added or changed.
 function Tr.Read()
   if not visit then return 0 end
@@ -39,7 +61,9 @@ function Tr.Read()
   if not t then return 0 end
   if t.tradeskill then visit.tradeskill = true; return 0 end
   local n = 0
+  local class = P.Player().class
   for _, r in ipairs(t.rows) do
+    if not visit.classTrainer and Tr.ClassSpell(class, r) then visit.classTrainer = true end
     if r.type == 'available' or r.type == 'unavailable' then   -- 'used' rows say level 0 (D-007): not kept
       local k = key(r)
       if not visit.rows[k] then visit.order[#visit.order + 1] = k end
@@ -68,6 +92,7 @@ function Tr.Close()
   local v = visit
   visit = nil
   if v.tradeskill or #v.order == 0 then return false end
+  if not v.classTrainer then return false end           -- D-037: a weapon master's or another trainer's window
   local rows = {}
   for _, k in ipairs(v.order) do
     if #rows >= Tr.MAX_SAVED then break end
@@ -97,13 +122,99 @@ local function rankNo(id)
   return sub, type(sub) == 'string' and tonumber(sub:match('(%d+)')) or nil
 end
 
+--- D-037: the spells Data/Learn.lua says are due by the player's level and that they don't know: one row per spell,
+--- its highest rank due. Talent spells and other races' spells are left out. Label sim.
+function Tr.Due(player)
+  -- D-038: only spells the Forever ability pages list (Data/Learn.lua how), for the player's race. Trainer spells
+  -- (label sim: the IDs and levels are WoWSims') go to the first list; quest, book and other spells (label guide:
+  -- the pages say how) to the second, never under Ready now.
+  player = player or P.Player()
+  local d = learnData(player.class)
+  local level = tonumber(player.level) or 0
+  local train, elsewhere = {}, {}
+  if not (d and d.spells and d.how) then return train, elsewhere end
+  for name, ranks in pairs(d.spells) do
+    local races = d.races and d.races[name]
+    local raceOk = not races
+    if races then for _, rc in ipairs(races) do if rc == player.race then raceOk = true end end end
+    local how = d.how[name]
+    local hr = d.howRace and d.howRace[name]
+    if hr and player.race and hr[player.race] then how = hr[player.race] end
+    local from = d.from and d.from[name] or 0
+    if raceOk and how and not (d.talents and d.talents[name]) and level >= from then
+      local best, no
+      for i, rk in ipairs(ranks) do if rk[2] and rk[2] > 0 and rk[2] <= level then best, no = rk, i end end
+      if how == 'start' and no and no > 1 then how = 'trainer' end   -- known from the start; later ranks: the trainer
+      if best and how ~= 'start' and G.Known(best[1]) == false then
+        local row = { spell = best[1], name = name, level = math.max(best[2], from), rank = #ranks > 1 and rankNo(best[1]) or nil,
+          rankNo = no, icon = G.SpellIcon(best[1]), how = how, src = 'list' }   -- D-041 fix 6: ClassIntel's list
+        if how == 'trainer' then train[#train + 1] = row else elsewhere[#elsewhere + 1] = row end
+      end
+    end
+  end
+  local function byLevel(a, b) if a.level ~= b.level then return a.level < b.level end; return a.name < b.name end
+  table.sort(train, byLevel); table.sort(elsewhere, byLevel)
+  return train, elsewhere
+end
+
+--- D-041 fix 4: the trainer spells Data/Learn.lua says come after the player's level (the next rank of each, not a
+--- talent, for the player's race, from the Forever pages' first level). Label 'list'. Coming soon uses them for every
+--- spell to come when the trainer's window showed none (its Unavailable filter was off), and before any visit, so it
+--- never says "nothing more" while How to play names a spell to come.
+function Tr.Upcoming(player)
+  player = player or P.Player()
+  local d = learnData(player.class)
+  local level = tonumber(player.level) or 0
+  local out = {}
+  if not (d and d.spells and d.how) then return out end
+  for name, ranks in pairs(d.spells) do
+    local races = d.races and d.races[name]
+    local raceOk = not races
+    if races then for _, rc in ipairs(races) do if rc == player.race then raceOk = true end end end
+    local how = d.how[name]
+    local hr = d.howRace and d.howRace[name]
+    if hr and player.race and hr[player.race] then how = hr[player.race] end
+    local from = d.from and d.from[name] or 0
+    if raceOk and (how == 'trainer' or how == 'start') and not (d.talents and d.talents[name]) then
+      for i, rk in ipairs(ranks) do
+        local lvl = rk[2] and math.max(rk[2], from) or nil
+        if lvl and lvl > level and not (how == 'start' and i == 1) then
+          out[#out + 1] = { spell = rk[1], name = name, level = lvl, rank = #ranks > 1 and rankNo(rk[1]) or nil, rankNo = i,
+            icon = G.SpellIcon(rk[1]), src = 'list' }
+          break
+        end
+      end
+    end
+  end
+  return out
+end
+
 --- What the player can learn now and soon, without the spells they already know (D-012 bug 3).
 function Tr.Lists(player)
   player = player or P.Player()
   local level = tonumber(player.level) or 0
   local saved = S.Trainer()
   local out = { ready = {}, soon = {}, has = saved ~= nil and type(saved.rows) == 'table' and #saved.rows > 0 }
-  if not out.has then return out end
+  if out.has then                     -- D-037: a list saved from a weapon master's window (before D-037) is no visit
+    local any = false
+    for _, r in ipairs(saved.rows) do if Tr.ClassSpell(player.class, { spell = r.s, name = r.n }) then any = true; break end end
+    out.has = any
+  end
+  local due, elsewhere = Tr.Due(player)
+  out.elsewhere = elsewhere                     -- D-038: quest, book and other spells, never under Ready now
+  local function addUpcoming(soon)
+    for _, r in ipairs(Tr.Upcoming(player)) do if not soon[r.name] then soon[r.name] = r end end
+  end
+  local function finish(soon)
+    for _, r in pairs(soon) do out.soon[#out.soon + 1] = r end
+    table.sort(out.soon, function(a, b) if a.level ~= b.level then return a.level < b.level end; return tostring(a.name) < tostring(b.name) end)
+    while #out.soon > Tr.SOON do table.remove(out.soon) end
+  end
+  if not out.has then
+    out.ready, out.fromData = due, #due > 0 or nil
+    local soon = {}; addUpcoming(soon); finish(soon)
+    return out
+  end
   local visitLevel = tonumber(saved.level) or 0
   local cur = Tr.SpecKey()
   out.changed = saved.spec ~= nil and cur ~= nil and saved.spec ~= cur
@@ -124,12 +235,18 @@ function Tr.Lists(player)
       end
     end
   end
+  -- D-038: after a class trainer visit, Ready now is exactly what that trainer offers (the spell list adds nothing)
   for _, r in pairs(ready) do out.ready[#out.ready + 1] = r end
-  for _, r in pairs(soon) do out.soon[#out.soon + 1] = r end
   local function byLevel(a, b) if a.level ~= b.level then return a.level < b.level end; return tostring(a.name) < tostring(b.name) end
   table.sort(out.ready, byLevel)
-  table.sort(out.soon, byLevel)
-  while #out.soon > Tr.SOON do table.remove(out.soon) end
+  -- the trainer showed nothing to come (its Unavailable filter was off): ClassIntel's list fills Coming soon
+  if next(soon) == nil then
+    for _, r in pairs(out.ready) do soon[r.name] = false end                -- a spell ready now is not also "soon"
+    addUpcoming(soon)
+    for k, v in pairs(soon) do if v == false then soon[k] = nil end end
+    out.soonFromList = next(soon) ~= nil or nil
+  end
+  finish(soon)
   return out
 end
 
