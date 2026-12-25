@@ -332,6 +332,10 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     T.eq(#CI.Trainer.Lists().ready, 1)
     W.env.C_SpellBook.IsSpellKnown = function(id) return id == 19750 end
     T.eq(#CI.Trainer.Lists().ready, 0)
+    -- D-041 fix 4 (the owner's ruling): the trainer showed nothing to come, so ClassIntel's list fills Coming soon;
+    -- the one-line "nothing" (D-013 nit 2) is tested below with an empty list
+    T.truthy(CI.Trainer.Lists().soonFromList)
+    CI.Data.LEARN.PALADIN.how = {}                     -- no spell to come on the list either
     W:slash('/classintel', 'kit')
     T.eq(section(CI), 'H:TRAINER Nothing new to learn now, and nothing more on the list.')    -- D-013 nit 2: one line
     T.eq(CI.KitPage.lines[2].kind, 'role')
@@ -342,7 +346,8 @@ T.describe('ClassIntel M2: Coming soon from the trainer (FR-KIT-6, D-006, D-007)
     T.eq(#CI.Trainer.Lists().soon, 1)
     W:setLevel(26)
     local l = CI.Trainer.Lists()
-    T.eq(#l.soon, 0); T.eq(l.ready[1].name, 'Exorcism')
+    T.eq(l.ready[1].name, 'Exorcism')
+    for _, r in ipairs(l.soon) do T.truthy(r.level > 26, r.name); T.eq(r.src, 'list') end   -- D-041 fix 4: the list fills
   end)
   T.it('the rank text is shown for a rank of a spell you know', function()
     local W, CI = session(); trainer(W, { { 'Holy Light', 'unavailable', 30, 1026 } })
@@ -466,6 +471,8 @@ T.describe('ClassIntel M2 fix 4: Ready now and Coming soon (D-012 bug 3, UX chan
     trainer(W, { { 'Exorcism', 'unavailable', 26, 879 } }); openTrainer(W); closeTrainer(W)
     T.eq(CI.Home.TrainerText(), 'Next at your trainer: Exorcism at level 26')
     W.env.C_SpellBook.IsSpellKnown = function() return true end
+    T.truthy(CI.Home.TrainerText():find('Next at your trainer', 1, true))   -- D-041 fix 4: the list's next spell
+    CI.Data.LEARN.PALADIN.how = {}
     T.eq(CI.Home.TrainerText(), CI.L.HOME_TRAINER_NOTHING)
   end)
 end)
@@ -495,13 +502,13 @@ T.describe('ClassIntel D-037 and D-038: the class trainer\'s list, spells due, a
   end
   -- D-038 changed what D-037 expected (the user's decision): quest spells left Ready now, and after a class
   -- trainer visit Ready now is exactly the trainer's list
-  T.it('before any visit: the 6 trainer spells under Ready now (sim), Desperate Prayer under From a quest (guide)', function()
+  T.it('before any visit: the 6 trainer spells under Ready now (list), Desperate Prayer under From a quest (list)', function()
     local W, CI = priest()
     local l = CI.Trainer.Lists()
     T.eq(names(l.ready), SIX)
-    for _, r in ipairs(l.ready) do T.eq(r.src, 'sim') end
+    for _, r in ipairs(l.ready) do T.eq(r.src, 'list') end      -- D-041 fix 6 (the owner's ruling): was 'sim'
     T.eq(names(l.elsewhere), 'Desperate Prayer')
-    T.eq(l.elsewhere[1].src, 'guide'); T.eq(l.elsewhere[1].how, 'quest')
+    T.eq(l.elsewhere[1].src, 'list'); T.eq(l.elsewhere[1].how, 'quest')   -- D-041 fix 6: was 'guide'
     T.eq(CI.Home.TrainerText(), '6 new spells waiting at your trainer')
     local all = page(CI)
     T.falsy(all:find('Nothing', 1, true), all)
@@ -574,16 +581,16 @@ T.describe('ClassIntel D-037 and D-038: the class trainer\'s list, spells due, a
       end
     end
   end)
-  T.it('each row shows its real source: game for the trainer\'s rows, sim for the spell list, guide for quest spells', function()
+  T.it('each row shows its real source: game for the trainer\'s rows, ClassIntel\'s list for the rest (D-041 fix 6)', function()
     local W, CI = priest()
     local function sources()
       local o = {}
       for _, x in ipairs((CI.KitPage.TrainerLines())) do if x.kind == 'train' then o[#o + 1] = x.r.name .. '=' .. (x.r.src or 'game') end end
       return table.concat(o, ', ')
     end
-    T.truthy(sources():find('Fade=sim', 1, true)); T.truthy(sources():find('Desperate Prayer=guide', 1, true))
+    T.truthy(sources():find('Fade=list', 1, true)); T.truthy(sources():find('Desperate Prayer=list', 1, true))
     trainer(W, OFFER); openTrainer(W); closeTrainer(W)
-    T.truthy(sources():find('Fade=game', 1, true)); T.truthy(sources():find('Desperate Prayer=guide', 1, true))
+    T.truthy(sources():find('Fade=game', 1, true)); T.truthy(sources():find('Desperate Prayer=list', 1, true))
   end)
   T.it('on the page, the source column shows each trainer row\'s real source', function()
     local W, CI = priest()
@@ -592,7 +599,8 @@ T.describe('ClassIntel D-037 and D-038: the class trainer\'s list, spells due, a
     for _, r in ipairs(CI.KitPage.rows) do
       if r.button.shown and r.item and r.item.kind == 'train' then seen[r.item.r.name] = r.source.text end
     end
-    T.eq(seen['Fade'], 'sim'); T.eq(seen['Desperate Prayer'], 'guide')
+    T.eq(seen['Fade'], 'ClassIntel'); T.eq(seen['Desperate Prayer'], 'ClassIntel')   -- D-041 fix 6: was sim / guide
+    T.truthy(CI.Window.footRight.text:find('ClassIntel', 1, true), CI.Window.footRight.text)
   end)
   T.it('a spell the Forever pages give a later first level (from) is not due before it', function()
     local W, CI = priest()

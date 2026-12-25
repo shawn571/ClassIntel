@@ -956,3 +956,22 @@ The user's words (approval): "Approved: apply the D-040 plan as written, with tw
 No add-on file changes. Reply in one line when it's done, then wait for the text-review and PTR results."
 
 Claude, within: must-read set now 19.6 KB; rulings.json holds 61 rulings (every D-001..D-040 has one); history in archive/; no file under ClassIntel/ or ClassIntelCheck/ changed.
+
+## D-041 (2026-12-25): text review results for 0.3.25; fixes for 0.3.26; situation audit; pet skills plan
+
+The user's words: "Text review results for 0.3.25 (test package cffaf511…, installed on live and PTR): all nine classes captured on live (ClassIntelCheckDB.review), PTR level 1 Shaman loaded all three pages; no new ClassIntel errors in BugSack (live).
+Fix as 0.3.26, each with a regression test, plus a code audit for the same pattern elsewhere:
+1. A step is shown when any of its spells is known, but its text names all of them. Examples: Druid 24 "Prowl… (Dash to close in), then Ravage" (Dash 26, Ravage 32 in Learn.lua); Rogue 21 "Gouge or Cheap Shot" (26) and "…Vanish and get away" (22); Mage 13 "Frost Nova, then Ice Lance" (talent not taken). Show only the spells the player has, or hide the step.
+2. Druid 24: How to play says "Learn Ferocious Bite from your class trainer (available now)", but Ferocious Bite (1328618, level 24) is missing from Ready now's 7 rows. Check whether the other-game-version ID filter drops it.
+3. Priest 13 Dungeon trash: "Left out for a short fight: Shadow Word: Pain" while step 3 still lists Shadow Word: Pain.
+4. Priest 13 (trainer visited): Coming soon says "Nothing more on your trainer's list" while How to play says Psychic Scream comes at 14.
+5. Mage 13: "You don't have a wand yet" note, yet Questing still shows "finish the enemy with your wand".
+6. Ready now rows before the first trainer visit carry "sim"/"guide" as the source; use a label that says it's ClassIntel's list.
+Ruling: when talents point to tanking, Dungeon trash and Dungeon boss open in Bear Form steps for Druids (the toggle still works).
+Not now: hover-only text for Revive and Call Bird of Prey; Warrior Tough enemy matching Questing.
+When the tests pass, build the test package and report. I'll install it on live and PTR and repeat the text review for Druid, Rogue, Mage and Priest. After that the only thing left for 1.0.0 is my approval to merge PR #4. Don't start anything else.
+Two additions from Shawn:
+A) Situation audit, before 1.0.0, report first (no code yet). Write ClassIntel_Docs/Reports/D041_Situations.md: a table of every class x spec x situation (Questing, Tough enemy, Several enemies, Dungeon trash, Dungeon boss) with the current steps, what named guides recommend for that situation, the gaps, and your proposed step text with its source. Check each step against Forever's spells (not Classic). Known gap: Warlock Tough enemy should include Fear plus damage over time (fear-dot), with a warning that a feared enemy can run into others. Also check Priest Psychic Scream and Mage Polymorph for tough enemies or adds. Steps with risk say so. Reply with one line; I'll approve the changes, then you build them once, together with the 0.3.26 fixes.
+B) Hunter pet skills, design only, after 1.0.0. Write ClassIntel_Docs/Reports/D042_PetSkills_Plan.md: how pet skills are learned on Forever (primary source; don't assume Classic), what the API can read (pet family, known skills and ranks, training points; propose a probe if unknown), a data source for which beasts teach which skill rank and where, with a license that fits a public MIT repo (not Questie's GPL data). Rules: never suggest rares, elites or quest beasts; beast level at or below the player's; prefer the current zone, then same-continent zones in level range, then the faction's side; skip true distance for now. Display only. Include effort, test plan and open questions. No code until approved."
+
+Claude, within: fix 2's cause was not the ID filter: Ferocious Bite's Forever first level is 32 (the Forever pages; WoWSims has a rank row at 24), and the ideal note read the rank row while Ready now used the pages. 0.3.26 is built as a test package now; the situation changes wait for approval and go into the next build with these fixes.

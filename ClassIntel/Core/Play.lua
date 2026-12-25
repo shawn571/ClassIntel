@@ -40,6 +40,46 @@ local function knownNames(m)
   return out, ranks
 end
 
+--- D-041 fix 1: the spell and talent names a step's text says (Data/Learn.lua names), longest first, whole words
+--- only, so "Lesser Heal" is not also read as "Heal". Cached per class.
+local namesCache = {}
+local function classNames(class)
+  if namesCache[class] then return namesCache[class] end
+  local L = CI.Data.LEARN and CI.Data.LEARN[class]
+  local list = {}
+  for n in pairs(L and L.spells or {}) do list[#list + 1] = n end
+  for n in pairs(L and L.talents or {}) do if not (L.spells and L.spells[n]) then list[#list + 1] = n end end
+  table.sort(list, function(a, b) if #a ~= #b then return #a > #b end return a < b end)
+  namesCache[class] = list
+  return list
+end
+local function isWordChar(c) return c ~= '' and c:find('[%w\']') ~= nil end
+function Pl.Named(class, text, extra)
+  local out, work = {}, text or ''
+  local list = classNames(class)
+  if extra and #extra > 0 then           -- the step's own spells count as names (Binding Heal is not in Data/Learn.lua)
+    local have, merged = {}, {}
+    for _, n in ipairs(list) do have[n] = true; merged[#merged + 1] = n end
+    for _, n in ipairs(extra) do if not have[n] then merged[#merged + 1] = n end end
+    table.sort(merged, function(a, b) if #a ~= #b then return #a > #b end return a < b end)
+    list = merged
+  end
+  for _, n in ipairs(list) do
+    local from, seen = 1, false
+    while true do
+      local a, b = work:find(n, from, true)
+      if not a then break end
+      if not isWordChar(work:sub(a - 1, a - 1)) and not isWordChar(work:sub(b + 1, b + 1)) then
+        if not seen then out[#out + 1] = n; seen = true end
+        work = work:sub(1, a - 1) .. string.rep('#', b - a + 1) .. work:sub(b + 1)   -- every use, so no shorter name matches inside it
+      end
+      from = b + 1
+    end
+  end
+  return out
+end
+function Pl.ResetNames() namesCache = {} end
+
 --- A step shows only when one of its spells can be used now (D-019 point 1): known by name in the spellbook or by
 --- IsPlayerSpell on a rank (Core/Ideal.lua), a talent's spell only with the point bought, and a step with minRank
 --- only from that rank of its first spell.
@@ -67,6 +107,42 @@ local function fits(step, known, sit, variant, ctx)
   return false
 end
 Pl.Fits = fits
+
+local function usable(n, known, ctx)
+  -- a talent with no spell of its own (Improved Slam, Eclipse): bought, as the variants read it
+  local L = ctx and CI.Data.LEARN and CI.Data.LEARN[ctx.class]
+  if L and L.talents and L.talents[n] then
+    if known[n] == true or (ctx.bought ~= nil and ctx.bought[n] == true) then return true end
+    if not (L.spells and L.spells[n]) then return false end
+  end
+  local Id = CI.Ideal
+  if Id and ctx then return Id.Known(ctx.class, n, known, ctx.bought) end
+  return known[n] == true
+end
+
+--- D-041 fix 1: the text a fitting step shows. Every spell its text names (Pl.Named, the step's own spells counted
+--- as names too) must be usable, except the step's opt names; else the first of its alts (a text, or { text, opt })
+--- whose named spells all are; else nil (the step is hidden).
+local function textOf(step, known, ctx)
+  local class = ctx and ctx.class
+  local function ok(text, opt)
+    local skip = {}
+    for _, n in ipairs(step.opt or {}) do skip[n] = true end
+    for _, n in ipairs(opt or {}) do skip[n] = true end
+    for _, n in ipairs(Pl.Named(class, text, step.spells)) do
+      if not skip[n] and not usable(n, known, ctx) then return false end
+    end
+    return true
+  end
+  if ok(step.text) then return step.text end
+  for _, a in ipairs(step.alts or {}) do
+    local t, o = a, nil
+    if type(a) == 'table' then t, o = a.text, a.opt end
+    if ok(t, o) then return t end
+  end
+  return nil
+end
+Pl.TextOf = textOf
 
 --- The level 60 list's spells the player does not know yet (skipped ones not counted).
 local function missing(rot, skip, known)
@@ -160,8 +236,11 @@ function Pl.Build(m, mode)
   -- the form buttons: a spec may swap its steps by them (Feral: Cat Form or Bear Form, def.modeSpecs)
   out.toggle = def and def.toggle == 'form' and 'form' or nil
   local modes = out.toggle and MODES[out.toggle] or {}
-  mode = mode or Pl.mode
-  if out.toggle and mode ~= modes[1] and mode ~= modes[2] then mode = modes[1] end
+  -- D-041 ruling: talents that point to tanking open the dungeon situations in Bear Form steps. A form the player
+  -- picks holds, except that moving into a dungeon situation with a tanking build opens it in Bear Form again.
+  local tankOpen = sp.setup == 'tanking' and (sit == 'trash' or sit == 'boss')
+  if not mode and Pl.mode and (Pl.modeSit == sit or not tankOpen) then mode = Pl.mode end
+  if out.toggle and mode ~= modes[1] and mode ~= modes[2] then mode = tankOpen and 'bear' or modes[1] end
   if not out.toggle then mode = nil end
   out.mode = mode
   local defKey = sp.key
@@ -211,17 +290,33 @@ function Pl.Build(m, mode)
     end
   else
     local free = 0
+    local wandless = Pl.WAND_CLASSES[p.class] and G.HasWand() == false
     for _, st in ipairs(steps) do
       if #out.lines - free >= Pl.MAX then break end
-      if fits(st, known, stepMode, out.variant or 'base', ctx) then
+      local text = fits(st, known, stepMode, out.variant or 'base', ctx) and textOf(st, known, ctx) or nil
+      -- D-041 fix 5: no wand in the ranged slot (E-22 says so for sure): a step that uses one is left out; the
+      -- note above the steps says to get one
+      if text and st.wand and wandless then text = st.noWand; out.noWand = true end   -- noWand: Data/StepTexts.lua
+      if text then
         if st.free then free = free + 1 end
-        out.lines[#out.lines + 1] = { text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide], note = st.noteKey and CI.L and CI.L[st.noteKey], wand = st.wand }
+        out.lines[#out.lines + 1] = { spells = st.spells, text = text, source = st.source, guide = st.guide and data.GUIDES[st.guide], note = st.noteKey and CI.L and CI.L[st.noteKey], wand = st.wand and not wandless or nil }
       elseif Si and Si.SHORT[sit] and Si.Dropped(st, p.class) and Si.Of(st, p.class, true)[sit] then
         -- D-020: a step the short fight leaves out (sim); named under the steps when the player could use it
         local alt = { spells = st.spells, vs = st.vs, minRank = st.minRank }
         if fits(alt, known, 'boss', out.variant or 'base', ctx) then out.dropped[#out.dropped + 1] = st.spells[1] end
       end
     end
+  end
+  -- D-041 fix 3: a spell another shown step uses is not "left out"
+  if #out.dropped > 0 then
+    local shown = {}
+    for _, l in ipairs(out.lines) do
+      for _, n in ipairs(l.spells or {}) do shown[n] = true end
+      for _, n in ipairs(Pl.Named(p.class, l.text, l.spells)) do shown[n] = true end
+    end
+    local keep = {}
+    for _, n in ipairs(out.dropped) do if not shown[n] then keep[#keep + 1] = n end end
+    out.dropped = keep
   end
   -- D-022: a class that can use a wand, steps that use one, and no wand in the ranged slot (E-22): say so
   if Pl.WAND_CLASSES[p.class] then
@@ -259,4 +354,4 @@ end
 Pl.WAND_CLASSES = { MAGE = true, WARLOCK = true, PRIEST = true }   -- D-022: the classes that can use a wand
 Pl.showIdeal = false        -- D-019 point 4: the page's "Show the ideal rotation" toggle
 
-function Pl.Reset() Pl.mode = nil; Pl.change = nil; Pl.showIdeal = false end
+function Pl.Reset() Pl.mode = nil; Pl.modeSit = nil; Pl.change = nil; Pl.showIdeal = false end

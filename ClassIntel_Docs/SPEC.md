@@ -30,6 +30,7 @@ Owner requirements. Test id = `Tests/<file>#<text in it>`; checked by `tools/che
 | T-3 | Before any visit: spells due from Learn.lua (label sim); never "nothing to learn" while one is due | `Tests/test_kit.lua#before any visit: the 6 trainer spells under Ready now` |
 | T-4 | After a class trainer visit, Ready now is exactly its list (label game) | `Tests/test_kit.lua#exact case: after the class trainer visit` |
 | T-5 | Quest, book and other spells under their own heading, never Ready now (label guide); race-only spells for that race only | `Tests/test_kit.lua#race spells only for their race, from the Forever pages` |
+| T-7 | Coming soon: ClassIntel's list fills it before a visit and when the trainer showed nothing to come; rows from the list are labelled ClassIntel | `Tests/test_ideal.lua#still shows Psychic Scream at 14` |
 | T-6 | Race and how-learned from the Forever ability pages (`tools/data/forever_abilities.txt`); other game versions' spells left out | `Tests/test_learn_wiki.py#D-038: the Forever ability pages` |
 | N-1 | How to play: a short priority list for the spec at its level, from the WoWSims Forever level 60 list (pinned commit), trimmed to known spells | `Tests/test_play.lua#M3: the imported WoWSims lists and our steps agree` |
 | N-2 | Talents pick the list variant, for every class; the page names the variant and says when it changes | `Tests/test_play.lua#M3 part 1: talents pick the steps (D-014)` |
@@ -41,6 +42,8 @@ Owner requirements. Test id = `Tests/<file>#<text in it>`; checked by `tools/che
 | N-8 | Casters: wand steps; no wand gives the "get one" note; never for Druid or Shaman; Wand Specialization picks its variant | `Tests/test_ideal.lua#D-022: wands for casters` |
 | N-9 | Shocks share a cooldown: leave Flame Shock off a caster, keep Earth Shock to interrupt | `Tests/test_ideal.lua#D-024: Flame Shock and Earth Shock share a cooldown` |
 | N-10 | Spells limited by target type say so (Exorcism: Undead or Demons) | `Tests/test_play.lua#Exorcism` |
+| N-12 | A step's text names only spells the player has (a short form, else hidden); no wand: wand steps left out; a shown spell is never "left out" | `Tests/test_ideal.lua#fix 1, every class and spec at 60: take away any one spell` |
+| N-13 | Druid with tanking talents: Dungeon trash and boss open in Bear Form | `Tests/test_ideal.lua#opens the dungeon situations in Bear Form` |
 | N-11 | At 60 with BiSIntel: only an "Open BiSIntel" button; own list only when it is missing | `Tests/test_play.lua#BiSIntel` |
 | R-1 | Roles page (tank or heal as class/spec, off-specs: you have / the real spec also has / 2-3 tips) | not built; hidden (`ready = false`) |
 | G-1 | Gear page (weapon DPS and main stat first, Stamina and Spirit for downtime; hit a little; hands over to BiSIntel at 60) | not built; hidden |

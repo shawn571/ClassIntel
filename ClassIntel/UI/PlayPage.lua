@@ -94,7 +94,7 @@ function PP.Build(pane, head)
   for _, key in ipairs({ 'cat', 'bear' }) do
     local o = W.TabButton(pane, L.PLAY_MODE[key])
     o.button:SetSize(math.max(70, 16 + string.len(L.PLAY_MODE[key]) * 7), T.TAB_H)
-    o.button:SetScript('OnClick', function() Pl.mode = key; PP.Draw() end)
+    o.button:SetScript('OnClick', function() Pl.mode = key; Pl.modeSit = PP.view and PP.view.sit; PP.Draw() end)
     o.button:SetScript('OnEnter', function(self) UI.Tooltip(self, { { text = L.PLAY_MODE[key] }, { text = L.PLAY_MODE_TIP[key] } }, 'below') end)
     o.button:SetScript('OnLeave', function() UI.HideTooltip() end)
     PP.modes[key] = o

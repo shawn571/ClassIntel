@@ -50,13 +50,15 @@ local function trainerLevel(name)
   return best
 end
 
---- The level a spell is first learned, and its source: 'game' (trainer) or 'sim' (Data/Learn.lua).
+--- The level a spell is first learned, and its source: 'game' (trainer) or 'list' (ClassIntel's list, Data/Learn.lua).
 function Id.LearnLevel(class, name)
   local t = trainerLevel(name)
   if t then return t, 'game' end
   local L = learn(class)
   local ranks = L and L.spells and L.spells[name]
-  if ranks and ranks[1] then return ranks[1][2], 'sim' end
+  -- D-041 fix 2: the Forever pages' first level (Data/Learn.lua from) wins over an earlier WoWSims rank row, the
+  -- same rule Core/Trainer.lua's Due uses (Ferocious Bite: a rank row at 24, learned at 32)
+  if ranks and ranks[1] then return math.max(ranks[1][2], L.from and L.from[name] or 0), 'list' end
   return nil
 end
 
@@ -183,7 +185,7 @@ function Id.Compute(m, def, class, specKey, mode, current, extras)
         else
           local lvl, src = Id.LearnLevel(class, s)
           local how, raceOk = Id.How(class, s)                            -- D-038: never another race's spell
-          if how and how ~= 'trainer' and how ~= 'start' then src = 'guide' else how = nil end
+          if how and how ~= 'trainer' and how ~= 'start' then src = 'list' else how = nil end
           if not raceOk then lvl = nil end
           if lvl and lvl <= level then add({ kind = 'spell', name = s, now = true, level = lvl, source = src, how = how })
           elseif lvl and (not soon or lvl < soon.level) then soon = { kind = 'spell', name = s, now = false, level = lvl, source = src, how = how } end

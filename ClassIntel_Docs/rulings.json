@@ -366,6 +366,66 @@
    "ruling": "Every ruling has a test, or is marked manual",
    "kind": "test",
    "test": "Tests/test_rulings.py#every ruling has a test or is manual"
+  },
+  {
+   "id": "D-041",
+   "ruling": "A step's text names only spells the player has; else a short form, else hidden",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#fix 1, every class and spec at 60: take away any one spell"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Learn level: the Forever pages' first level wins over an earlier WoWSims rank (Ferocious Bite 32)",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#Ferocious Bite is learned at 32"
+  },
+  {
+   "id": "D-041",
+   "ruling": "A spell a shown step uses is never listed as left out",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#a spell a shown step uses is not \"left out\""
+  },
+  {
+   "id": "D-041",
+   "ruling": "Coming soon never says nothing more while ClassIntel's list has a spell to come",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#still shows Psychic Scream at 14"
+  },
+  {
+   "id": "D-041",
+   "ruling": "No wand: wand steps are left out and the note says get one",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#no wand: the note says get one, and no step uses a wand"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Rows from ClassIntel's list are labelled ClassIntel, not sim or guide",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#list for the rest (D-041 fix 6)"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Druid with tanking talents: Dungeon trash and boss open in Bear Form; the toggle still works",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#opens the dungeon situations in Bear Form"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Not now: hover-only text for Revive and Call Bird of Prey; Warrior Tough enemy matching Questing",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-041",
+   "ruling": "Situation audit report first (D041_Situations.md); changes built once after approval, with 0.3.26 fixes",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-042",
+   "ruling": "Hunter pet skills: design only, after 1.0.0; no code until approved",
+   "kind": "manual",
+   "test": "manual"
   }
  ]
 }

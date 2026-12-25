@@ -1,0 +1,128 @@
+local ADDON, CI = ...
+-- ClassIntel / Data / StepTexts.lua                                                  (D-041 fix 1)
+--
+-- PURPOSE
+--   A step's text names spells and talents. Core/Play.lua shows a step only when every name its text says is usable
+--   (Pl.TextOf); else the first short form here whose names all are; else the step is hidden. opt: names a text
+--   mentions but does not ask the player to use ("until you learn it", "if you have it", a shared cooldown); an
+--   alt's own opt is per alt. noWand: the text a wand step shows when the ranged slot holds no wand. Keyed by class, then the step's exact text (Data/<Class>Play.lua). Tests/test_play.lua
+--   fails on a key that matches no step, so a reworded step can't silently lose its short form.
+
+CI = CI or {}
+CI.Data = CI.Data or {}
+
+CI.Data.STEP_TEXTS = {
+  HUNTER = {
+    ['Before you pull: Aspect of the Hawk on (Aspect of the Monkey until you learn it).'] = { alts = {
+      { text = 'Before you pull: Aspect of the Monkey on (Aspect of the Hawk comes later).', opt = { 'Aspect of the Hawk' } } } },
+    ['Summon Hawk when it is ready (it shares its cooldown with Arcane Shot).'] = { opt = { 'Arcane Shot' } },
+    ['If the enemy turns on you: Wing Clip or Concussive Shot, step back, and shoot.'] = { alts = {
+      'If the enemy turns on you: Wing Clip, step back, and shoot.',
+      'If the enemy turns on you: Concussive Shot, step back, and shoot.' } },
+  },
+  WARRIOR = {
+    ['Before you pull: Battle Shout, then Charge in.'] = { alts = { 'Before you pull: Battle Shout.', 'Before you pull: Charge in.' } },
+    ['On a hard fight: Death Wish first (and Recklessness, once you have it).'] = { alts = { 'On a hard fight: Death Wish first.' } },
+    ['Overpower whenever it lights up (after the enemy dodges). Battle Stance only.'] = { opt = { 'Battle Stance' } },
+    ['Cleave instead of Heroic Strike when two enemies are near you.'] = { opt = { 'Heroic Strike' } },
+    -- Whirlwind needs Berserker Stance, so the stance named beside it is a reminder, not a second spell
+    ['Whirlwind when two or more enemies are near you (Berserker Stance).'] = { opt = { 'Berserker Stance' } },
+    ['Whirlwind whenever it is ready (Berserker Stance).'] = { opt = { 'Berserker Stance' } },
+    ['Before you pull: Battle Shout, then Charge in. Tanking for a group: Defensive Stance.'] = { alts = {
+      'Before you pull: Battle Shout, then Charge in.', 'Before you pull: Battle Shout.' } },
+    ['In a dungeon you tank: Thunder Clap and Demoralizing Shout on each pack, so the enemies hit softer.'] = { alts = {
+      'In a dungeon you tank: Thunder Clap on each pack, so the enemies hit softer.',
+      'In a dungeon you tank: Demoralizing Shout on each pack, so the enemies hit softer.' } },
+    ['When your health gets low: Last Stand, then Shield Wall.'] = { alts = {
+      'When your health gets low: Last Stand.', 'When your health gets low: Shield Wall.' } },
+  },
+  ROGUE = {
+    ['With a dagger, from behind: Backstab instead of Sinister Strike.'] = { opt = { 'Sinister Strike' } },
+    ['In trouble: Evasion, or Gouge to stop the enemy for a few seconds.'] = { alts = {
+      'In trouble: Evasion.', 'In trouble: Gouge to stop the enemy for a few seconds.' } },
+    ['Before you pull: Stealth, get behind the enemy, then Ambush (or Garrote on an enemy that will live long).'] = { alts = {
+      'Before you pull: Stealth, get behind the enemy, then Ambush.',
+      'Before you pull: Stealth, then Garrote on an enemy that will live long.' } },
+    ['Tough fight: Gouge or Cheap Shot to stop a dangerous enemy for a moment.'] = { alts = {
+      'Tough fight: Gouge to stop a dangerous enemy for a moment.',
+      'Tough fight: Cheap Shot to stop a dangerous enemy for a moment.' } },
+    ['Death Mark at 4 or 5 combo points instead of Eviscerate, whenever it is ready.'] = { opt = { 'Eviscerate' } },
+    ['Rupture at 3 or more combo points when it is not on the enemy (4 or more once you have Death Mark).'] = { alts = {
+      'Rupture at 3 or more combo points when it is not on the enemy.' } },
+    ['Ghostly Strike whenever it is ready (from behind, or from any side with Dirty Deeds).'] = { alts = {
+      'Ghostly Strike whenever it is ready (from behind).' } },
+    ['When your health gets low: Evasion. If that is not enough, Vanish and get away.'] = { alts = { 'When your health gets low: Evasion.' } },
+  },
+  MAGE = {
+    ['Frostbolt as your main spell (Fireball until you learn it at level 4).'] = { alts = {
+      { text = 'Fireball as your main spell, until you learn Frostbolt at level 4.', opt = { 'Frostbolt' } } } },
+    ['When your mana is too low for Pyroblast: Evocation.'] = { alts = { 'When your mana is low: Evocation.' } },
+    ['If an enemy reaches you: Frost Nova, then Ice Lance or step away.'] = { alts = { 'If an enemy reaches you: Frost Nova, then step away.' } },
+    ['Arcane Wrath whenever it is ready (Presence of Mind first, if you have it).'] = { alts = { 'Arcane Wrath whenever it is ready.' } },
+    ['Frostbolt the rest of the time, until you have Arcane Blast.'] = { opt = { 'Arcane Blast' } },
+    -- the debuff Improved Scorch puts on the enemy, not a talent to buy
+    ['On enemies that live a while: Scorch until they have 5 stacks of Fire Vulnerability.'] = { opt = { 'Fire Vulnerability' } },
+  },
+  PRIEST = {
+    ['Before you pull: Inner Fire and Power Word: Fortitude on yourself.'] = { alts = {
+      'Before you pull: Inner Fire on yourself.', 'Before you pull: Power Word: Fortitude on yourself.' } },
+    ['Starshards, if you have it, while Mind Blast is not ready.'] = { alts = { 'Starshards whenever it is ready.' } },
+    ['Pull with Mind Blast from range (Smite until you learn it).'] = { alts = {
+      { text = 'Pull with Smite from range, until you learn Mind Blast.', opt = { 'Mind Blast' } } } },
+  },
+  WARLOCK = {
+    ['Before you pull: Demon Skin (Demon Armor from 20) on, your demon out; send it in first.'] = { opt = { 'Demon Armor' } },
+    ['In a dungeon: Demon Armor (Demon Skin before 20) on and your demon out. Let the tank pull and hit first, and slow down if an enemy turns on you.'] = { alts = {
+      'In a dungeon: Demon Skin on and your demon out. Let the tank pull and hit first, and slow down if an enemy turns on you.' } },
+    -- D-041 fix 5: with no wand in the ranged slot, the step's own fallback (its text: Shadow Bolt until you have a wand)
+    ['Once your damage over time spells are on: finish the enemy with your wand to save mana (Shadow Bolt until you have a wand).'] = {
+      noWand = 'Once your damage over time spells are on: Shadow Bolt to finish the enemy.' },
+    ['Bane of Agony on an enemy that will live a while (Amplify Curse first, if you have it).'] = { alts = {
+      'Bane of Agony on an enemy that will live a while.' } },
+  },
+  DRUID = {
+    ['Before you pull: Mark of the Wild and Thorns on yourself.'] = { alts = {
+      'Before you pull: Mark of the Wild on yourself.', 'Before you pull: Thorns on yourself.' } },
+    ['Before you pull: Mark of the Wild and Thorns on yourself (and on your tank in a group).'] = { alts = {
+      'Before you pull: Mark of the Wild on yourself (and on your tank in a group).',
+      'Before you pull: Thorns on yourself (and on your tank in a group).' } },
+    ['When your health gets low: Rejuvenation (or Healing Touch between fights).'] = { alts = {
+      'When your health gets low: Rejuvenation.', 'When your health gets low: Healing Touch between fights.' } },
+    ['Before you pull: Prowl, get behind the enemy (Dash to close in), then Ravage.'] = { alts = {
+      'Before you pull: Prowl, get behind the enemy, then Ravage.',
+      'Before you pull: Prowl and get behind the enemy (Dash to close in).',
+      'Before you pull: Prowl and get behind the enemy.' } },
+    ['Alone: Moonfire, then Wrath; save mana for healing yourself.'] = { alts = {
+      'Alone: Wrath; save mana for healing yourself.', 'Alone: Moonfire; save mana for healing yourself.' } },
+    ['Before you pull: Enrage for rage, then Maul as you reach the enemy.'] = { alts = {
+      'Before you pull: Enrage for rage.', 'Maul as you reach the enemy.' } },
+  },
+  SHAMAN = {
+    ['Before you pull: Windfury Weapon on your weapon (Rockbiter Weapon until you learn it at 30).'] = { alts = {
+      { text = 'Before you pull: Rockbiter Weapon on your weapon, until you learn Windfury Weapon at 30.', opt = { 'Windfury Weapon' } } } },
+    ['Keep Lightning Shield on (until you have Water Shield).'] = { opt = { 'Water Shield' } },
+    ['Alone: pull with Lightning Bolt, Earth Shock as it comes, then fight in melee.'] = { alts = {
+      'Alone: pull with Lightning Bolt, then fight in melee.' } },
+    ['Chain Heal for the rest: it heals more on a friend with your Riptide.'] = { alts = { 'Chain Heal for the rest.' } },
+  },
+  PALADIN = {
+    ['Before you pull: turn on the ones you have of Righteous Fury (enemies attack you more), Retribution Aura and Blessing of Kings.'] = {
+      opt = { 'Righteous Fury', 'Retribution Aura', 'Blessing of Kings' } },
+    ['Holy Shock whenever it is ready (with Light\'s Vigil first, if you have it).'] = { alts = { 'Holy Shock whenever it is ready.' } },
+    ['Before you pull: Blessing of Might on yourself (and Retribution Aura, once you have it).'] = { alts = {
+      'Before you pull: Blessing of Might on yourself.' } },
+  },
+}
+
+-- Attach each entry to its steps (every spec sharing the text gets it). Unmatched keys are kept for the test.
+CI.Data.STEP_TEXTS_UNMATCHED = {}
+for class, map in pairs(CI.Data.STEP_TEXTS) do
+  local data = CI.Data.PLAY and CI.Data.PLAY[class]
+  local hit = {}
+  local function each(steps) for _, st in ipairs(steps or {}) do local e = map[st.text]; if e then st.alts, st.opt, st.noWand = e.alts, e.opt, e.noWand; hit[st.text] = true end end end
+  if data then
+    each(data.starter)
+    for _, d in pairs(data.specs or {}) do each(d.steps) end
+  end
+  for text in pairs(map) do if not hit[text] then CI.Data.STEP_TEXTS_UNMATCHED[#CI.Data.STEP_TEXTS_UNMATCHED + 1] = class .. ': ' .. text end end
+end

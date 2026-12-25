@@ -34,7 +34,7 @@ local function treeIndex(class, key)
 end
 local WAND_IN_SLOT = { 2, 19 }      -- D-022: these characters carry a wand unless a test says otherwise
 -- a character: `filler` points in the spec's tree, plus the named talents (bought or not), and a book
-local function char(class, key, level, bought, unbought, bookNames, filler, race)
+local function char(class, key, level, bought, unbought, bookNames, filler, race, noWand)
   local L, names, tal = LEARN[class], {}, {}
   local tree = treeIndex(class, key)
   local node = 0
@@ -54,7 +54,7 @@ local function char(class, key, level, bought, unbought, bookNames, filler, race
   local book = {}
   for i, n in ipairs(bookNames or {}) do book[#book + 1] = { 70000 + i, n, 1, false, '', LOC[class] } end
   return session({ class = class, classLoc = LOC[class], level = level, groups = groups(class), talents = tal,
-    names = names, book = book, ranged = WAND_IN_SLOT, race = race and { race, race, 1 } })
+    names = names, book = book, ranged = not noWand and WAND_IN_SLOT or nil, race = race and { race, race, 1 } })
 end
 -- every spell a spec's steps name (a full book at 60)
 local function allSpells(class, key)
@@ -527,5 +527,115 @@ T.describe('ClassIntel D-038: a Shadow Priest\'s note through the real page', fu
   T.it('a Troll missing Shadowguard is told to get it from a quest, not the class trainer', function()
     local txt = note('Troll', { 'Shadowguard' })
     T.truthy(txt:find('Get Shadowguard from a quest', 1, true), txt)
+  end)
+end)
+
+T.describe('D-041: the 0.3.26 text review fixes', function()
+  local function sitSteps(CI, sit) CI.PlayPage.sits[sit].button.scripts.OnClick(); return steps(CI) end
+  T.it('fix 1, the owner\'s Druid 24: Prowl without Dash or Ravage says only Prowl', function()
+    local W, CI = char('DRUID', 'feral', 24, {}, {}, { 'Cat Form', 'Prowl', 'Claw', 'Rake', 'Rip', 'Shred', 'Faerie Fire' }, 14)
+    play(W, CI)
+    local s = steps(CI)
+    T.truthy(has(s, 'Before you pull: Prowl and get behind the enemy.'), table.concat(s, ' | '))
+    T.falsy(has(s, 'Ravage')); T.falsy(has(s, 'Dash'))
+  end)
+  T.it('fix 1, the owner\'s Rogue 21: no Cheap Shot (26) or Vanish (22) in the text', function()
+    local W, CI = char('ROGUE', 'combat', 21, {}, {}, { 'Stealth', 'Sinister Strike', 'Eviscerate', 'Gouge', 'Evasion',
+      'Slice and Dice', 'Ambush', 'Garrote', 'Backstab' }, 11)
+    play(W, CI)
+    local all = {}
+    for _, sit in ipairs({ 'quest', 'tough', 'multi', 'trash', 'boss' }) do for _, x in ipairs(sitSteps(CI, sit)) do all[#all + 1] = x end end
+    T.falsy(has(all, 'Cheap Shot')); T.falsy(has(all, 'Vanish'))
+    T.truthy(has(all, 'Tough fight: Gouge to stop a dangerous enemy for a moment.'), table.concat(all, ' | '))
+  end)
+  T.it('fix 1, the owner\'s Mage 13: Frost Nova without Ice Lance says only Frost Nova', function()
+    local W, CI = char('MAGE', 'frost', 13, {}, {}, { 'Frostbolt', 'Fireball', 'Frost Nova', 'Fire Blast', 'Arcane Missiles', 'Frost Armor' }, 3)
+    play(W, CI)
+    local all = {}
+    for _, sit in ipairs({ 'quest', 'tough', 'multi', 'trash', 'boss' }) do for _, x in ipairs(sitSteps(CI, sit)) do all[#all + 1] = x end end
+    T.falsy(has(all, 'Ice Lance'), table.concat(all, ' | '))
+  end)
+  T.it('fix 1, every class and spec at 60: take away any one spell, and no shown step names it (opt aside)', function()
+    for class, data in pairs(PLAY) do
+      for key in pairs(data.specs) do if treeIndex(class, key) then      -- a form's steps (Feral Bear) go with its tree
+        local full = allSpells(class, key)
+        local W, CI = char(class, key, 60, {}, {}, full, 20)
+        local Pl, Si = CI.Play, CI.Situation
+        local m = CI.Kit.Current()
+        for _, drop in ipairs(full) do
+          local m2 = { player = m.player, spec = m.spec, abilities = {} }
+          for _, a in ipairs(m.abilities) do if a.name ~= drop then m2.abilities[#m2.abilities + 1] = a end end
+          for _, sit in ipairs(Si.KEYS) do
+            Si.Choose(sit)
+            local out = Pl.Build(m2)
+            T.eq(out.sit, sit, class .. " " .. key .. " situation")
+            for _, l in ipairs(out.lines or {}) do
+              local optSet = {}
+              for _, st in ipairs(data.specs[key].steps) do
+                if st.text == l.text or (st.alts and st.text) then for _, n in ipairs(st.opt or {}) do optSet[n] = true end end
+                for _, a in ipairs(st.alts or {}) do if type(a) == 'table' and a.text == l.text then for _, n in ipairs(a.opt or {}) do optSet[n] = true end end end
+              end
+              for _, n in ipairs(Pl.Named(class, l.text, l.spells)) do
+                T.truthy(n ~= drop or optSet[n], class .. ' ' .. key .. ' ' .. sit .. ' without ' .. drop .. ': ' .. l.text)
+              end
+            end
+          end
+          Si.override = nil
+        end
+      end end
+    end
+  end)
+  T.it('fix 1: every short form in Data/StepTexts.lua matches a step', function()
+    T.eq(#BASE.Data.STEP_TEXTS_UNMATCHED, 0, table.concat(BASE.Data.STEP_TEXTS_UNMATCHED, ' | '))
+  end)
+  T.it('fix 1: "Lesser Heal" is not also read as "Heal"; a step\'s own spells count as names', function()
+    T.eq(table.concat(BASE.Play.Named('PRIEST', 'Lesser Heal when you are low.'), ','), 'Lesser Heal')
+    T.eq(table.concat(BASE.Play.Named('PRIEST', 'Binding Heal when both are hurt.', { 'Binding Heal' }), ','), 'Binding Heal')
+  end)
+  T.it('fix 2, the owner\'s Druid 24: Ferocious Bite is learned at 32 (the Forever pages), never "available now" at 24', function()
+    T.eq(BASE.Ideal.LearnLevel('DRUID', 'Ferocious Bite'), 32)
+    local W, CI = char('DRUID', 'feral', 24, {}, {}, { 'Cat Form', 'Prowl', 'Claw', 'Rake', 'Rip', 'Shred' }, 14)
+    local PP = play(W, CI)
+    local note = PP.ideal and PP.ideal.text or ''
+    T.falsy(note:find('Learn Ferocious Bite from your class trainer (available now)', 1, true), note)
+  end)
+  T.it('fix 3, the owner\'s Priest 13 in Dungeon: trash: a spell a shown step uses is not "left out"', function()
+    local W, CI = char('PRIEST', 'shadow', 13, {}, {}, { 'Smite', 'Shadow Word: Pain', 'Mind Blast', 'Power Word: Shield',
+      'Power Word: Fortitude', 'Lesser Heal', 'Inner Fire' }, 4)
+    play(W, CI)
+    for _, sit in ipairs({ 'quest', 'tough', 'multi', 'trash', 'boss' }) do
+      CI.PlayPage.sits[sit].button.scripts.OnClick()
+      local s = steps(CI)
+      for _, d in ipairs(CI.PlayPage.view.dropped) do T.falsy(has(s, d), sit .. ': ' .. d .. ' is shown and left out') end
+    end
+  end)
+  T.it('fix 4, the owner\'s Priest 13: a trainer visit with no spells to come still shows Psychic Scream at 14 (ClassIntel list)', function()
+    local W, CI = char('PRIEST', 'shadow', 13, {}, {}, { 'Smite', 'Shadow Word: Pain' }, 4)
+    W.env.GetNumTrainerServices = function() return 1 end
+    local l = CI.Trainer.Lists()
+    local by = {}
+    for _, r in ipairs(l.soon) do by[r.name] = r end
+    T.truthy(by['Psychic Scream'], 'before a visit'); T.eq(by['Psychic Scream'].level, 14); T.eq(by['Psychic Scream'].src, 'list')
+  end)
+  T.it('fix 5, the owner\'s Mage 13: no wand: the note says get one, and no step uses a wand', function()
+    local W, CI = char('MAGE', 'frost', 13, {}, {}, { 'Frostbolt', 'Fireball', 'Frost Nova', 'Fire Blast' }, 3, nil, true)
+    local PP = play(W, CI)
+    T.truthy(PP.view.noWand); T.truthy(PP.ideal.text:find(BASE.L.IDEAL_NO_WAND, 1, true))
+    for _, sit in ipairs({ 'quest', 'tough', 'multi', 'trash', 'boss' }) do T.falsy(has(sitSteps(CI, sit), 'wand'), sit) end
+    W, CI = char('MAGE', 'frost', 13, {}, {}, { 'Frostbolt', 'Fireball', 'Frost Nova', 'Fire Blast' }, 3)
+    play(W, CI)
+    T.truthy(has(sitSteps(CI, 'quest'), 'your wand'), 'with a wand the step stays')
+  end)
+  T.it('ruling: a Druid whose talents point to tanking opens the dungeon situations in Bear Form; the toggle still works', function()
+    local W, CI = char('DRUID', 'feral', 30, { 'Thick Hide' }, {}, { 'Cat Form', 'Bear Form', 'Maul', 'Swipe', 'Claw', 'Prowl', 'Enrage' }, 15)
+    local PP = play(W, CI)
+    T.eq(CI.Kit.Current().spec.setup, 'tanking')
+    PP.sits.quest.button.scripts.OnClick(); T.eq(PP.view.mode, 'cat')
+    PP.sits.trash.button.scripts.OnClick(); T.eq(PP.view.mode, 'bear')
+    PP.modes.cat.button.scripts.OnClick(); T.eq(PP.view.mode, 'cat')
+    PP.sits.boss.button.scripts.OnClick(); T.eq(PP.view.mode, 'bear')
+    W, CI = char('DRUID', 'feral', 30, {}, {}, { 'Cat Form', 'Bear Form', 'Maul', 'Claw', 'Prowl' }, 15)
+    PP = play(W, CI)
+    PP.sits.trash.button.scripts.OnClick(); T.eq(PP.view.mode, 'cat', 'not set up for tanking: Cat Form')
   end)
 end)

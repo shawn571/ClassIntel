@@ -132,7 +132,7 @@ end
 
 local function trainTip(owner, item)
   local r = item.r
-  local data = r.src == 'sim'                                   -- D-037: from Data/Learn.lua, not the trainer
+  local data = r.src == 'list'                                  -- D-037: from Data/Learn.lua, not the trainer
   local text
   if r.how and r.how ~= 'trainer' then text = string.format(L.TRAINER_TIP_FROM[r.how], r.level)   -- D-038
   elseif data then text = string.format(L.TRAINER_TIP_DATA, r.level)
@@ -371,7 +371,7 @@ function KP.DrawRows()
         r.name:SetWidth(KP.COL.nameW); r.name:SetText(spellText(t))
         r.line:SetWidth(KP.lineW); r.line:SetText(string.format(L.TRAINER_LEVEL, t.level))
         r.line:SetHeight(h - 6)
-        r.source:SetText(t.src or 'game')                     -- D-038: the row's real source
+        r.source:SetText(L.SOURCE_SHORT[t.src] or t.src or 'game')   -- D-038: the row's real source
         if r.icon and not UI.GameIcon(r.icon, t.icon) then r.icon:Hide() end
       elseif k == 'trainerNote' then
         r.note:SetWidth(KP.noteW); r.note:SetText(item.text); r.note:SetHeight(h - 6)
@@ -399,6 +399,9 @@ end
 function KP.Sources()
   local seen = { game = true }
   for _, a in ipairs(KP.model and KP.model.abilities or {}) do seen[a.source] = true end
+  -- D-041 audit: the trainer rows' sources too (the footer names every source shown)
+  local ok, lines = pcall(KP.TrainerLines)
+  for _, x in ipairs(ok and type(lines) == 'table' and lines or {}) do if x.kind == 'train' then seen[x.r.src or 'game'] = true end end
   return seen
 end
 

@@ -120,7 +120,8 @@ L.IDEAL_NO_WAND = "You don't have a wand yet; your steps would use one to save m
 L.IDEAL_TIP_WAND_WHAT = 'A wand goes in your ranged slot and shoots without mana. Your ranged slot is empty or holds something else.'
 L.IDEAL_TIP_SRC_WAND = 'Source: game (your ranged slot).'
 L.IDEAL_TIP_SRC = { game = 'Source: game (your class trainer).', sim = 'Source: sim (the WoWSims Forever talent trees and spell levels).',
-  guide = 'Source: guide (the Forever ability pages on warcraft.wiki.gg).' }
+  guide = 'Source: guide (the Forever ability pages on warcraft.wiki.gg).',
+  list = "Source: ClassIntel's own spell list (levels from WoWSims Forever and the WoW Forever ability pages)." }
 L.PLAY_IDEAL_SHOW = 'Show the ideal rotation'
 L.PLAY_IDEAL_HIDE = 'Show my rotation'
 L.PLAY_IDEAL_TIP = 'The best steps at your level, with the spells and talents you could have now. Steps you cannot use yet are marked.'
@@ -200,7 +201,9 @@ L.SOURCES = {
   game = 'game: read from the game itself, on your character.',
   guide = 'guide: our short summary of what the leveling guides say. The game\'s own text comes first.',
   sim = 'sim: from WoWSims, a tool that tests rotations at level 60. The game\'s own text comes first.',
+  list = "ClassIntel: ClassIntel's own spell list, until you visit your class trainer. After a visit, the trainer's own list is shown.",
 }
+L.SOURCE_SHORT = { list = 'ClassIntel' }      -- D-041 fix 6: the row's source column; other sources show their key
 
 -- glossary words for every class (class words are in Data/<Class>.lua, `terms`)
 L.TERMS = {
