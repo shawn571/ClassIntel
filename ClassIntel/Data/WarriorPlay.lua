@@ -121,7 +121,7 @@ CI.Data.PLAY.WARRIOR = {
         sim({ 'Last Stand', 'Shield Wall' }, 'When your health gets low: Last Stand, then Shield Wall.'),
         sim({ 'Reckless Swings' }, 'Reckless Swings whenever it is ready, for more rage.'),
         sim({ 'Shield Block' }, 'Shield Block while an enemy is hitting you.'),
-        sim({ 'Thunder Clap' }, 'Thunder Clap when two or more enemies are on you.', 'multi'),
+        sim({ 'Thunder Clap' }, 'Thunder Clap when two or more enemies are on you.', { 'multi' }),   -- D-043: in trash the tank step says it
         sim({ 'Execute' }, 'Execute when the enemy is nearly dead.'),
         sim({ 'Revenge' }, 'Revenge whenever it lights up (after you block, dodge or parry).'),
         sim({ 'Shield Slam' }, 'Shield Slam whenever it is ready.'),

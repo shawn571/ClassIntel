@@ -602,17 +602,10 @@ T.describe('ClassIntel D-037 and D-038: the class trainer\'s list, spells due, a
     T.eq(seen['Fade'], 'ClassIntel'); T.eq(seen['Desperate Prayer'], 'ClassIntel')   -- D-041 fix 6: was sim / guide
     T.truthy(CI.Window.footRight.text:find('ClassIntel', 1, true), CI.Window.footRight.text)
   end)
-  T.it('a spell the Forever pages give a later first level (from) is not due before it', function()
+  -- D-043 fix 1: the page-level override (from) is gone; no class's data has one
+  T.it('learn levels come from the game\'s spell rows only: no page-level override in any class', function()
     local W, CI = priest()
-    local d = CI.Data.LEARN.PRIEST
-    d.from = { ['Inner Fire'] = 14 }
-    local l = CI.Trainer.Lists()
-    T.falsy(names(l.ready):find('Inner Fire', 1, true), names(l.ready))
-    local W2, CI2 = priest(14)
-    CI2.Data.LEARN.PRIEST.from = { ['Inner Fire'] = 14 }
-    local inner
-    for _, r in ipairs(CI2.Trainer.Lists().ready) do if r.name == 'Inner Fire' then inner = r end end
-    T.truthy(inner); T.eq(inner.level, 14)
+    for class, d in pairs(CI.Data.LEARN) do T.eq(d.from, nil, class) end
   end)
 end)
 

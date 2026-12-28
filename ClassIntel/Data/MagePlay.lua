@@ -121,7 +121,7 @@ CI.Data.PLAY.MAGE = {
         sim({ 'Cone of Cold' }, 'Cone of Cold once the enemy has 5 stacks of Winter\'s Chill (stand close).', 'single', set('full', 'chill')),
         sim({ 'Ice Lance' }, 'Ice Lance while Fingers of Frost is lit.', 'single', set('full', 'fof')),
         sim({ 'Ice Barrier' }, 'Keep Ice Barrier up: cast it again when it is about to end.'),
-        sim({ 'Blizzard' }, 'With three or more enemies: Blizzard.', 'multi'),
+        sim({ 'Blizzard' }, 'With three or more enemies: Blizzard. Being hit cuts it short, so keep mana for Frost Nova to get away (Method).', 'multi'),
         sim({ 'Frostbolt' }, 'Frostbolt the rest of the time.'),
         WAND,
         guide('tavern', { 'Frost Nova' }, 'If an enemy reaches you: Frost Nova, then Ice Lance or step away.'),

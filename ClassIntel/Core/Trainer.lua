@@ -140,13 +140,12 @@ function Tr.Due(player)
     local how = d.how[name]
     local hr = d.howRace and d.howRace[name]
     if hr and player.race and hr[player.race] then how = hr[player.race] end
-    local from = d.from and d.from[name] or 0
-    if raceOk and how and not (d.talents and d.talents[name]) and level >= from then
+    if raceOk and how and not (d.talents and d.talents[name]) then
       local best, no
       for i, rk in ipairs(ranks) do if rk[2] and rk[2] > 0 and rk[2] <= level then best, no = rk, i end end
       if how == 'start' and no and no > 1 then how = 'trainer' end   -- known from the start; later ranks: the trainer
       if best and how ~= 'start' and G.Known(best[1]) == false then
-        local row = { spell = best[1], name = name, level = math.max(best[2], from), rank = #ranks > 1 and rankNo(best[1]) or nil,
+        local row = { spell = best[1], name = name, level = best[2], rank = #ranks > 1 and rankNo(best[1]) or nil,
           rankNo = no, icon = G.SpellIcon(best[1]), how = how, src = 'list' }   -- D-041 fix 6: ClassIntel's list
         if how == 'trainer' then train[#train + 1] = row else elsewhere[#elsewhere + 1] = row end
       end
@@ -158,7 +157,7 @@ function Tr.Due(player)
 end
 
 --- D-041 fix 4: the trainer spells Data/Learn.lua says come after the player's level (the next rank of each, not a
---- talent, for the player's race, from the Forever pages' first level). Label 'list'. Coming soon uses them for every
+--- talent, for the player's race, at the game's spell row level). Label 'list'. Coming soon uses them for every
 --- spell to come when the trainer's window showed none (its Unavailable filter was off), and before any visit, so it
 --- never says "nothing more" while How to play names a spell to come.
 function Tr.Upcoming(player)
@@ -174,10 +173,9 @@ function Tr.Upcoming(player)
     local how = d.how[name]
     local hr = d.howRace and d.howRace[name]
     if hr and player.race and hr[player.race] then how = hr[player.race] end
-    local from = d.from and d.from[name] or 0
     if raceOk and (how == 'trainer' or how == 'start') and not (d.talents and d.talents[name]) then
       for i, rk in ipairs(ranks) do
-        local lvl = rk[2] and math.max(rk[2], from) or nil
+        local lvl = rk[2]
         if lvl and lvl > level and not (how == 'start' and i == 1) then
           out[#out + 1] = { spell = rk[1], name = name, level = lvl, rank = #ranks > 1 and rankNo(rk[1]) or nil, rankNo = i,
             icon = G.SpellIcon(rk[1]), src = 'list' }

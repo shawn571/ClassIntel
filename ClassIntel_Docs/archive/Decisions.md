@@ -990,3 +990,17 @@ Build D-041 together with the 0.3.26 fixes as 0.3.27, tests as in your section 4
 D-042: approved as a plan for after 1.0.0. Ruling on Q6: the player's own faction zones plus contested zones; never the other faction's zones. No code until 1.0.0 is out."
 
 Claude, within: Judgement of Command's double damage on a stunned enemy is confirmed in WoWSims Forever (sim/paladin/seal_of_command.go at fd91935; the game halves it otherwise), so the clause stays, gated on the Seal of Command talent. Consecration threshold: Warcraft Tavern's "about 4", written "4 or more", in Retribution and Protection.
+
+## D-043 (2026-12-28): 0.3.27 text review results; fixes for 0.3.28
+
+The user's words: "0.3.27 text review done on all nine classes (live): all six 0.3.25 fixes and the D-041 steps confirmed in game; no ClassIntel errors. PTR: accepted as passed.
+Fix as 0.3.28, each with a regression test, and audit for the same pattern:
+1. Druid 27 has Ferocious Bite in the spellbook, so its first level is at most 27 (likely 24, per Learn.lua 1328618 and the WoWSims rank row). The 0.3.26 "first level 32" change is wrong; take the level from Forever's own data and fix the trainer list and the ideal note together.
+2. Warlock 16: "Before a dungeon: a Soulstone on your healer" shows without Create Soulstone (level 18, in Coming soon). The fix-1 name check misses spell names used in another form (Soulstone vs Create Soulstone). Gate on the spell, and audit all step texts for the same.
+3. Druid: "Shred when Clearcasting is up" shows without Omen of Clarity; gate the Clearcasting clause on it.
+4. Hunter Tough enemy: Mend Pet appears twice (step 2 and "On a tough enemy: keep your pet alive with Mend Pet"); keep one.
+5. Priest: the Renew step shows "own" as its source on screen; label it ClassIntel, and include it in the page's Sources footer.
+6. Druid: "leave your form and heal; this also clears slows". Verify against Forever's data that leaving a form clears slows; if not, drop the clause.
+Build 0.3.28 and report. I'll re-check Druid and Warlock in game, then approve the PR #4 merge for 1.0.0."
+
+Claude, within: fix 1: the page level (32) was the only override in all nine classes; the generator now keeps the game's spell row and prints disagreements. Fix 6: no Forever data has the effect (leaving a form has no spell row; WoWSims Forever has none), so the clause is dropped. The fix 4 audit removed five more repeats (Protection Warrior Thunder Clap in trash, Frost Mage Blizzard, Priest Shield + Pain, Shaman Searing/Earthbind, Shaman Fire Nova) and kept the form-heal step off Restoration.

@@ -375,9 +375,9 @@
   },
   {
    "id": "D-041",
-   "ruling": "Learn level: the Forever pages' first level wins over an earlier WoWSims rank (Ferocious Bite 32)",
+   "ruling": "Learn level: the game's own spell row (D-043 replaced the D-041 page-level rule: Ferocious Bite 24)",
    "kind": "test",
-   "test": "Tests/test_ideal.lua#Ferocious Bite is learned at 32"
+   "test": "Tests/test_ideal.lua#Ferocious Bite at 24"
   },
   {
    "id": "D-041",
@@ -474,6 +474,42 @@
    "ruling": "Pet skills: the player's own faction zones plus contested zones; never the other faction's zones",
    "kind": "manual",
    "test": "manual"
+  },
+  {
+   "id": "D-043",
+   "ruling": "A learn level is the game's spell row only; a page level never overrides it (Ferocious Bite 24)",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#Ferocious Bite at 24"
+  },
+  {
+   "id": "D-043",
+   "ruling": "A spell named in another form (Soulstone, Healthstones, Voidwalker, a possessive) counts as that spell",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#the forms a Create, Conjure or Summon spell makes"
+  },
+  {
+   "id": "D-043",
+   "ruling": "A proc named in a step (Clearcasting) needs the spell or talent that gives it (Omen of Clarity)",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#no Clearcasting step without Omen of Clarity"
+  },
+  {
+   "id": "D-043",
+   "ruling": "No spell leads two shown steps in one situation (one Mend Pet)",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#no spell leads two shown steps"
+  },
+  {
+   "id": "D-043",
+   "ruling": "Sources show as on screen (ClassIntel) in the review, and the footer follows every redraw of a page",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#labelled ClassIntel on screen"
+  },
+  {
+   "id": "D-043",
+   "ruling": "No \"leaving a form clears slows\" claim: no Forever data for it",
+   "kind": "test",
+   "test": "Tests/test_ideal.lua#no \"clears slows\" claim"
   }
  ]
 }

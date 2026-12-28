@@ -431,6 +431,7 @@ function KP.Draw()
   KP.Layout()
   KP.offset = math.max(0, math.min(KP.offset, maxOffset(KP.lines)))
   KP.DrawRows()
+  if CI.Window and CI.Window.RefreshSources and CI.Window.Tab() == 'kit' then CI.Window.RefreshSources() end   -- D-043 fix 5
 end
 
 W.RegisterPage('kit', KP)

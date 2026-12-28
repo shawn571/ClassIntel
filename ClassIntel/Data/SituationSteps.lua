@@ -33,14 +33,15 @@ CI.Data.SITUATION_STEPS = {
   },
   PRIEST = {
     { ALL, tac('tavern', { 'Psychic Scream' }, 'If a second enemy reaches you: Psychic Scream makes them run, but they may bring more back.', { 'multi' }), replace = 'If a second enemy reaches you: Psychic Scream makes them run, but they may bring more back.' },
-    { ALL, tac('method', { 'Power Word: Shield', 'Shadow Word: Pain' }, 'Tough enemy: keep Power Word: Shield on yourself and Shadow Word: Pain on it.', { 'tough' }) },
+    -- D-043 fix 4 audit: no "keep Shield and Pain on" step: the Shield and Shadow Word: Pain steps already show
     { ALL, tac(nil, { 'Renew' }, 'Tough enemy that hits hard: Renew on yourself.', { 'tough' }, { noteKey = 'PLAY_INFERENCE', source = 'own' }) },
   },
   MAGE = {
     { ALL, tac('method', { 'Polymorph' }, 'Two enemies: Polymorph the second, kill the first, then the second. Damage breaks it, and a sheeped enemy heals fast, so keep it for a dangerous one.', { 'multi' }) },
     { ALL, tac('tavern', { 'Blink' }, 'Tough enemy: after Frost Nova, Blink away for more room, then cast again.', { 'tough' }) },
     { ALL, tac('method', { 'Ice Block' }, 'If it goes wrong: Ice Block.', { 'tough', 'multi' }) },
-    { ALL, tac('method', { 'Blizzard' }, 'Blizzard on several enemies: being hit cuts it short, so keep mana for Frost Nova to get away.', { 'multi' }) },
+    -- D-043: Frost's own Blizzard step (sim) carries this risk; one step, not two
+    { { 'arcane', 'fire' }, tac('method', { 'Blizzard' }, 'Blizzard on several enemies: being hit cuts it short, so keep mana for Frost Nova to get away.', { 'multi' }) },
     { ALL, tac('tavern', { 'Arcane Explosion', 'Blizzard' }, 'In a group: hold Blizzard and Arcane Explosion until the tank has every enemy. If they turn on you: Ice Block.', { 'trash' },
       { alts = { 'In a group: hold Blizzard and Arcane Explosion until the tank has every enemy.', 'In a group: hold Arcane Explosion until the tank has every enemy.' } }) },
     { ALL, tac('tavern', { 'Mage Armor' }, 'Long fights: Mage Armor, for your mana.', { 'boss' }) },
@@ -65,8 +66,10 @@ CI.Data.SITUATION_STEPS = {
   DRUID = {
     { { 'balance', 'feral' }, tac('method', { 'Bear Form' }, 'Tough enemy: Faerie Fire first; if it hits hard, Bear Form (Enrage, Demoralizing Roar, Maul).', { 'tough' },
       { alts = { 'Tough enemy: if it hits hard, Bear Form (Demoralizing Roar, Maul).', 'Tough enemy: if it hits hard, Bear Form.' } }) },
-    { ALL, tac('tavern', { 'Healing Touch' }, 'Low on health: leave your form and heal yourself (Regrowth or Healing Touch); this also clears slows.', { 'tough' },
-      { alts = { 'Low on health: leave your form and heal yourself (Healing Touch); this also clears slows.' } }) },
+    -- D-043 fix 6: "this also clears slows" is dropped: no Forever data says leaving a form clears a slow (leaving a
+    -- form has no spell row; WoWSims Forever has no such effect). Restoration has its own healing steps (a repeat).
+    { { 'balance', 'feral' }, tac('tavern', { 'Healing Touch' }, 'Low on health: leave your form and heal yourself (Regrowth or Healing Touch).', { 'tough' },
+      { alts = { 'Low on health: leave your form and heal yourself (Healing Touch).' } }) },
     { { 'balance', 'feral' }, tac('tavern', { 'Entangling Roots' }, 'Two enemies: Entangling Roots on one, and kill the other. More: Bear Form, Swipe and Demoralizing Roar.', { 'multi' },
       { alts = { 'Two enemies: Entangling Roots on one, and kill the other.' } }) },
   },
@@ -77,11 +80,10 @@ CI.Data.SITUATION_STEPS = {
     { ALL, tac('tavern', nil, 'Don\'t leave a fleeing enemy alive: it can bring others back.', { 'quest', 'tough' }) },
   },
   SHAMAN = {
-    { ALL, tac('method', { 'Searing Totem' }, 'Tough enemy: Searing Totem down first. To get away: Earthbind Totem or Frost Shock to slow it.', { 'tough' },
-      { alts = { 'Tough enemy: Searing Totem down first. To get away: Earthbind Totem to slow it.' } }) },
+    -- D-043 fix 4 audit: Searing Totem and Earthbind Totem already have steps; only Frost Shock is new
+    { ALL, tac('method', { 'Frost Shock' }, 'To get away from a tough enemy: Frost Shock slows it.', { 'tough' }) },
     { ALL, tac('tavern', { 'Stoneclaw Totem' }, 'Stoneclaw Totem takes a few hits for you.', { 'tough' }) },
-    { ALL, tac('method', { 'Fire Nova' }, 'Several enemies: Magma Totem or Fire Nova.', { 'multi' },
-      { alts = { 'Several enemies: Fire Nova.' } }) },
+    -- D-043 fix 4 audit: Magma Totem and Fire Nova already have their own steps (sim), so no extra one
     { { 'enhancement' }, tac('method', { 'Rockbiter Weapon', 'Earth Shock' }, 'Tanking with a shield: Rockbiter Weapon and Earth Shock; Fire Nova\'s threat goes to you.', { 'trash', 'boss' },
       { alts = { 'Tanking with a shield: Rockbiter Weapon and Earth Shock.' } }) },
   },

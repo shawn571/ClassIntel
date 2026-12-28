@@ -592,12 +592,24 @@ T.describe('D-041: the 0.3.26 text review fixes', function()
     T.eq(table.concat(BASE.Play.Named('PRIEST', 'Lesser Heal when you are low.'), ','), 'Lesser Heal')
     T.eq(table.concat(BASE.Play.Named('PRIEST', 'Binding Heal when both are hurt.', { 'Binding Heal' }), ','), 'Binding Heal')
   end)
-  T.it('fix 2, the owner\'s Druid 24: Ferocious Bite is learned at 32 (the Forever pages), never "available now" at 24', function()
-    T.eq(BASE.Ideal.LearnLevel('DRUID', 'Ferocious Bite'), 32)
-    local W, CI = char('DRUID', 'feral', 24, {}, {}, { 'Cat Form', 'Prowl', 'Claw', 'Rake', 'Rip', 'Shred' }, 14)
-    local PP = play(W, CI)
-    local note = PP.ideal and PP.ideal.text or ''
-    T.falsy(note:find('Learn Ferocious Bite from your class trainer (available now)', 1, true), note)
+  -- D-043 fix 1 (owner ruling): a Druid 27 has Ferocious Bite, so the D-041 page level (32) was wrong; the
+  -- game's spell row (1328618, level 24) is the level, for the trainer lists and the ideal note alike
+  T.it('D-043 fix 1, the owner\'s Druid: Ferocious Bite at 24 (the game\'s row) in Ready now and the note alike', function()
+    T.eq(BASE.Ideal.LearnLevel('DRUID', 'Ferocious Bite'), 24)
+    T.eq(BASE.Data.LEARN.DRUID.from, nil)
+    for _, lv in ipairs({ 24, 27 }) do
+      local W, CI = char('DRUID', 'feral', lv, {}, {}, { 'Cat Form', 'Prowl', 'Claw', 'Rake', 'Rip', 'Shred' }, lv - 10)
+      local ready = {}
+      for _, r in ipairs(CI.Trainer.Lists().ready) do ready[r.name] = r.level end
+      T.eq(ready['Ferocious Bite'], 24, 'Ready now at ' .. lv)
+      local PP = play(W, CI)
+      local note = PP.ideal and PP.ideal.text or ''
+      if note:find('Ferocious Bite', 1, true) then
+        T.truthy(note:find('Learn Ferocious Bite from your class trainer (available now)', 1, true), note)
+      end
+    end
+    local W, CI = char('DRUID', 'feral', 23, {}, {}, { 'Cat Form', 'Prowl', 'Claw', 'Rake', 'Rip', 'Shred' }, 13)
+    for _, r in ipairs(CI.Trainer.Lists().ready) do T.falsy(r.name == 'Ferocious Bite', 'not before 24') end
   end)
   T.it('fix 3, the owner\'s Priest 13 in Dungeon: trash: a spell a shown step uses is not "left out"', function()
     local W, CI = char('PRIEST', 'shadow', 13, {}, {}, { 'Smite', 'Shadow Word: Pain', 'Mind Blast', 'Power Word: Shield',
@@ -698,6 +710,15 @@ T.describe('D-041: situation steps (Data/SituationSteps.lua, owner-approved audi
           local tacs, rot = 0, 0
           for _, l in ipairs(o.lines) do if l.tac then tacs = tacs + 1 end end
           T.truthy(tacs <= 3, class .. ' ' .. key .. ' ' .. sit .. ' tactics ' .. tacs)
+          -- the rotation steps shown are the same with or without the situation steps
+          for _, l in ipairs(o.lines) do if not l.tac then rot = rot + 1 end end
+          local keep = CI.Play.MAX_TAC
+          CI.Play.MAX_TAC = 0
+          local o2 = build(CI, sit)
+          CI.Play.MAX_TAC = keep
+          local rot2 = 0
+          for _, l in ipairs(o2.lines) do if not l.tac then rot2 = rot2 + 1 end end
+          T.eq(rot, rot2, class .. ' ' .. key .. ' ' .. sit .. ': situation steps pushed rotation steps out')
           T.truthy(#o.lines > 0, class .. ' ' .. key .. ' ' .. sit .. ' empty')
         end
       end end
@@ -773,7 +794,7 @@ T.describe('D-041: the approved situations of each new step (known answers from 
     WARLOCK = { ['Fear'] = 'tough', ['Create Healthstone'] = 'tough multi', ['Drain Life'] = 'tough',
       ['Summon Voidwalker'] = 'multi', ['Howl of Terror'] = 'multi', ['Create Soulstone'] = 'trash boss',
       ['Curse of the Elements'] = 'boss' },
-    PRIEST = { ['Psychic Scream'] = 'multi', ['Power Word: Shield'] = 'tough', ['Renew'] = 'tough' },
+    PRIEST = { ['Psychic Scream'] = 'multi', ['Renew'] = 'tough' },   -- D-043: the Shield + Pain step went (a repeat)
     MAGE = { ['Polymorph'] = 'multi', ['Blink'] = 'tough', ['Ice Block'] = 'tough multi', ['Blizzard'] = 'multi',
       ['Arcane Explosion'] = 'trash', ['Mage Armor'] = 'boss' },
     WARRIOR = { ['Hamstring'] = 'tough', ['(none)'] = 'tough', ['Retaliation'] = 'multi' },
@@ -781,7 +802,7 @@ T.describe('D-041: the approved situations of each new step (known answers from 
     ROGUE = { ['Kidney Shot'] = 'tough', ['Gouge'] = 'multi', ['Sprint'] = 'tough multi' },
     DRUID = { ['Bear Form'] = 'tough', ['Healing Touch'] = 'tough', ['Entangling Roots'] = 'multi' },
     HUNTER = { ['Mend Pet'] = 'tough', ['Frost Trap'] = 'tough', ['Feign Death'] = 'tough multi', ['(none)'] = 'quest tough' },
-    SHAMAN = { ['Searing Totem'] = 'tough', ['Stoneclaw Totem'] = 'tough', ['Fire Nova'] = 'multi', ['Rockbiter Weapon'] = 'trash boss' },
+    SHAMAN = { ['Frost Shock'] = 'tough', ['Stoneclaw Totem'] = 'tough', ['Rockbiter Weapon'] = 'trash boss' },
   }
   T.it('each step keeps exactly its approved situations and its spell gate', function()
     local seen = 0
@@ -805,5 +826,106 @@ T.describe('D-041: the approved situations of each new step (known answers from 
         end
       end
     end
+  end)
+end)
+
+T.describe('D-043: the 0.3.27 text review fixes', function()
+  T.it('fix 4, every class, spec and situation at 20, 40 and 60: no spell leads two shown steps', function()
+    for class, data in pairs(PLAY) do
+      for key in pairs(data.specs) do if treeIndex(class, key) then for _, lv in ipairs({ 20, 40, 60 }) do
+        local book = {}
+        for _, n in ipairs(allSpells(class, key)) do
+          local l = BASE.Ideal.LearnLevel(class, n)
+          if l and l <= lv then book[#book + 1] = n end
+        end
+        local W, CI = char(class, key, lv, {}, {}, book, math.min(lv - 9, 20))
+        for _, sit in ipairs(CI.Situation.KEYS) do
+          CI.Situation.Choose(sit)
+          local lead = {}
+          for _, l in ipairs(CI.Play.Build(CI.Kit.Current()).lines) do
+            local n = l.spells and l.spells[1]
+            local said = false
+            for _, x in ipairs(CI.Play.Named(class, l.text, l.spells)) do if x == n then said = true end end
+            -- a step before the pull, to open, or between fights is another moment (Life Tap in it and after it; Mind Blast to open, then on cooldown)
+            local moment = l.text:find('^Before') or l.text:find('^Between fights') or l.text:find('^Start with') or l.text:find('^Pull with')
+            if n and said and not moment then
+              T.falsy(lead[n], class .. ' ' .. key .. ' ' .. lv .. ' ' .. sit .. ': ' .. n .. ' twice: ' .. tostring(lead[n]) .. ' / ' .. l.text)
+              lead[n] = l.text
+            end
+          end
+          CI.Situation.override = nil
+        end
+      end end end
+    end
+  end)
+end)
+
+T.describe('D-043 fix 5: the Priest Renew step is labelled ClassIntel on screen, in the review and in the footer', function()
+  T.it('Priest 20, Tough enemy', function()
+    local W, CI = char('PRIEST', 'shadow', 20, {}, {}, { 'Smite', 'Shadow Word: Pain', 'Mind Blast', 'Power Word: Shield',
+      'Power Word: Fortitude', 'Lesser Heal', 'Inner Fire', 'Renew' }, 10)
+    local PP = play(W, CI)
+    CI.PlayPage.sits.tough.button.scripts.OnClick()
+    local row
+    for _, r in ipairs(PP.steps) do if r.line and r.line.text:find('Renew', 1, true) then row = r end end
+    T.truthy(row, 'Renew step shown')
+    T.eq(row.source.text, 'ClassIntel')
+    T.truthy(CI.Window.footRight.text:find('ClassIntel', 1, true), CI.Window.footRight.text)
+    local found = false
+    for _, line in ipairs(CI.Review.play()) do
+      if line:find('Renew', 1, true) then T.truthy(line:find('| ClassIntel', 1, true), line); found = true end
+      T.falsy(line:find('| own', 1, true), line); T.falsy(line:find('| list', 1, true), line)
+    end
+    T.truthy(found)
+  end)
+end)
+
+T.describe('D-043 fixes 2, 3, 6: names in another form', function()
+  local function sitTexts(CI, sit)
+    CI.Situation.Choose(sit)
+    local t = {}
+    for _, l in ipairs(CI.Play.Build(CI.Kit.Current()).lines) do t[#t + 1] = l.text end
+    CI.Situation.override = nil
+    return t
+  end
+  T.it('fix 2, the owner\'s Warlock 16: no Soulstone before Create Soulstone (18); Healthstones only', function()
+    local W, CI = char('WARLOCK', 'affliction', 16, {}, {}, { 'Shadow Bolt', 'Immolate', 'Corruption', 'Bane of Agony',
+      'Demon Skin', 'Summon Imp', 'Summon Voidwalker', 'Life Tap', 'Fear', 'Create Healthstone', 'Drain Life' }, 6)
+    for _, sit in ipairs({ 'trash', 'boss' }) do
+      local t = sitTexts(CI, sit)
+      T.falsy(has(t, 'Soulstone'), table.concat(t, ' | '))
+      T.truthy(has(t, 'Before a dungeon: Healthstones for the group.'), table.concat(t, ' | '))
+    end
+    local W2, CI2 = char('WARLOCK', 'affliction', 18, {}, {}, { 'Shadow Bolt', 'Corruption', 'Demon Skin', 'Summon Imp',
+      'Create Healthstone', 'Create Soulstone' }, 8)
+    T.truthy(has(sitTexts(CI2, 'trash'), 'a Soulstone on your healer'))
+  end)
+  T.it('fix 2: the forms a Create, Conjure or Summon spell makes name that spell, plural too', function()
+    local N = BASE.Play.Named
+    T.eq(table.concat(N('WARLOCK', 'a Soulstone on your healer'), ','), 'Create Soulstone')
+    T.eq(table.concat(N('WARLOCK', 'Healthstones for the group'), ','), 'Create Healthstone')
+    T.eq(table.concat(N('WARLOCK', 'the Voidwalker holds it'), ','), 'Summon Voidwalker')
+    T.eq(table.concat(N('WARLOCK', 'Create Healthstone between fights'), ','), 'Create Healthstone')
+    T.eq(table.concat(N('SHAMAN', "Fire Nova's threat goes to you"), ','), 'Fire Nova')
+  end)
+  T.it('fix 2: a Warlock with only the Imp: the demon step without the Voidwalker', function()
+    local W, CI = char('WARLOCK', 'affliction', 8, {}, {}, { 'Shadow Bolt', 'Immolate', 'Corruption', 'Demon Skin', 'Summon Imp' }, 1)
+    local t = sitTexts(CI, 'quest')
+    T.falsy(has(t, 'Voidwalker'), table.concat(t, ' | '))
+  end)
+  T.it('fix 3, the owner\'s Druid: no Clearcasting step without Omen of Clarity', function()
+    local nm = BASE.Play.Named('DRUID', 'Shred when Clearcasting is up'); table.sort(nm); T.eq(table.concat(nm, ','), 'Omen of Clarity,Shred')
+    local base = { 'Cat Form', 'Prowl', 'Claw', 'Rake', 'Rip', 'Shred', 'Ferocious Bite', 'Faerie Fire', 'Bear Form' }
+    local W, CI = char('DRUID', 'feral', 27, {}, {}, base, 17)
+    T.falsy(has(sitTexts(CI, 'quest'), 'Clearcasting'))
+    base[#base + 1] = 'Omen of Clarity'
+    local W2, CI2 = char('DRUID', 'feral', 27, {}, {}, base, 17)
+    T.truthy(has(sitTexts(CI2, 'quest'), 'Shred when Clearcasting is up'))
+  end)
+  T.it('fix 6: no "clears slows" claim anywhere (no Forever data for it)', function()
+    for class, data in pairs(PLAY) do for _, def in pairs(data.specs) do for _, st in ipairs(def.steps) do
+      T.falsy(st.text:find('clears slows', 1, true), st.text)
+      for _, a in ipairs(st.alts or {}) do T.falsy((type(a) == 'table' and a.text or a):find('clears slows', 1, true)) end
+    end end end
   end)
 end)

@@ -19,7 +19,11 @@ One row per mistake class. Add or widen a row in the same commit as the fix. Old
 | A step's text names more than its gate checks (any-of gate, all-of text) | every name in the text checked; short forms in Data/StepTexts.lua; drop-one-spell test over every spec | `Tests/test_ideal.lua#fix 1, every class and spec at 60: take away any one spell` |
 | A test reads its expected values from the data it checks (a wrong situation passed) | known-answer table in the test, not derived from the data | `Tests/test_ideal.lua#each step keeps exactly its approved situations and its spell gate` |
 | A loop over situations set state the code does not read (only Questing was tested) | assert the state the code reports (`out.sit`) | `Tests/test_ideal.lua#fix 1, every class and spec at 60: take away any one spell` |
-| Two readers of one fact disagree (learn level, trainer vs list) | one function per fact, used by every reader | `Tests/test_ideal.lua#Ferocious Bite is learned at 32` |
+| Two readers of one fact disagree (learn level, trainer vs list) | one function per fact, used by every reader | `Tests/test_ideal.lua#Ferocious Bite at 24` |
+| A secondary source overrode the game's own data (page level 32 vs row 24) | game data wins; the generator only prints disagreements | `Tests/test_ideal.lua#Ferocious Bite at 24` |
+| A name check missed other forms of a name (Soulstone, plurals, possessives, procs) | aliases from Create/Conjure/Summon, NAME_FORMS, apostrophe edge | `Tests/test_ideal.lua#the forms a Create, Conjure or Summon spell makes` |
+| A check at one level only missed what shows at others (Mend Pet twice) | repeat checks at 20, 40 and 60 | `Tests/test_ideal.lua#no spell leads two shown steps` |
+| A text dump read raw keys, not what the screen shows | the review prints the on-screen label | `Tests/test_ideal.lua#labelled ClassIntel on screen` |
 | A spell's limit missed (target type, shared cooldown) | the step says the limit; creature-type sense check | `Tests/test_play.lua#Exorcism` |
 | "Unchanged" claimed without proof; a sent version changed | byte diff; shipped ledger refuses a different zip | `Tests/test_d035.py#the build refuses a different zip under a version that was sent` |
 | Non-reproducible build | fixed dates and order; `--check` | `Tests/test_build.py#"16001, 16002" is accepted` |

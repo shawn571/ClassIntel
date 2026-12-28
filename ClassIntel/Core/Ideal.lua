@@ -56,9 +56,8 @@ function Id.LearnLevel(class, name)
   if t then return t, 'game' end
   local L = learn(class)
   local ranks = L and L.spells and L.spells[name]
-  -- D-041 fix 2: the Forever pages' first level (Data/Learn.lua from) wins over an earlier WoWSims rank row, the
-  -- same rule Core/Trainer.lua's Due uses (Ferocious Bite: a rank row at 24, learned at 32)
-  if ranks and ranks[1] then return math.max(ranks[1][2], L.from and L.from[name] or 0), 'list' end
+  -- D-043 fix 1: the game's own spell row level (Data/Learn.lua), the same level Core/Trainer.lua's lists use
+  if ranks and ranks[1] then return ranks[1][2], 'list' end
   return nil
 end
 

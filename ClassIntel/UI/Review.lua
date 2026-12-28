@@ -19,6 +19,8 @@ local function shown(fs)
   return tostring(t)
 end
 local function add(out, s) if s then out[#out + 1] = s end end
+-- D-043 fix 5: a source as the screen shows it ("ClassIntel", not its key)
+local function label(k) k = k or 'game'; return CI.L.SOURCE_SHORT[k] or k end
 local function foot(out)
   local W = CI.Window
   add(out, shown(W.footLeft)); add(out, shown(W.footRight))
@@ -46,12 +48,12 @@ function R.kit()
     if k == 'trainerHead' then add(out, L.TRAINER_HEAD .. (x.note and (' | ' .. x.note) or ''))
     elseif k == 'trainerSub' or k == 'trainerNote' then add(out, x.text)
     elseif k == 'train' then
-      add(out, KP.SpellText(x.r) .. ' | ' .. string.format(L.TRAINER_LEVEL, x.r.level) .. ' | ' .. (x.r.src or 'game'))
+      add(out, KP.SpellText(x.r) .. ' | ' .. string.format(L.TRAINER_LEVEL, x.r.level) .. ' | ' .. label(x.r.src))
     elseif k == 'role' then add(out, string.upper(Gl.ROLE[x.role] and Gl.ROLE[x.role].label or tostring(x.role)))
     elseif k == 'spell' then
       local a = x.a
       local new = a.new == 'rank' and L.KIT_NEW_RANK or (a.new and L.KIT_NEW or nil)
-      add(out, a.name .. (new and (' ' .. new) or '') .. ' | ' .. (a.line or '') .. ' | ' .. tostring(a.source))
+      add(out, a.name .. (new and (' ' .. new) or '') .. ' | ' .. (a.line or '') .. ' | ' .. label(a.source))
     end
   end
   KP.filter = saved
@@ -67,7 +69,7 @@ local function playOnce(out)
   add(out, shown(PP.sitWhy)); add(out, shown(PP.dropped))
   for i, r in ipairs(PP.steps or {}) do
     if r.button and (not r.button.IsShown or r.button:IsShown()) and r.line then
-      add(out, i .. '. ' .. tostring(shown(r.text) or '') .. ' | ' .. tostring(r.line.source))
+      add(out, i .. '. ' .. tostring(shown(r.text) or '') .. ' | ' .. label(r.line.source))
     end
   end
   add(out, shown(PP.note))

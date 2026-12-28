@@ -35,7 +35,7 @@ local GROUP = guide('threat', { 'Call Pet', 'Auto Shot' }, 'In a dungeon: let th
 GROUP.free = true      -- how to behave in the group, not a rotation step: not counted in the 7 steps
 local MELEE = guide('tavern', { 'Wing Clip', 'Concussive Shot' }, 'If the enemy turns on you: Wing Clip or Concussive Shot, step back, and shoot.', 'solo')
 local SECOND = guide('method', { 'Freezing Trap' }, 'If a second enemy comes: Freezing Trap it, and finish the first.', { 'multi' })
-local MEND = guide('method', { 'Mend Pet' }, 'On a tough enemy: keep your pet alive with Mend Pet.', { 'tough' })
+-- D-043 fix 4: the tough-enemy Mend Pet step is in Data/SituationSteps.lua (one step, not two)
 local RAPID = guide('tavern', { 'Rapid Fire' }, 'Rapid Fire whenever it is ready.')
 local MARK = sim({ 'Hunter\'s Mark' }, 'Hunter\'s Mark on the enemy, if it is not marked yet.')
 local VOLLEY = sim({ 'Volley' }, 'With four or more enemies: Volley.', 'multi')
@@ -49,7 +49,7 @@ local SNIPER = sim({ 'Sniper Shot' }, 'Sniper Shot when nothing above is ready: 
 local function list(extra)
   local t = { BUFF, GROUP, PET, MARK, VOLLEY, MULTI, SECOND, STING }
   for _, s in ipairs(extra or {}) do t[#t + 1] = s end
-  for _, s in ipairs({ HAWK, ARCANE, AIMED, SNIPER, RAPID, MEND, MELEE }) do t[#t + 1] = s end
+  for _, s in ipairs({ HAWK, ARCANE, AIMED, SNIPER, RAPID, MELEE }) do t[#t + 1] = s end
   return t
 end
 

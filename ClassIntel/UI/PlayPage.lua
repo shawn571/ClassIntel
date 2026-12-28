@@ -275,6 +275,7 @@ function PP.Draw()
   PP.note:SetText(note or '')
   if note then PP.note:Show() else PP.note:Hide() end
   PP.Layout()
+  if CI.Window and CI.Window.RefreshSources and CI.Window.Tab() == 'play' then CI.Window.RefreshSources() end   -- D-043 fix 5
 end
 
 W.RegisterPage('play', PP)

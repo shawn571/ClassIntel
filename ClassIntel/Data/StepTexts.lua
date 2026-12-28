@@ -71,6 +71,7 @@ CI.Data.STEP_TEXTS = {
       { text = 'Pull with Smite from range, until you learn Mind Blast.', opt = { 'Mind Blast' } } } },
   },
   WARLOCK = {
+    ['Send your demon at the enemy first; the Voidwalker holds it on itself.'] = { alts = { 'Send your demon at the enemy first.' } },   -- D-043 fix 2: no Voidwalker yet
     ['In a dungeon: Demon Armor (Demon Skin before 20) on and your demon out. Let the tank pull and hit first, and slow down if an enemy turns on you.'] = { alts = {
       'In a dungeon: Demon Skin on and your demon out. Let the tank pull and hit first, and slow down if an enemy turns on you.' } },
     -- D-041 fix 5: with no wand in the ranged slot, the step's own fallback (its text: Shadow Bolt until you have a wand)
@@ -125,3 +126,10 @@ for class, map in pairs(CI.Data.STEP_TEXTS) do
   end
   for text in pairs(map) do if not hit[text] then CI.Data.STEP_TEXTS_UNMATCHED[#CI.Data.STEP_TEXTS_UNMATCHED + 1] = class .. ': ' .. text end end
 end
+
+-- D-043 fix 3: names a step uses for what a spell or talent gives; the name check (Core/Play.lua) reads each as the
+-- spell or talent itself, so the step shows only with it
+CI.Data.NAME_FORMS = {
+  DRUID = { ['Clearcasting'] = 'Omen of Clarity' },
+  WARLOCK = { ['Shadow Trance'] = 'Nightfall' },
+}

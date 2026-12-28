@@ -43,21 +43,39 @@ end
 
 --- D-041 fix 1: the spell and talent names a step's text says (Data/Learn.lua names), longest first, whole words
 --- only, so "Lesser Heal" is not also read as "Heal". Cached per class.
-local namesCache = {}
+--- D-043 fix 2: a spell named in another form counts as that spell: what a Create, Conjure or Summon spell makes
+--- ("Soulstone", "Healthstones", "Voidwalker" name Create Soulstone, Create Healthstone, Summon Voidwalker).
+local namesCache, aliasCache = {}, {}
+Pl.MAKES = { 'Create ', 'Conjure ', 'Summon ' }
 local function classNames(class)
-  if namesCache[class] then return namesCache[class] end
+  if namesCache[class] then return namesCache[class], aliasCache[class] end
   local L = CI.Data.LEARN and CI.Data.LEARN[class]
-  local list = {}
-  for n in pairs(L and L.spells or {}) do list[#list + 1] = n end
-  for n in pairs(L and L.talents or {}) do if not (L.spells and L.spells[n]) then list[#list + 1] = n end end
+  local list, alias, real = {}, {}, {}
+  for n in pairs(L and L.spells or {}) do list[#list + 1] = n; real[n] = true end
+  for n in pairs(L and L.talents or {}) do if not (L.spells and L.spells[n]) then list[#list + 1] = n; real[n] = true end end
+  -- D-043 fix 3: a proc or effect named in a step stands for the spell or talent that gives it (Data/StepTexts.lua)
+  for form, n in pairs(CI.Data.NAME_FORMS and CI.Data.NAME_FORMS[class] or {}) do
+    if not real[form] then alias[form] = n; list[#list + 1] = form end
+  end
+  for n in pairs(L and L.spells or {}) do
+    for _, pre in ipairs(Pl.MAKES) do
+      if n:sub(1, #pre) == pre then
+        local thing = n:sub(#pre + 1)
+        for _, form in ipairs({ thing, thing .. 's' }) do
+          if not real[form] and not alias[form] then alias[form] = n; list[#list + 1] = form end
+        end
+      end
+    end
+  end
   table.sort(list, function(a, b) if #a ~= #b then return #a > #b end return a < b end)
-  namesCache[class] = list
-  return list
+  namesCache[class], aliasCache[class] = list, alias
+  return list, alias
 end
-local function isWordChar(c) return c ~= '' and c:find('[%w\']') ~= nil end
+-- D-043: an apostrophe is not part of a word at a name's edge, so "Fire Nova's" names Fire Nova
+local function isWordChar(c) return c ~= '' and c:find('%w') ~= nil end
 function Pl.Named(class, text, extra)
-  local out, work = {}, text or ''
-  local list = classNames(class)
+  local out, work, got = {}, text or '', {}
+  local list, alias = classNames(class)
   if extra and #extra > 0 then           -- the step's own spells count as names (Binding Heal is not in Data/Learn.lua)
     local have, merged = {}, {}
     for _, n in ipairs(list) do have[n] = true; merged[#merged + 1] = n end
@@ -71,7 +89,9 @@ function Pl.Named(class, text, extra)
       local a, b = work:find(n, from, true)
       if not a then break end
       if not isWordChar(work:sub(a - 1, a - 1)) and not isWordChar(work:sub(b + 1, b + 1)) then
-        if not seen then out[#out + 1] = n; seen = true end
+        local name = alias[n] or n
+        if not seen and not got[name] then out[#out + 1] = name; got[name] = true end
+        seen = true
         work = work:sub(1, a - 1) .. string.rep('#', b - a + 1) .. work:sub(b + 1)   -- every use, so no shorter name matches inside it
       end
       from = b + 1
@@ -79,7 +99,7 @@ function Pl.Named(class, text, extra)
   end
   return out
 end
-function Pl.ResetNames() namesCache = {} end
+function Pl.ResetNames() namesCache, aliasCache = {}, {} end
 
 --- A step shows only when one of its spells can be used now (D-019 point 1): known by name in the spellbook or by
 --- IsPlayerSpell on a rank (Core/Ideal.lua), a talent's spell only with the point bought, and a step with minRank

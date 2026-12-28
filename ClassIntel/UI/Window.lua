@@ -188,7 +188,18 @@ function W.Redraw()
   if pt and pt.page and W.frame:IsShown() and W.panes[W.tab]:IsShown() then
     local ok, err = pcall(pt.page.Draw)
     if not ok then UI.Unexpected('page ' .. W.tab, err) end
-    if pt.page.Sources then local okS, v = pcall(pt.page.Sources); if okS then set = v end end
+  end
+  W.RefreshSources()
+end
+
+--- D-043 fix 5: the Sources footer of the shown page, from what it shows now. A page calls it at the end of its own
+--- Draw, so a click on the page (a situation, a filter) keeps the footer true, not only a whole redraw.
+function W.RefreshSources()
+  if not W.frame then return end
+  local pt = W.pageText and W.pageText[W.tab]
+  local set
+  if pt and pt.page and pt.page.Sources and W.frame:IsShown() and W.panes[W.tab] and W.panes[W.tab]:IsShown() then
+    local okS, v = pcall(pt.page.Sources); if okS then set = v end
   end
   W.footRight:SetText(W.SourcesText(set))
 end

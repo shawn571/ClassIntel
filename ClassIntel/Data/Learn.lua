@@ -10,8 +10,8 @@ local ADDON, CI = ...
 -- a caster damage-over-time or stacking spell, does it beat the filler per global cooldown and per mana
 -- inside this class's Questing fight at that level band (10..60)? A band with no verdict keeps "why".
 -- races[name] = { race, ... }: a spell only these races get; how[name] = "trainer" | "start" | "quest" |
--- "book" | "other"; howRace[name][race]: where one race learns it another way; from[name]: the first
--- level when the Forever pages give a later one than the spell rows. From warcraft.wiki.gg's Forever ability
+-- "book" | "other"; howRace[name][race]: where one race learns it another way. Learn levels are the
+-- spell rows' only (D-043: never a page level). From warcraft.wiki.gg's Forever ability
 -- pages (D-038, label guide; tools/data/forever_abilities.txt). A spell from another game version's ID
 -- range that the pages and talents do not list is left out.
 CI = CI or {}
@@ -180,8 +180,6 @@ CI.Data.LEARN = {
       ["Holy Light"] = { Scourge = "quest" },
       ["Redemption"] = { Scourge = "quest" },
     },
-    from = {
-    },
     long = {
       ["Blessing of Protection"] = { "cooldown", 300 },
       ["Divine Favor"] = { "cooldown", 120 },
@@ -346,8 +344,6 @@ CI.Data.LEARN = {
     },
     howRace = {
     },
-    from = {
-    },
     long = {
       ["Challenging Shout"] = { "cooldown", 600 },
       ["Death Wish"] = { "cooldown", 180 },
@@ -496,8 +492,6 @@ CI.Data.LEARN = {
       ["Wound Poison"] = "trainer",
     },
     howRace = {
-    },
-    from = {
     },
     long = {
       ["Adrenaline Rush"] = { "cooldown", 300 },
@@ -692,9 +686,6 @@ CI.Data.LEARN = {
     },
     howRace = {
     },
-    from = {
-      ["Ferocious Bite"] = 32,
-    },
     long = {
       ["Challenging Roar"] = { "cooldown", 600 },
       ["Dash"] = { "cooldown", 300 },
@@ -881,8 +872,6 @@ CI.Data.LEARN = {
       ["Teleport: Undercity"] = "other",
     },
     howRace = {
-    },
-    from = {
     },
     long = {
       ["Arcane Power"] = { "cooldown", 180 },
@@ -1098,8 +1087,6 @@ CI.Data.LEARN = {
       ["Unending Breath"] = "trainer",
     },
     howRace = {
-    },
-    from = {
     },
     long = {
       ["Amplify Curse"] = { "cooldown", 180 },
@@ -1336,8 +1323,6 @@ CI.Data.LEARN = {
     },
     howRace = {
     },
-    from = {
-    },
     long = {
       ["Bestial Wrath"] = { "cooldown", 120 },
       ["Black Arrow"] = { "dot", 30 },
@@ -1523,8 +1508,6 @@ CI.Data.LEARN = {
       ["Touch of Weakness"] = "quest",
     },
     howRace = {
-    },
-    from = {
     },
     long = {
       ["Chastise"] = { "cooldown", 120 },
@@ -1718,8 +1701,6 @@ CI.Data.LEARN = {
       ["Windwall Totem"] = "trainer",
     },
     howRace = {
-    },
-    from = {
     },
     long = {
       ["Astral Recall"] = { "cooldown", 900 },

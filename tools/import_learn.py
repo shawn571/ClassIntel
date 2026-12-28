@@ -74,6 +74,7 @@ def rows(root):
     return out
 
 
+DIFFER = []            # page vs game learn levels, printed by main (never used as data)
 SHORT_MS = 25000        # D-020: the short fight (Questing, Dungeon: trash) is 25 s
 PULL_MS = 3000          # ... and a damage-over-time spell goes on about 3 s in
 
@@ -130,8 +131,8 @@ def build(root):
         '-- a caster damage-over-time or stacking spell, does it beat the filler per global cooldown and per mana',
         '-- inside this class\'s Questing fight at that level band (10..60)? A band with no verdict keeps "why".',
         '-- races[name] = { race, ... }: a spell only these races get; how[name] = "trainer" | "start" | "quest" |',
-        '-- "book" | "other"; howRace[name][race]: where one race learns it another way; from[name]: the first',
-        '-- level when the Forever pages give a later one than the spell rows. From warcraft.wiki.gg\'s Forever ability',
+        '-- "book" | "other"; howRace[name][race]: where one race learns it another way. Learn levels are the',
+        '-- spell rows\' only (D-043: never a page level). From warcraft.wiki.gg\'s Forever ability',
         '-- pages (D-038, label guide; tools/data/forever_abilities.txt). A spell from another game version\'s ID',
         '-- range that the pages and talents do not list is left out.',
         'CI = CI or {}',
@@ -180,7 +181,7 @@ def build(root):
         lines.append('    },')
         # D-038: races and how each spell is learned, from the Forever ability pages (label guide). WoWSims' own
         # race table (D-037) missed the Gnome and Human Priest spells, so it is only compared (wowsims_races).
-        races, how, how_race, first = {}, {}, {}, {}
+        races, how, how_race = {}, {}, {}
         for name, entries in WK[cls].items():
             if name not in seen: continue
             plain = [e for e in entries if not e[2]]
@@ -190,8 +191,11 @@ def build(root):
                 how[name] = plain[0][1]
                 for lv, h, rc in entries:
                     if rc and h != how[name]: how_race.setdefault(name, {})[rc] = h
+            # D-043 fix 1 (0.3.28): a spell's learn level is the game's own spell row (SpellLevel), never a page level:
+            # the pages said 32 for Ferocious Bite, which a Druid 27 has (row: 24). Disagreements are only printed.
             lv = min(e[0] for e in entries)
-            if lv > min(l for l, _ in ranks_of[name] if l): first[name] = lv
+            game = min((l for l, _ in ranks_of[name] if l), default=0)
+            if game and lv != game: DIFFER.append('%s %s: pages %d, game %d (game kept)' % (cls, name, lv, game))
         for tag, tab in (('races', races),):
             lines.append('    %s = {' % tag)
             for name in sorted(tab): lines.append('      [%s] = { %s },' % (json.dumps(name), ', '.join(json.dumps(r) for r in tab[name])))
@@ -202,9 +206,6 @@ def build(root):
         lines.append('    howRace = {')
         for name in sorted(how_race):
             lines.append('      [%s] = { %s },' % (json.dumps(name), ', '.join('%s = %s' % (r, json.dumps(h)) for r, h in sorted(how_race[name].items()))))
-        lines.append('    },')
-        lines.append('    from = {')
-        for name in sorted(first): lines.append('      [%s] = %d,' % (json.dumps(name), first[name]))
         lines.append('    },')
         lines.append('    long = {')
         have = {n for n, _ in longs}
@@ -236,6 +237,7 @@ def main(argv):
     for cls, (nt, ns) in counts.items():
         print('%-8s talents %3d  spells %3d' % (cls, nt, ns))
     print('left out (another game version, not on the Forever pages): %s' % ', '.join('%s %s' % x for x in build.dropped))
+    for d in DIFFER: print('level differs:', d)
     if '--check' in argv:
         cur = open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
         if cur != text:
