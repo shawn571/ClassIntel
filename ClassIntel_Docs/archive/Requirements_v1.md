@@ -36,7 +36,8 @@ Scope source: the user's kickoff message, 2026-12-18 (D-001). Tags: [user] the u
 - FR-NOW-4: A "Several enemies" toggle switches to the multi-mob list (guide-based).
 - FR-NOW-5: Below level 10 (no talents, no spec yet) the page shows a class-level starter list and says so [inferred: Forever talents start at 10; Evidence E-04].
 - FR-NOW-6: Header line: "Based on: WoWSims level 60 list for <spec>, trimmed to what you know at level N, adjusted for leveling (guide)".
-- FR-NOW-7 (D-002 Q-03): at level 60 with BiSIntel installed, the page shows only an "Open BiSIntel" button; our own short list only when BiSIntel is missing.
+- FR-NOW-7 (D-002 Q-03): at level 60 with BiSIntel installed, the page shows only an "Open BiSIntel" button; our own short list only when BiSIntel is missing. M3: the button runs BiSIntel's own `/bisintel` handler (no documented interface yet, Q-02b); if it is missing the page says to type /bisintel.
+- FR-NOW-8 (M3): a healing spec's toggle is "Alone / In a group" (Holy fights in melee alone, heals in a group); "One enemy / Several enemies" for the others. Below 10 or with no main spec: the starter steps (guide). Every step's spells come from the imported list or a named guide; tests tie the steps to the list.
 
 ### FR-ROLE - Role cards
 - FR-ROLE-1: "Tanking as <class/spec>" and "Healing as <class/spec>", also for off-specs [user] (a Ret paladin tanking, a Feral druid healing).

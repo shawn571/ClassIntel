@@ -34,7 +34,7 @@ W.NAME = 'ClassIntelMainWindow'
 W.TABS = {
   { key = 'home', ready = true },   -- D-011: Home is the first tab, always there, and /classintel opens on it
   { key = 'kit', ready = true },
-  { key = 'play', ready = false },
+  { key = 'play', ready = true },    -- M3
   { key = 'roles', ready = false },
   { key = 'gear', ready = false },
 }
@@ -153,10 +153,14 @@ local function footerText()
 end
 
 --- "Sources: game / sim" with only the sources the shown page uses (D-011 bug 6); '' for none.
-W.SOURCE_ORDER = { 'game', 'sim', 'guide' }
+W.SOURCE_ORDER = { 'game', 'sim', 'guide', 'list', 'own' }
 function W.SourcesText(set)
   local out = {}
-  for _, k in ipairs(W.SOURCE_ORDER) do if set and set[k] then out[#out + 1] = k end end
+  local had = {}
+  for _, k in ipairs(W.SOURCE_ORDER) do
+    local s = L.SOURCE_SHORT[k] or k
+    if set and set[k] and not had[s] then had[s] = true; out[#out + 1] = s end
+  end
   return #out > 0 and string.format(L.FOOTER_SOURCES, table.concat(out, ' / ')) or ''
 end
 
@@ -184,7 +188,18 @@ function W.Redraw()
   if pt and pt.page and W.frame:IsShown() and W.panes[W.tab]:IsShown() then
     local ok, err = pcall(pt.page.Draw)
     if not ok then UI.Unexpected('page ' .. W.tab, err) end
-    if pt.page.Sources then local okS, v = pcall(pt.page.Sources); if okS then set = v end end
+  end
+  W.RefreshSources()
+end
+
+--- D-043 fix 5: the Sources footer of the shown page, from what it shows now. A page calls it at the end of its own
+--- Draw, so a click on the page (a situation, a filter) keeps the footer true, not only a whole redraw.
+function W.RefreshSources()
+  if not W.frame then return end
+  local pt = W.pageText and W.pageText[W.tab]
+  local set
+  if pt and pt.page and pt.page.Sources and W.frame:IsShown() and W.panes[W.tab] and W.panes[W.tab]:IsShown() then
+    local okS, v = pcall(pt.page.Sources); if okS then set = v end
   end
   W.footRight:SetText(W.SourcesText(set))
 end

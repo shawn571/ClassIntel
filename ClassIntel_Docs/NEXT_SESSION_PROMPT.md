@@ -1,3 +1,1 @@
-# Next session prompt
-
-Read ClassIntel_Docs/CODE_STANDING_ORDERS.md, Session_Handoff.md, Decisions.md and Open_Questions.md. Verify them against the repository and report any conflict. Do not start M1 (or any code, fix or merge) until the user approves it in chat. Write compact reports to ClassIntel_Docs/Reports/ and reply with one line.
+Read ClassIntel_Docs/CODE_STANDING_ORDERS.md, SPEC.md, LESSONS.md and Session_Handoff.md. Run `python3 tools/check_docs.py` and report any failure. Then follow Session_Handoff.md. Owner rulings are in ClassIntel_Docs/rulings.json.

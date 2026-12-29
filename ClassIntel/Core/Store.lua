@@ -106,4 +106,16 @@ function S.SetTrainer(t)
   return true
 end
 
+--- The steps' talent variant last shown for a spec key (Core/Play.lua), or nil.
+function S.Variant(spec)
+  local v = db and type(db.variants) == 'table' and db.variants[spec]
+  return type(v) == 'string' and v or nil
+end
+function S.SetVariant(spec, key)
+  if not S.IsWritable() then return false end
+  if type(db.variants) ~= 'table' then db.variants = {} end
+  db.variants[spec] = key
+  return true
+end
+
 function S.Reset() db, writable = nil, false end

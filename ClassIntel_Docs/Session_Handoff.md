@@ -1,12 +1,12 @@
-# Session handoff
+# Session handoff (current state only; overwritten each session)
+Updated 2026-12-29.
 
-Last updated: 2026-12-19.
-
-- **Phase:** M2. 0.2.4-m2 sent (D-012: Trainer section on My kit and Home, Ready now = available only, row-count fix, secret-safe mob log, E-16 line after every run). **M3 not started. Talent plan queued, not started.** 0.2.3-alpha1 not cut (D-012).
-- **Approved:** D-001 .. D-012. 0.2.2-alpha1 cut for private testers (D-010; A-8(f) skipped for it only); not merged to main.
-- **Pending the user:** M2 fix 4 test (Reports/M2_Fix4_Report.md); decide on merging the M2 PR; approve M3.
-- **Branches / PRs:** PR #1 and #2 merged. `claude/eloquent-pasteur-ijq1le` = M2 (restarted from main `ef01ee4`), PR open, not merged.
-- **Installed versions:** the user's test 2 file (version per run in `v`); 0.2.4-m2 sent; ClassIntelCheck stays installed.
-- **Checks:** `lua5.1 Tests/run.lua` and `lua5.3 Tests/run.lua` (180 pass); `python3 tools/build_package.py --check`; `python3 tools/build_package.py` (test package); `--release` for a release (refuses a -mN version).
-- **Open:** BiSIntel API (Q-02b) is a BiSIntel milestone, not started. WoWSims pin is chosen at M3 (newest commit).
-- **User's next step:** install, test, send the file.
+- **Main:** PR #4 (M3) merged (D-044). Work branch `claude/eloquent-pasteur-ijq1le`.
+- **Last release:** 1.0.0, `ClassIntel_v1.0.0.zip` sha256 `b196dc6d…1e88`, built from main; Release on CurseForge (owner uploads). Before it: 0.3.25 Beta.
+- **Installed:** the 0.3.28 test package on live and the PTR.
+- **After release:** the owner's Druid/Warlock `/cicheck review` of 0.3.28; anything it finds ships as 1.0.1.
+- **Next:** D-042 pet skills (plan in `Reports/D042_PetSkills_Plan.md`, approved; own faction plus contested zones). No code until the owner says go.
+- **Open owner questions:** none.
+- **Tests:** 480 Lua (5.1 and 5.3); every Python suite; `tools/check_docs.py`.
+- **WoWSims pin:** `fd91935`.
+- **Queue:** TODO.md. Not now: hover-only text for Revive and Call Bird of Prey; Warrior Tough enemy matching Questing.

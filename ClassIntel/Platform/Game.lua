@@ -38,7 +38,7 @@ end
 
 -- modern book (E-01 path): { lines = { { name, entries } } } or nil
 local function modernLines()
-  local n = P.CallIn('C_SpellBook', 'GetNumSpellBookSkillLines')
+  local n = P.Num(P.CallIn('C_SpellBook', 'GetNumSpellBookSkillLines'))
   if type(n) ~= 'number' then return nil end
   local e = env().Enum
   local bank = type(e) == 'table' and type(e.SpellBookSpellBank) == 'table' and e.SpellBookSpellBank.Player or 0
@@ -47,8 +47,8 @@ local function modernLines()
     local li = P.CallIn('C_SpellBook', 'GetSpellBookSkillLineInfo', i)
     if type(li) == 'table' then
       local line = { name = li.name, entries = {} }
-      local off = tonumber(li.itemIndexOffset) or 0
-      for j = off + 1, off + (tonumber(li.numSpellBookItems) or 0) do
+      local off = P.Num(li.itemIndexOffset) or 0
+      for j = off + 1, off + (P.Num(li.numSpellBookItems) or 0) do
         if total >= G.MAX_BOOK then break end
         local it = P.CallIn('C_SpellBook', 'GetSpellBookItemInfo', j, bank)
         if type(it) == 'table' and it.itemType == want and type(it.spellID or it.actionID) == 'number' then
@@ -65,13 +65,13 @@ end
 
 -- old book (fallback): GetNumSpellTabs / GetSpellBookItemInfo(i, 'spell')
 local function oldLines()
-  local n = P.Call('GetNumSpellTabs')
+  local n = P.Num(P.Call('GetNumSpellTabs'))
   if type(n) ~= 'number' then return nil end
   local lines = {}
   for tab = 1, n do
     local name, _, off, count = P.Call('GetSpellTabInfo', tab)
     local line = { name = name, entries = {} }
-    for j = (tonumber(off) or 0) + 1, (tonumber(off) or 0) + (tonumber(count) or 0) do
+    for j = (P.Num(off) or 0) + 1, (P.Num(off) or 0) + (P.Num(count) or 0) do
       local kind, id = P.Call('GetSpellBookItemInfo', j, 'spell')
       if kind == 'SPELL' and type(id) == 'number' then
         local sname, sub = P.Call('GetSpellBookItemName', j, 'spell')
@@ -120,6 +120,37 @@ function G.Subtext(id)
 end
 
 --- true / false, or nil when the client can't be asked.
+--- Is another add-on loaded (C_AddOns.IsAddOnLoaded, then the old global)?
+function G.AddonLoaded(name)
+  local v = P.CallIn('C_AddOns', 'IsAddOnLoaded', name)
+  if v == nil then v = P.Call('IsAddOnLoaded', name) end
+  return v == true or v == 1
+end
+
+--- Opens BiSIntel's window by its own slash command handler (D-002 Q-03; BiSIntel has no documented interface yet,
+--- Q-02b). Only on the player's click. True when the handler was there and ran.
+function G.OpenBiSIntel()
+  local list = P.env.SlashCmdList
+  local fn = type(list) == 'table' and list.BISINTEL or nil
+  if type(fn) ~= 'function' then return false end
+  return (pcall(fn, ''))
+end
+
+G.RANGED_SLOT = 18
+G.WAND_CLASS, G.WAND_SUBCLASS = 2, 19        -- weapon, wand (item class and subclass IDs; E-22 proves them on Forever)
+
+--- D-022: is a wand in the ranged slot? true / false, or nil when the client can't tell (the item's data not loaded,
+--- or a call missing). Reads only; never equips anything.
+function G.HasWand()
+  if type(P.env.GetInventoryItemID) ~= 'function' then return nil end
+  local id = P.Call('GetInventoryItemID', 'player', G.RANGED_SLOT)
+  if id == nil then return false end
+  local _, _, _, _, _, classID, subID = P.CallIn('C_Item', 'GetItemInfoInstant', id)
+  if classID == nil then _, _, _, _, _, classID, subID = P.Call('GetItemInfoInstant', id) end
+  if classID == nil then return nil end
+  return classID == G.WAND_CLASS and subID == G.WAND_SUBCLASS
+end
+
 --- A spell's icon from the game, or nil.
 function G.SpellIcon(id)
   if type(id) ~= 'number' then return nil end
@@ -166,7 +197,7 @@ function G.TalentGroups()
       if i > 10 then break end
       if type(d) == 'table' and d.groupID ~= nil then
         local nm = d.displayName or d.name
-        groups[#groups + 1] = { id = d.groupID, skill = tonumber(d.skillLineID), order = tonumber(d.orderIndex) or i,
+        groups[#groups + 1] = { id = d.groupID, skill = P.Num(d.skillLineID), order = P.Num(d.orderIndex) or i,
           name = type(nm) == 'string' and nm ~= '' and nm or nil }
       end
     end
@@ -178,7 +209,7 @@ function G.TalentGroups()
   for i, nodeID in ipairs(list) do
     if i > 500 then break end
     local n = P.CallIn('C_Traits', 'GetNodeInfo', configID, nodeID)
-    local rp = type(n) == 'table' and tonumber(n.ranksPurchased) or 0
+    local rp = type(n) == 'table' and P.Num(n.ranksPurchased) or 0
     if rp > 0 then
       local g = {}
       for _, gid in ipairs(type(n.groupIDs) == 'table' and n.groupIDs or {}) do g[#g + 1] = gid end
@@ -204,14 +235,14 @@ end
 --- The open trainer's rows, or nil, why. Each: { spell, name, type, level }. Header rows are left out.
 --- `tradeskill` is true when the client says it is a profession trainer.
 function G.Trainer()
-  local n = P.Call('GetNumTrainerServices')
+  local n = P.Num(P.Call('GetNumTrainerServices'))
   if type(n) ~= 'number' then return nil, 'no trainer calls' end
   local trade = P.Call('IsTradeskillTrainer')
   local rows = {}
   for i = 1, math.min(n, G.MAX_TRAINER) do
     local name, kind, icon = P.Call('GetTrainerServiceInfo', i)   -- the 3rd value is an icon ID (D-005)
     if name and kind ~= 'header' then
-      local level = tonumber(P.Call('GetTrainerServiceLevelReq', i))
+      local level = P.Num(P.Call('GetTrainerServiceLevelReq', i))
       local spell
       local tip = P.CallIn('C_TooltipInfo', 'GetTrainerService', i)
       if type(tip) == 'table' then spell = tip.id end
@@ -241,4 +272,26 @@ function G.SpellTooltip(owner, id, lines)
     tt:Show()
   end)
   return ok
+end
+
+--- A value the client hides (Forever's secret values, D-011: enemy health) reads as nil here.
+local function open(v)
+  local e = P.env
+  if type(e.issecretvalue) == 'function' and e.issecretvalue(v) then return nil end
+  return v
+end
+
+--- Where the player is, for the situation auto-pick (D-020; E-21 proves the calls on Forever). Never reads health.
+--- -> { inInstance = bool, instanceType = string|nil, inGroup = bool, playerLevel = n|nil,
+---      target = nil | { level = n|nil (-1 for a skull), classification = string|nil, player = bool } }
+function G.Whereabouts()
+  local inInstance, kind = P.Call('IsInInstance')
+  local out = { inInstance = open(inInstance) == true or open(inInstance) == 1, instanceType = open(kind),
+    inGroup = open(P.Call('IsInGroup')) == true, playerLevel = P.Num((P.Call('UnitLevel', 'player'))) }
+  if open(P.Call('UnitExists', 'target')) then
+    out.target = { level = P.Num((P.Call('UnitLevel', 'target'))),
+      classification = open(P.Call('UnitClassification', 'target')),
+      player = open(P.Call('UnitIsPlayer', 'target')) == true }
+  end
+  return out
 end

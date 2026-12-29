@@ -30,7 +30,7 @@ C.NAMESPACES = { 'C_SpellBook', 'C_Spell', 'C_Traits', 'C_ClassTalents', 'C_Spec
 C.GLOBALS = { 'GetMaxPlayerLevel', 'GetNumTrainerServices', 'GetTrainerServiceInfo', 'GetTrainerServiceLevelReq',
   'GetTrainerServiceTypeFilter', 'GetSpellInfo', 'GetSpellBookItemInfo', 'GetSpellBookItemName', 'GetNumSpellTabs', 'GetSpellTabInfo',
   'IsSpellKnown', 'IsPlayerSpell', 'GetSpellLevelLearned', 'GetNumTalentTabs', 'GetTalentInfo', 'GetSpecialization',
-  'GetNumSpecializations', 'GetItemStats', 'UnitDamage', 'UnitAttackSpeed', 'UnitStat', 'GetInventoryItemLink',
+  'GetNumSpecializations', 'GetItemStats', 'UnitDamage', 'UnitAttackSpeed', 'UnitStat', 'GetInventoryItemLink', 'UnitArmor',
   'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded', 'issecretvalue', 'canaccessvalue' }
 
 local MAX_BOOK = 200
@@ -49,8 +49,8 @@ local function bookModern()
     local okL, li = NS.callIn('C_SpellBook', 'GetSpellBookSkillLineInfo', i)
     if okL and type(li) == 'table' then
       lines[#lines + 1] = { name = li.name, offset = li.itemIndexOffset, count = li.numSpellBookItems, offSpec = li.offSpecID }
-      local first = (tonumber(li.itemIndexOffset) or 0) + 1
-      local last = (tonumber(li.itemIndexOffset) or 0) + (tonumber(li.numSpellBookItems) or 0)
+      local first = (NS.num(li.itemIndexOffset) or 0) + 1
+      local last = (NS.num(li.itemIndexOffset) or 0) + (NS.num(li.numSpellBookItems) or 0)
       for j = first, last do
         if #entries >= MAX_BOOK then break end
         local okI, it = NS.callIn('C_SpellBook', 'GetSpellBookItemInfo', j, bank)
@@ -147,7 +147,7 @@ function C.E04(level)
     r.unspent = NS.orNA(okU, un)
   end
   if ok and configID and r.treeIDs then r.status = 'pass'
-  elseif ok and tonumber(level) and level < 10 then r.status = 'pass-no-config'    -- no talents before level 10: right
+  elseif ok and NS.num(level) and level < 10 then r.status = 'pass-no-config'    -- no talents before level 10: right
   else r.status = 'fail'; r.why = ok and 'no trait config at level ' .. tostring(level) or 'GetActiveConfigID missing' end
   r.path = 'C_ClassTalents.GetActiveConfigID + C_Traits.GetConfigInfo'
   return r
@@ -163,7 +163,7 @@ local function readTree(configID, treeID)
     local okI, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
     if okI and type(n) == 'table' then
       local g = type(n.groupIDs) == 'table' and n.groupIDs[1] or 'none'
-      local rp = tonumber(n.ranksPurchased) or 0
+      local rp = NS.num(n.ranksPurchased) or 0
       list[#list + 1] = { id = nodeID, rp = rp, ar = n.activeRank, mx = n.maxRanks, g = g, x = n.posX, y = n.posY,
         e = type(n.activeEntry) == 'table' and n.activeEntry.entryID or nil }
       perGroup[g] = (perGroup[g] or 0) + rp
@@ -174,7 +174,7 @@ local function readTree(configID, treeID)
 end
 
 function C.E05(e04)
-  local configID = tonumber(e04 and e04.configID)
+  local configID = NS.num(e04 and e04.configID)
   local treeID = e04 and type(e04.treeIDs) == 'table' and e04.treeIDs[1] or nil
   local r = { path = 'C_Traits.GetTreeNodes + GetNodeInfo (ranksPurchased per groupIDs[1])' }
   -- the group calls Forever's own talent frame uses [inherited]; arguments tried in more than one shape
@@ -188,7 +188,7 @@ function C.E05(e04)
   for i = 1, 3 do r.specInfo[i] = NS.pack(NS.callIn('C_SpecializationInfo', 'GetSpecializationInfo', i)) end
   r.getSpecialization = NS.pack(NS.call('GetSpecialization'))
   if not (configID and treeID) then
-    local lvl = tonumber(e04 and e04.level)
+    local lvl = NS.num(e04 and e04.level)
     if lvl and lvl < 10 then r.status, r.why = 'n/a', 'level ' .. lvl .. ': no talents before level 10'
     else r.status, r.why = 'fail', 'no config or tree' end
     return r
@@ -212,7 +212,7 @@ function C.E05(e04)
 end
 
 function C.E06(e04, e05)
-  local configID = tonumber(e04 and e04.configID)
+  local configID = NS.num(e04 and e04.configID)
   local out = {}
   for i, n in ipairs(e05 and e05.bought or {}) do
     if i > 60 then break end
@@ -245,11 +245,11 @@ end
 C.MAX_GROUPS, C.MAX_NODES = 80, 400
 
 function C.E16(e04)
-  local configID = tonumber(e04 and e04.configID)
+  local configID = NS.num(e04 and e04.configID)
   local treeID = e04 and type(e04.treeIDs) == 'table' and e04.treeIDs[1] or nil
   local r = { path = 'GetGroupDisplayInfoByTreeID + GetTreeNodes / GetNodeInfo (all groupIDs) + GetGroupCurrencyInfo' }
   if not (configID and treeID) then
-    local lvl = tonumber(e04 and e04.level)
+    local lvl = NS.num(e04 and e04.level)
     if lvl and lvl < 10 then r.status, r.why = 'n/a', 'level ' .. lvl .. ': no talents before level 10'
     else r.status, r.why = 'fail', 'no config or tree' end
     return r
@@ -279,7 +279,7 @@ function C.E16(e04)
     if i > C.MAX_NODES then r.nodesTruncated = true; break end
     local okI, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
     if okI and type(n) == 'table' then
-      local rp = tonumber(n.ranksPurchased) or 0
+      local rp = NS.num(n.ranksPurchased) or 0
       -- D-011: 0.2.1 and 0.2.2 files showed the node groups empty on 51 of 51 nodes [reported], while E-05 (which
       -- reads n.groupIDs[1] by index) and ClassIntel's spec read them. So they are read here by index (1, 2, ...)
       -- as E-05 does, which also works if the list is a proxy that pairs and # cannot see, and saved under the
@@ -359,7 +359,7 @@ function C.Loadout()
   for i, nodeID in ipairs(okN and type(nodes) == 'table' and nodes or {}) do
     if i > 500 then break end
     local okG, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
-    local rp = okG and type(n) == 'table' and tonumber(n.ranksPurchased) or 0
+    local rp = okG and type(n) == 'table' and NS.num(n.ranksPurchased) or 0
     if rp > 0 then
       for _, gid in ipairs((C.GroupList(n.groupIDs))) do
         if pts[gid] then pts[gid] = pts[gid] + rp; break end
@@ -380,12 +380,78 @@ end
 --- an aura).
 function C.Form()
   local okF, form = NS.call('GetShapeshiftForm')
-  local out = { index = okF and tonumber(form) or 0 }
+  local out = { index = okF and NS.num(form) or 0 }
   if out.index > 0 then
     local ok, icon, active, castable, spellID = NS.call('GetShapeshiftFormInfo', out.index)
     if ok then out.spell = spellID; out.name = spellID and NS.spellName(spellID) or nil; out.icon = icon end
   end
   return out
+end
+
+---------------------------------------------------------------------------
+-- E-18 the talents that pick ClassIntel's steps (D-014): for each name ClassIntel branches on, is it in the
+-- talent tree (node, spell ID), how many ranks are bought, and does IsPlayerSpell agree (a second path)?
+---------------------------------------------------------------------------
+C.BRANCH_TALENTS = {
+  PALADIN = { 'Unsealed Wrath', 'Seal of Command', 'Consecrated Ground' },
+  WARRIOR = { 'Improved Slam', 'Improved Berserker Rage', 'Spearing Strike' },
+  ROGUE = { 'Mutilate', 'Blood Splatter', 'Flawless Execution', 'Boot Knife', 'Hemorrhage' },
+  DRUID = { 'Eclipse', 'Shredding Attacks' },
+  MAGE = { 'Arcane Blast', 'Missile Barrage', 'Heating Up', 'Improved Scorch', 'Fingers of Frost', 'Winter\'s Chill' },
+  WARLOCK = { 'Nightfall', 'Demonic Brand' },
+  HUNTER = { 'Summon Hawk', 'Bestial Wrath', 'Sniper Shot' },     -- talent spells the Hunter steps show once known
+  PRIEST = { 'Wand Specialization', 'Mind Flay', 'Shadowform', 'Penance' },   -- the wand extra and talent spells the Priest steps show
+  SHAMAN = { 'Maelstrom Weapon', 'Stormstrike', 'Water Shield', 'Riptide' },     -- the Enhancement variant and talent spells
+}
+C.E18_MAX_NODES = 500
+
+function C.E18(class)
+  local want = C.BRANCH_TALENTS[class]
+  if not want then return { status = 'n/a', why = 'ClassIntel has no talent steps for this class yet' } end
+  local r = { path = 'GetTreeNodes + GetNodeInfo entryIDs + GetEntryInfo + GetDefinitionInfo; IsPlayerSpell', talents = {} }
+  local okC, configID = NS.callIn('C_ClassTalents', 'GetActiveConfigID')
+  if not (okC and configID) then r.status = 'n/a'; r.why = 'no talent config (below level 10?)'; return r end
+  local okI, info = NS.callIn('C_Traits', 'GetConfigInfo', configID)
+  local treeID = okI and type(info) == 'table' and type(info.treeIDs) == 'table' and info.treeIDs[1] or nil
+  if not treeID then r.status = 'fail'; r.why = 'no talent tree in the config'; return r end
+  local wanted = {}
+  for _, n in ipairs(want) do wanted[n] = true; r.talents[n] = { inTree = false } end
+  local okN, nodes = NS.callIn('C_Traits', 'GetTreeNodes', treeID)
+  for i, nodeID in ipairs(okN and type(nodes) == 'table' and nodes or {}) do
+    if i > C.E18_MAX_NODES then break end
+    local okG, n = NS.callIn('C_Traits', 'GetNodeInfo', configID, nodeID)
+    if okG and type(n) == 'table' then
+      for _, entryID in ipairs(type(n.entryIDs) == 'table' and n.entryIDs or {}) do
+        local okE, entry = NS.callIn('C_Traits', 'GetEntryInfo', configID, entryID)
+        local okD, def = false, nil
+        if okE and type(entry) == 'table' and entry.definitionID then okD, def = NS.callIn('C_Traits', 'GetDefinitionInfo', entry.definitionID) end
+        if okD and type(def) == 'table' then
+          local name = def.spellID and NS.spellName(def.spellID) or def.overrideName
+          if name and wanted[name] then
+            local t = r.talents[name]
+            t.inTree, t.node, t.spell = true, nodeID, def.spellID
+            t.rank = NS.num(n.ranksPurchased) or 0
+            t.maxRank = NS.num(n.maxRanks)
+            t.bought = t.rank > 0
+            if def.spellID then t.known = NS.known(def.spellID) end
+          end
+        end
+      end
+    end
+  end
+  local found, agree = 0, 0
+  for _, n in ipairs(want) do
+    local t = r.talents[n]
+    if t.inTree then
+      found = found + 1
+      if t.known == nil or t.known.ip == 'n/a' or (t.known.ip == true) == t.bought then agree = agree + 1 end
+    end
+  end
+  r.found, r.wanted, r.agree = found, #want, agree
+  if found == #want and agree == found then r.status = 'pass'
+  elseif found > 0 then r.status = 'fallback'; r.why = 'some names not in the tree, or IsPlayerSpell disagrees with the ranks bought'
+  else r.status = 'fail'; r.why = 'none of the names is in the talent tree' end
+  return r
 end
 
 ---------------------------------------------------------------------------
@@ -396,7 +462,7 @@ C.STATS = { 'str', 'agi', 'sta', 'int', 'spi' }
 C.SCHOOLS = { 'physical', 'holy', 'fire', 'nature', 'frost', 'shadow', 'arcane' }   -- GetSpellCritChance(1..7)
 
 function C.E17()
-  local r = { path = 'UnitStat 1-5, UnitHealthMax, UnitPowerMax, GetCritChance, GetSpellCritChance, GetDodgeChance, GetShapeshiftForm' }
+  local r = { path = 'UnitStat 1-5, UnitArmor, worn items (GetItemStats), UnitHealthMax, UnitPowerMax, GetCritChance, GetSpellCritChance, GetDodgeChance, GetShapeshiftForm' }
   r.stats = {}
   local any = false
   for i, k in ipairs(C.STATS) do
@@ -405,6 +471,13 @@ function C.E17()
       r.stats[k] = { base = NS.plain(base), stat = NS.plain(stat), pos = NS.plain(pos), neg = NS.plain(neg) }; any = true
     else r.stats[k] = 'n/a' end
   end
+  -- D-031: Stamina and Intellect from gear apart from the rest (UnitStat's base counts gear), armor, and whether
+  -- anything is worn, to fit base health and health per Stamina (and mana per Intellect) by class and level
+  r.gear = C.GearStats()
+  local okA, aBase, aEff, aArm, aPos, aNeg = NS.call('UnitArmor', 'player')
+  if okA and aBase ~= nil then
+    r.armor = { base = NS.plain(aBase), effective = NS.plain(aEff), armor = NS.plain(aArm), pos = NS.plain(aPos), neg = NS.plain(aNeg) }
+  else r.armor = 'n/a' end
   r.maxHealth = NS.orNA(NS.call('UnitHealthMax', 'player'))
   r.maxMana = NS.orNA(NS.call('UnitPowerMax', 'player', 0))
   r.meleeCrit = NS.orNA(NS.call('GetCritChance'))
@@ -414,9 +487,78 @@ function C.E17()
   local fm = C.Form()
   r.form, r.formSpell, r.formName = fm.index, fm.spell, fm.name
   r.loadout = C.Loadout()
+  r.buffs = C.Buffs()                                  -- D-033: so a fit can strip health, Stamina and world buffs
   r.status = any and 'pass' or 'fail'
   if not any then r.why = 'UnitStat gave nothing' end
   return r
+end
+
+--- D-033: the player's helpful auras (name and spell ID, at most 40), each flagged when it is a world buff or one that
+--- adds health or Stamina, so a stats fit can strip it. Names are the game's spell names, never a character's.
+--- Matched by spell ID where the ID is known, else by the English name (Might of Stormwind is a Forever world buff
+--- whose ID is not in our sources: the record keeps whatever ID the game gives, to add it once seen).
+C.WORLD_BUFFS = { [22888] = 'Rallying Cry of the Dragonslayer', [15366] = 'Songflower Serenade', [24425] = 'Spirit of Zandalar',
+  [16609] = "Warchief's Blessing", [22817] = "Fengus' Ferocity", [22818] = "Mol'dar's Moxie", [22820] = "Slip'kik's Savvy" }
+C.WORLD_BUFF_NAMES = { ['Might of Stormwind'] = true }
+C.HEALTH_BUFFS = { [1243] = 'Power Word: Fortitude', [1244] = 'Power Word: Fortitude', [1245] = 'Power Word: Fortitude',
+  [2791] = 'Power Word: Fortitude', [10937] = 'Power Word: Fortitude', [10938] = 'Power Word: Fortitude',
+  [21562] = 'Prayer of Fortitude', [21564] = 'Prayer of Fortitude',
+  [1126] = 'Mark of the Wild', [5232] = 'Mark of the Wild', [6756] = 'Mark of the Wild', [5234] = 'Mark of the Wild',
+  [8907] = 'Mark of the Wild', [9884] = 'Mark of the Wild', [9885] = 'Mark of the Wild', [21849] = 'Gift of the Wild', [21850] = 'Gift of the Wild',
+  [6307] = 'Blood Pact', [7804] = 'Blood Pact', [7805] = 'Blood Pact', [11766] = 'Blood Pact', [11767] = 'Blood Pact',
+  [3593] = 'Elixir of Fortitude', [22818] = "Mol'dar's Moxie" }
+C.HEALTH_BUFF_NAMES = { ['Power Word: Fortitude'] = true, ['Prayer of Fortitude'] = true, ['Mark of the Wild'] = true,
+  ['Gift of the Wild'] = true, ['Blood Pact'] = true, ['Elixir of Fortitude'] = true, ["Mol'dar's Moxie"] = true,
+  ['Might of Stormwind'] = true }
+C.MAX_BUFFS = 40
+function C.Buffs()
+  local out = { list = {}, world = 0, health = 0 }
+  local function add(name, id)
+    name, id = NS.plain(name), NS.plain(id)
+    if name == nil then return false end
+    local b = { name = type(name) == 'string' and name or 'secret', id = type(id) == 'number' and id or nil }
+    b.world = (b.id and C.WORLD_BUFFS[b.id] ~= nil) or C.WORLD_BUFF_NAMES[b.name] == true or nil
+    b.health = (b.id and C.HEALTH_BUFFS[b.id] ~= nil) or C.HEALTH_BUFF_NAMES[b.name] == true or nil
+    if b.world then out.world = out.world + 1 end
+    if b.health then out.health = out.health + 1 end
+    out.list[#out.list + 1] = b
+    return true
+  end
+  if NS.has('C_UnitAuras', 'GetAuraDataByIndex') then
+    out.path = 'C_UnitAuras.GetAuraDataByIndex'
+    for i = 1, C.MAX_BUFFS do
+      local ok, a = NS.callIn('C_UnitAuras', 'GetAuraDataByIndex', 'player', i, 'HELPFUL')
+      if not ok or type(a) ~= 'table' or not add(a.name, a.spellId) then break end
+    end
+  elseif type(NS.env.UnitBuff) == 'function' then
+    out.path = 'UnitBuff'
+    for i = 1, C.MAX_BUFFS do
+      local r = { NS.call('UnitBuff', 'player', i) }
+      if not r[1] or not add(r[2], r[11]) then break end
+    end
+  else out.path = 'n/a' end
+  out.count = #out.list
+  return out
+end
+
+--- D-031: Stamina, Intellect and armor summed over the worn items (slots 1-19), how many are worn, and how many
+--- were not loaded yet (their stats are then missing from the sums: the record says so). No item names.
+C.GEAR_KEYS = { sta = 'ITEM_MOD_STAMINA_SHORT', int = 'ITEM_MOD_INTELLECT_SHORT', armor = 'RESISTANCE0_NAME' }
+function C.GearStats()
+  local g = { worn = 0, notLoaded = 0, sta = 0, int = 0, armor = 0 }
+  for slot = 1, 19 do
+    local ok, link = NS.call('GetInventoryItemLink', 'player', slot)
+    if ok and link then
+      g.worn = g.worn + 1
+      local okS, st = NS.callIn('C_Item', 'GetItemStats', link)
+      if not (okS and type(st) == 'table' and next(st) ~= nil) then okS, st = NS.call('GetItemStats', link) end
+      if okS and type(st) == 'table' and next(st) ~= nil then
+        for k, key in pairs(C.GEAR_KEYS) do g[k] = g[k] + (NS.num((st[key])) or 0) end
+      else g.notLoaded = g.notLoaded + 1 end
+    end
+  end
+  g.noGear = g.worn == 0
+  return g
 end
 
 --- The target, for mob level / classification / health (E-17); nil for a player or no target. No name, no GUID.
@@ -473,12 +615,12 @@ function C.E07(book, level)
     end
   end
   local withLevel = 0
-  for _, l in ipairs(levels) do if tonumber(l.level) then withLevel = withLevel + 1 end end
+  for _, l in ipairs(levels) do if NS.num(l.level) then withLevel = withLevel + 1 end end
   local maxLevel = C.MaxLevel()
   local status, why, path = nil, nil, 'spellbook FutureSpell + GetSpellBookItemLevelLearned / GetSpellLevelLearned'
   if future > 0 then status = withLevel > 0 and 'pass' or 'fallback'
   elseif (book.entries == nil or #book.entries == 0) then status, why = 'fail', 'no spellbook read (E-01)'
-  elseif tonumber(level) and level >= maxLevel then status, why = 'n/a', 'level ' .. level .. ' is the cap (' .. maxLevel .. '): nothing left to learn'
+  elseif NS.num(level) and level >= maxLevel then status, why = 'n/a', 'level ' .. level .. ' is the cap (' .. maxLevel .. '): nothing left to learn'
   else
     -- Forever lists no future spells [reported, M1 test: levels 1-2, futureCount 0]: "Coming soon" uses our class
     -- table (source label guide, M2) and the trainer's levels when the trainer window was read (E-15)
@@ -549,7 +691,7 @@ function C.E10()
   local okD, minD, maxD = NS.call('UnitDamage', 'player')
   local okA, speed = NS.call('UnitAttackSpeed', 'player')
   local est
-  if okD and okA and tonumber(minD) and tonumber(maxD) and tonumber(speed) and speed > 0 then est = ((minD + maxD) / 2) / speed end
+  if okD and okA and NS.num(minD) and NS.num(maxD) and NS.num(speed) and speed > 0 then est = ((minD + maxD) / 2) / speed end
   local main = slots[1]
   local status, path
   if main.dps then status, path = 'pass', main.statsPath .. ' ITEM_MOD_DAMAGE_PER_SECOND_SHORT'
@@ -602,7 +744,7 @@ function C.E15(trigger)
   if not NS.has('GetNumTrainerServices') then return { status = 'fail', why = 'GetNumTrainerServices missing' } end
   local ok, n = NS.call('GetNumTrainerServices')
   if not ok then return { status = 'fail', why = 'GetNumTrainerServices: ' .. tostring(n) } end
-  n = tonumber(n) or 0
+  n = NS.num(n) or 0
   local okT, t = NS.call('GetTime')
   local r = { path = 'GetNumTrainerServices + GetTrainerServiceInfo + GetTrainerServiceLevelReq', count = n,
     filter = readFilters(), read = { trigger = trigger or 'run', at = okT and t or nil },
@@ -626,7 +768,7 @@ function C.E15(trigger)
         headers = headers + 1
       else
         local okL, lvl = NS.call('GetTrainerServiceLevelReq', i)
-        svc.level = okL and tonumber(lvl) or nil
+        svc.level = okL and NS.num(lvl) or nil
         if r.hasTooltipInfo then
           local okTip, data = NS.callIn('C_TooltipInfo', 'GetTrainerService', i)
           if okTip and type(data) == 'table' then svc.id = data.id; svc.tipType = data.type end
@@ -666,6 +808,17 @@ function C.E13()
   end
   return { status = 'pass', path = 'C_AddOns.IsAddOnLoaded + type(BiSIntel)', loaded = NS.orNA(ok, loaded),
     globalType = type(g), hasAPI = type(g) == 'table' and type(g.API) == 'table', functionNames = names }
+end
+
+--- D-033 (E-25): GetBuildInfo -> version, build, date, interface. 1.60.2 PTR: interface 16002 expected.
+function C.Build()
+  local ok, version, build, date, toc = NS.call('GetBuildInfo')
+  if not ok then return { status = 'n/a', why = 'no GetBuildInfo' } end
+  local t = NS.num(toc)
+  local r = { status = 'pass', version = NS.plain(version), build = NS.plain(build), date = NS.plain(date), interface = t,
+  }
+  if t ~= nil then r.ptr = t >= 16002 end              -- live 16001 gives false; no interface gives nil
+  return r
 end
 
 function C.Discover()

@@ -11,6 +11,7 @@ F.new(opts) -> W            opts (all optional):
   known = { [id] = true }   extra IDs IsSpellKnown says yes to (default: every type-1 book entry)
   talents = { { node, group, rank, spell } } | false        false: no trait config (below level 10); group may be a
                              list of group IDs (a node in several groups, D-008)
+                             optional 5th and 6th: the node's posY and maxRanks (E-20; default 0 and 5)
   noModernBook = true       no C_SpellBook skill-line calls (forces the old spell-tab path)
   noApis = true             none of the C_ namespaces, no UnitStat / UnitDamage (every check must survive)
   timer = 'queue' | 'none'  C_Timer.After queues (W:flush runs them) or is missing
@@ -22,6 +23,7 @@ F.new(opts) -> W            opts (all optional):
                              D-009; the skill line numbers are the classic ones [assumed])
   names = { [spellID] = name }   extra spell names (talent definitions)
   race = { 'Human', 'Human', 1 } UnitRace's three values; stats = { [i] = { base, stat, pos, neg } }
+  instance = { inInstance, type } (IsInInstance), group = bool (IsInGroup)
   form = n                   GetShapeshiftForm (default 0); target = { level, classification, maxHealth, player,
                              creatureType }   the target (default: none)
 W:fire(event, ...)          sends an event to every frame registered for it
@@ -60,7 +62,7 @@ end
 function F.new(opts)
   opts = opts or {}
   local env, W = {}, nil
-  W = { env = env, frames = {}, chat = {}, timers = {}, calls = {}, combat = false }
+  W = { env = env, frames = {}, chat = {}, timers = {}, calls = {}, combat = false, opts = opts }
   local class, classLoc, level = opts.class or 'PALADIN', opts.classLoc or 'Paladin', opts.level or 24
   local book = {}
   for _, b in ipairs(opts.book or DEFAULT_BOOK) do
@@ -103,6 +105,10 @@ function F.new(opts)
   env.GetRealmName = function() return F.REALM end
   env.UnitGUID = function(u) if u == 'player' then return F.GUID end end
   env.InCombatLockdown = function() return W.combat end
+  W.instance = opts.instance                          -- D-020: nil, or { true, 'party' } as IsInInstance returns it
+  W.group = opts.group == true
+  env.IsInInstance = function() if W.instance then return W.instance[1], W.instance[2] end return false, 'none' end
+  env.IsInGroup = function() return W.group end
   if opts.maxLevel then env.GetMaxPlayerLevel = function() return opts.maxLevel end end
   env.time = function() return 1800000000 end
   env.Enum = { SpellBookSpellBank = { Player = 0, Pet = 1 }, SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 } }
@@ -122,6 +128,7 @@ function F.new(opts)
       GetSpellSubtext = function(id) for _, b in ipairs(book) do if b.id == id then return b.sub end end end,
     }
     env.C_SpellBook = { IsSpellKnown = function(id) return known[id] == true end }
+    if opts.isPlayerSpell then env.IsPlayerSpell = opts.isPlayerSpell end
     if not opts.noModernBook then
       local lines = {}
       for _, b in ipairs(book) do
@@ -153,8 +160,8 @@ function F.new(opts)
       GetTreeNodes = function(tree) local out = {}; for _, t in ipairs(talents or {}) do out[#out + 1] = t[1] end; return out end,
       GetNodeInfo = function(config, node)
         for _, t in ipairs(talents or {}) do
-          if t[1] == node then return { ID = node, ranksPurchased = t[3], activeRank = t[3], maxRanks = 5, groupIDs = type(t[2]) == 'table' and t[2] or { t[2] },
-            activeEntry = { entryID = node * 10, rank = t[3] }, posX = 0, posY = 0 } end
+          if t[1] == node then return { ID = node, ranksPurchased = t[3], activeRank = t[3], maxRanks = t[6] or 5, groupIDs = type(t[2]) == 'table' and t[2] or { t[2] },
+            activeEntry = { entryID = node * 10, rank = t[3] }, entryIDs = { node * 10 }, posX = 0, posY = t[5] or 0 } end
         end
       end,
       GetEntryInfo = function(config, entry) return { definitionID = entry + 1 } end,
@@ -173,16 +180,29 @@ function F.new(opts)
       GetTalentInfo = function() W.calls.badTalentInfo = (W.calls.badTalentInfo or 0) + 1; error('GetTalentInfo errors on 1.60.1 (fake)') end,
     }
     W.itemLoaded = not opts.itemLate
+    -- D-031: worn items by slot (opts.worn = { [slot] = link }, opts.naked: none); 'item:5' is a chest piece
+    W.worn = opts.naked and {} or (opts.worn or { [16] = 'item:1' })
     local function stats(link)
+      if link == 'item:5' then return { ITEM_MOD_STAMINA_SHORT = 12, ITEM_MOD_INTELLECT_SHORT = 3, RESISTANCE0_NAME = 90 } end
       if link ~= 'item:1' then return nil end
       if not W.itemLoaded then return {} end
-      return { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 18.4, ITEM_MOD_STRENGTH_SHORT = 7 }
+      return { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 18.4, ITEM_MOD_STRENGTH_SHORT = 7, ITEM_MOD_STAMINA_SHORT = 4 }
     end
     env.C_Item = { RequestLoadItemDataByID = function(id) W.calls.requested = id end }
     if opts.oldItemStats then env.GetItemStats = stats else env.C_Item.GetItemStats = stats end
     env.C_AddOns = { IsAddOnLoaded = function(n) return env[n] ~= nil end }
-    env.GetInventoryItemID = function(u, slot) if slot == 16 then return 1 end end
-    env.GetInventoryItemLink = function(u, slot) if slot == 16 then return 'item:1' end end
+    env.GetInventoryItemID = function(u, slot)
+      if slot == 16 then return 1 end
+      if slot == 18 and opts.ranged then return 2 end          -- D-022: opts.ranged = { classID, subclassID } (wand: 2, 19)
+    end
+    env.C_Item.GetItemInfoInstant = function(id)
+      if id == 2 and opts.ranged then
+        if opts.ranged == 'unloaded' then return nil end
+        return 2, 'Weapon', 'Wand', 'INVTYPE_RANGEDRIGHT', 135463, opts.ranged[1], opts.ranged[2]
+      end
+    end
+    env.GetInventoryItemLink = function(u, slot) if u == 'player' then return W.worn[slot] end end
+    env.UnitArmor = function(u) if u == 'player' then return 300, 330, 330, 30, 0 end end
     env.UnitDamage = function() return 30, 50 end
     env.UnitAttackSpeed = function() return 3.5 end
     env.UnitStat = function(u, i)
@@ -227,6 +247,8 @@ function F.new(opts)
   end
   function W:setLevel(l) level = l end
   function W:setTarget(t) W.target = t; W:fire('PLAYER_TARGET_CHANGED') end
+  function W:setInstance(i) W.instance = i; W:fire('ZONE_CHANGED_NEW_AREA') end
+  function W:setGroup(g) W.group = g; W:fire('GROUP_ROSTER_UPDATE') end
   function W:setForm(n) W.form = n; W:fire('UPDATE_SHAPESHIFT_FORM') end
   function W:loadItem() W.itemLoaded = true; W:fire('GET_ITEM_INFO_RECEIVED', 1, true) end
   return W
@@ -243,10 +265,15 @@ function F.load(W, folder, root, ns)
     if line ~= '' and not line:find('^#') then files[#files + 1] = line end
   end
   toc:close()
+  -- opts.noData = 'HUNTER': load ClassIntel without that class's data files, for the "class with no data" tests
+  local skip = W.opts and W.opts.noData
+  local skipName = skip and (skip:sub(1, 1) .. skip:sub(2):lower()) or nil
   for _, file in ipairs(files) do
-    local chunk, err = loadfile(root .. '/' .. folder .. '/' .. file)
-    if not chunk then error(err) end
-    chunk(folder, ns)
+    if not (skipName and (file == 'Data/' .. skipName .. '.lua' or file == 'Data/' .. skipName .. 'Play.lua')) then
+      local chunk, err = loadfile(root .. '/' .. folder .. '/' .. file)
+      if not chunk then error(err) end
+      chunk(folder, ns)
+    end
   end
   return ns, files
 end

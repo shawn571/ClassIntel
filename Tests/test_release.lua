@@ -63,7 +63,7 @@ T.describe('release rules: player text (A-8a, A-8b)', function()
     for _, s in ipairs(strings(CI.Data)) do T.isnil(banned(s, false), 'Data: "' .. s .. '"') end
   end)
   T.it('UI and Core files show no text of their own: no quoted sentence passed to SetText or P.Print', function()
-    for _, f in ipairs({ 'ClassIntel/UI/Window.lua', 'ClassIntel/UI/KitPage.lua', 'ClassIntel/UI/Home.lua',
+    for _, f in ipairs({ 'ClassIntel/UI/Window.lua', 'ClassIntel/UI/KitPage.lua', 'ClassIntel/UI/Home.lua', 'ClassIntel/UI/PlayPage.lua', 'ClassIntel/Core/Play.lua',
       'ClassIntel/Core/Boot.lua', 'ClassIntel/Core/Store.lua', 'ClassIntel/Core/Kit.lua', 'ClassIntel/Core/Trainer.lua' }) do
       local src = read(f)
       for line in src:gmatch('[^\n]+') do
@@ -108,19 +108,54 @@ T.describe('release rules: what a player sees (A-8b, A-8d)', function()
     T.truthy(#all > 30)
     for _, s in ipairs(all) do T.isnil(banned(s, false), 'Paladin sees: "' .. s .. '"') end
   end)
-  T.it('a class with no data (Warrior): no banned word, no other class named but the supported one', function()
-    local book = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' } }
-    local groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0 }, { groupID = 502, displayName = 'Fury', orderIndex = 1 },
-      { groupID = 503, displayName = 'Protection', orderIndex = 2 } }
-    local all, CI = seen({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = book, groups = groups,
+  T.it('a class with no data (Hunter): no banned word (every other class is supported now, so any may be named)', function()
+    local book = { { 2973, 'Raptor Strike', 1, false, '', 'Hunter' }, { 3044, 'Arcane Shot', 1, false, '', 'Hunter' } }
+    local groups = { { groupID = 501, displayName = 'Beast Mastery', orderIndex = 0 }, { groupID = 502, displayName = 'Marksmanship', orderIndex = 1 },
+      { groupID = 503, displayName = 'Survival', orderIndex = 2 } }
+    local all, CI = seen({ class = 'HUNTER', classLoc = 'Hunter', noData = 'HUNTER', level = 13, book = book, groups = groups,
       talents = { { 101, { 12835, 503 }, 2, 1 }, { 102, { 503 }, 2, 2 } } })
     for _, s in ipairs(all) do
-      T.isnil(banned(s, false), 'Warrior sees: "' .. s .. '"')
-      for _, c in ipairs({ 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid' }) do
-        T.falsy(string.lower(s):find('%f[%a]' .. c .. '%f[%A]'), 'Warrior sees ' .. c .. ': "' .. s .. '"')
-      end
+      T.isnil(banned(s, false), 'Hunter sees: "' .. s .. '"')
     end
     for _, o in pairs(CI.Home.pageButtons) do T.falsy(o.on) end
+  end)
+  T.it('a Warrior session: no banned word, and no Paladin word (Seal, Judgement, Blessing) on any screen', function()
+    local book = { { 6673, 'Battle Shout', 1, false, '', 'Warrior' }, { 78, 'Heroic Strike', 1, false, '', 'Warrior' },
+      { 100, 'Charge', 1, false, '', 'Warrior' }, { 772, 'Rend', 1, false, '', 'Warrior' } }
+    local groups = { { groupID = 501, displayName = 'Arms', orderIndex = 0, skillLineID = 26 }, { groupID = 502, displayName = 'Fury', orderIndex = 1, skillLineID = 256 },
+      { groupID = 503, displayName = 'Protection', orderIndex = 2, skillLineID = 257 } }
+    local all = seen({ class = 'WARRIOR', classLoc = 'Warrior', level = 13, book = book, groups = groups,
+      talents = { { 101, { 501 }, 4, 1 } } })
+    T.truthy(#all > 20)
+    for _, s in ipairs(all) do
+      T.isnil(banned(s, false), 'Warrior sees: "' .. s .. '"')
+      for _, w in ipairs({ 'seal', 'judgement', 'blessing', 'paladin' }) do
+        if w ~= 'paladin' or not s:find('supports', 1, true) then
+          T.falsy(string.lower(s):find('%f[%a]' .. w .. '%f[%A]'), 'Warrior sees ' .. w .. ': "' .. s .. '"')
+        end
+      end
+    end
+  end)
+end)
+
+T.describe('release rules: a Rogue session (A-8b)', function()
+  T.it('no banned word, and no Paladin or Warrior word (Seal, Rage, Stance) on any screen', function()
+    local book = { { 1784, 'Stealth', 1, false, '', 'Rogue' }, { 1752, 'Sinister Strike', 1, false, '', 'Rogue' },
+      { 2098, 'Eviscerate', 1, false, '', 'Rogue' }, { 53, 'Backstab', 1, false, '', 'Rogue' } }
+    local groups = { { groupID = 601, displayName = 'Assassination', orderIndex = 0, skillLineID = 253 },
+      { groupID = 602, displayName = 'Combat', orderIndex = 1, skillLineID = 38 },
+      { groupID = 603, displayName = 'Subtlety', orderIndex = 2, skillLineID = 39 } }
+    local all = seen({ class = 'ROGUE', classLoc = 'Rogue', level = 13, book = book, groups = groups,
+      talents = { { 101, { 602 }, 4, 1 } } })
+    T.truthy(#all > 20)
+    for _, s in ipairs(all) do
+      T.isnil(banned(s, false), 'Rogue sees: "' .. s .. '"')
+      for _, w in ipairs({ 'seal', 'judgement', 'rage', 'stance', 'paladin', 'warrior' }) do
+        if (w ~= 'paladin' and w ~= 'warrior') or not s:find('supports', 1, true) then
+          T.falsy(string.lower(s):find('%f[%a]' .. w .. '%f[%A]'), 'Rogue sees ' .. w .. ': "' .. s .. '"')
+        end
+      end
+    end
   end)
 end)
 
@@ -128,7 +163,7 @@ T.describe('release rules: pages (A-8c)', function()
   T.it('every page has a ready flag; a page marked ready has its page code', function()
     local W = F.new(); FU.install(W)
     local CI = F.load(W, 'ClassIntel', root)
-    local PAGE_CODE = { home = 'Home', kit = 'KitPage' }
+    local PAGE_CODE = { home = 'Home', kit = 'KitPage', play = 'PlayPage' }
     for _, t in ipairs(CI.Window.TABS) do
       T.eq(type(t.ready), 'boolean', t.key .. ' has no ready flag')
       if t.ready then T.truthy(PAGE_CODE[t.key] and CI[PAGE_CODE[t.key]], t.key .. ' is ready but has no page code') end

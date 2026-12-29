@@ -65,6 +65,80 @@ L.KIT_NEW = 'NEW'
 L.KIT_NEW_RANK = 'NEW RANK'
 L.KIT_TIP_NEW_RANK = 'NEW RANK: you learned a higher rank of this since you last played this character.'
 L.KIT_RANK = '%s (Rank %s)'
+-- How to play right now (M3, FR-NOW)
+L.PLAY_BASED = 'Based on: the WoWSims level 60 list for %s, trimmed to what you know at level %s, changed for leveling (guide).'
+L.PLAY_BASED_GUIDE = 'Based on: the leveling guides (WoWSims has no list for %s), trimmed to what you know at level %s.'
+L.PLAY_BASED_TEST = 'WoWSims has only a test list for %s, so this one may be weaker.'
+L.PLAY_BAND_SIM = 'Fastest at your level in our leveling model (sim): %s.'
+L.PLAY_STARTER = 'You get talents at level 10. Until then, these steps are for you (guide).'
+L.PLAY_NOSPEC = 'Your talents do not point to one spec yet, so these are the first steps (guide).'
+L.PLAY_UNSUPPORTED = 'ClassIntel supports %s for now. How to play for your class comes later.'
+L.PLAY_MODE = { cat = 'Cat Form (damage)', bear = 'Bear Form (tanking)' }
+L.PLAY_MODE_TIP = {
+  cat = 'The steps in Cat Form, for dealing damage.',
+  bear = 'The steps in Bear Form, for tanking a group or surviving a hard fight.',
+}
+-- D-020: How to play by situation
+L.SIT = { quest = 'Questing', tough = 'Tough enemy', multi = 'Several enemies', trash = 'Dungeon: trash', boss = 'Dungeon: boss' }
+L.SIT_TIP = {
+  quest = 'One normal enemy at a time, on your own.',
+  tough = 'An elite, a rare, or an enemy 3 or more levels above you, on your own.',
+  multi = 'Two or more enemies on you at once, on your own.',
+  trash = 'The groups of enemies between the bosses of a dungeon.',
+  boss = 'A boss in a dungeon.',
+}
+L.SIT_WHY = {
+  quest = 'Picked for you: your target is not a tough enemy, so Questing.',
+  elite = 'Picked for you: your target is elite.',
+  rare = 'Picked for you: your target is rare.',
+  skull = 'Picked for you: your target is far above your level.',
+  higher = 'Picked for you: your target is 3 or more levels above you.',
+  dungeon = 'Picked for you: you are in a dungeon.',
+  dungeon_boss = 'Picked for you: you are in a dungeon and your target is a boss.',
+}
+L.SIT_OVER = 'You picked %s. ClassIntel goes back to picking for you when your situation changes.'
+L.SIT_PICK_TIP = 'ClassIntel picks one for you when you are out of combat. Click another to see its steps.'
+L.SIT_DROPPED = 'Left out for a short fight: %s. It only pays off in a long fight (sim).'
+L.PLAY_MISSING_ONE = '1 spell of the level 60 list comes later. See My kit, Trainer.'
+L.PLAY_MISSING = '%s spells of the level 60 list come later. See My kit, Trainer.'
+L.PLAY_VARIANT = 'These steps are for your %s (your talents).'
+L.PLAY_WITH = '%s, with %s'                 -- D-022: a talent on top of the build (Wand Specialization)
+L.PLAY_WITH_ONLY = 'build with %s'
+L.PLAY_CHANGE_GAINED = 'You picked up %s: your steps changed.'
+L.PLAY_CHANGE_LOST = 'You no longer have %s: your steps changed.'
+-- D-019: your rotation now, and the ideal one
+L.IDEAL_TALENT_NOW = 'Your best rotation at this level uses %s (talent, %s tier %d). You do not have it yet, so these steps go without it. Get %s for the better rotation.'
+L.IDEAL_TALENT_LATER = '%s (talent, %s tier %d) comes at level %d; until then, use these steps.'
+L.IDEAL_SPELL_NOW = 'Learn %s from your class trainer (available now).'
+L.IDEAL_SPELL_FROM = { quest = 'Get %s from a quest (available now).', book = 'Get %s from a book (available now).',
+  other = 'Get %s (available now; not from your class trainer).' }
+L.IDEAL_SPELL_LATER = '%s comes at level %d; until then, use these steps.'
+L.IDEAL_TIP_TALENT_WHAT = 'A talent in your %s tree, tier %d.'
+L.IDEAL_TIP_TALENT_HOW = 'How to get it: spend talent points in your %s tree. Tier %d opens once %d points are in that tree (level %d).'
+L.IDEAL_TIP_TRAINER_HOW = 'How to get it: your class trainer, from level %d.'
+L.IDEAL_NO_WAND = "You don't have a wand yet; your steps would use one to save mana. Get one."   -- D-022, the user's words
+L.IDEAL_TIP_WAND_WHAT = 'A wand goes in your ranged slot and shoots without mana. Your ranged slot is empty or holds something else.'
+L.IDEAL_TIP_SRC_WAND = 'Source: game (your ranged slot).'
+L.IDEAL_TIP_SRC = { game = 'Source: game (your class trainer).', sim = 'Source: sim (the WoWSims Forever talent trees and spell levels).',
+  guide = 'Source: guide (the Forever ability pages on warcraft.wiki.gg).',
+  list = "Source: ClassIntel's own spell list (levels from WoWSims Forever and the WoW Forever ability pages)." }
+L.PLAY_IDEAL_SHOW = 'Show the ideal rotation'
+L.PLAY_IDEAL_HIDE = 'Show my rotation'
+L.PLAY_IDEAL_TIP = 'The best steps at your level, with the spells and talents you could have now. Steps you cannot use yet are marked.'
+L.PLAY_IDEAL_HEAD = 'The ideal rotation at your level. Steps marked "not learned yet" need a spell or talent you do not have.'
+L.PLAY_NOT_LEARNED = '(not learned yet)'
+L.PLAY_NONE = 'No step fits yet: you do not know the spells for it.'
+L.PLAY_BIS = 'At level 60, BiSIntel shows the full rotation for your spec.'
+L.PLAY_BIS_BUTTON = 'Open BiSIntel'
+L.PLAY_BIS_TYPE = 'Type /bisintel to open it.'
+L.PLAY_TIP_SIM = 'This step is in the WoWSims level 60 list for your spec. The words are ours.'
+L.PLAY_TIP_GUIDE = 'A leveling change, from %s (%s). The words are ours.'
+L.PLAY_TIP_GUIDE_GROUP = 'Group advice, from %s (%s). The words are ours.'
+-- D-021: group advice no guide we use gives yet; said in the step's tooltip, not guessed
+L.PLAY_GAP_WARLOCK = 'Not covered: when to Fear in a group. No guide we use gives advice on it, so we say nothing rather than guess.'
+L.PLAY_RULE_OWNER = 'ClassIntel\'s own rule, set by its author, with Warcraft Tavern\'s advice on Fear and its warnings.'
+L.PLAY_INFERENCE = 'ClassIntel\'s own step: no guide we use says when to do this.'
+
 -- the Trainer section at the top of My kit (D-012 UX change), and its line on Home
 L.TRAINER_HEAD = 'TRAINER'
 L.TRAINER_READY = 'Ready now'
@@ -73,8 +147,17 @@ L.TRAINER_LEVEL = 'level %s'
 L.TRAINER_VISIT = 'Visit your class trainer once, and ClassIntel lists here what you can learn now and next.'
 L.TRAINER_NOTHING_READY = 'Nothing new to learn at your trainer right now.'
 L.TRAINER_NOTHING_SOON = 'Nothing more on your trainer\'s list.'
+L.TRAINER_NOTHING = 'Nothing new to learn now, and nothing more on the list.'
 L.TRAINER_CHANGED = 'Your talents changed since your last trainer visit. Visit your trainer again to see what you can learn now.'
 L.TRAINER_TIP_READY = 'Your class trainer teaches this now.'
+L.TRAINER_TIP_DATA = 'ClassIntel\'s spell list says your class trainer teaches this from level %s, and you don\'t know it yet.'
+L.TRAINER_VISIT_CHECK = 'From ClassIntel\'s spell list. Visit your class trainer once to check it and to see what comes next.'
+L.TRAINER_FROM = { quest = 'From a quest', book = 'From a book', other = 'Not from your trainer' }
+L.TRAINER_TIP_FROM = {
+  quest = 'You learn this from a quest from level %s, not from your class trainer.',
+  book = 'You learn this from a book from level %s, not from your class trainer.',
+  other = 'You learn this outside your class trainer, from level %s.',
+}
 L.TRAINER_TIP_SOON = 'Your class trainer teaches this at level %s.'
 L.HOME_TRAINER_ONE = '1 new spell waiting at your trainer'
 L.HOME_TRAINER_MANY = '%s new spells waiting at your trainer'
@@ -95,6 +178,7 @@ L.WELCOME_NONE = 'You have talent points to spend. Open your talents to choose w
 L.WELCOME_SPLIT = 'Your talent points are split evenly (%s), so you have no main spec yet.'
 L.WELCOME_UNREADABLE = 'ClassIntel cannot read your talents on this client.'
 L.WELCOME_START = 'Start here: what each of your abilities is for.'
+L.WELCOME_START_PLAY = 'Start here: what to do, in order, at your level.'
 L.WELCOME_UNSUPPORTED = 'ClassIntel supports %s for now. More classes come later.'
 L.WELCOME_UNSUPPORTED_KIT = 'You can still open My kit to see your abilities with the game\'s own text.'
 L.WELCOME_HINT = 'Open ClassIntel any time with /classintel.'
@@ -119,7 +203,10 @@ L.SOURCES = {
   game = 'game: read from the game itself, on your character.',
   guide = 'guide: our short summary of what the leveling guides say. The game\'s own text comes first.',
   sim = 'sim: from WoWSims, a tool that tests rotations at level 60. The game\'s own text comes first.',
+  list = "ClassIntel: ClassIntel's own spell list, until you visit your class trainer. After a visit, the trainer's own list is shown.",
+  own = "ClassIntel: ClassIntel's own step, where no guide we use says when to do it.",
 }
+L.SOURCE_SHORT = { list = 'ClassIntel', own = 'ClassIntel' }      -- D-041 fix 6: the row's source column; other sources show their key
 
 -- glossary words for every class (class words are in Data/<Class>.lua, `terms`)
 L.TERMS = {

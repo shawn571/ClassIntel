@@ -23,6 +23,7 @@ local D = {
   -- the specs are in Data/Specs.lua (every class)
   -- glossary words for this class only (Core/Glossary.lua puts them before the words for every class)
   terms = {
+    { 'Echo', 'With the Unsealed Wrath talent, each melee hit stores a copy of your Seal (an Echo, up to 3). Changing to a different Seal sets them all off at once.' },
     { 'Seal', 'A spell you keep on yourself. It adds something to your weapon hits. Only one Seal at a time.' },
     { 'Judge', 'Judgement: unleashes your Seal on an enemy for an instant effect. Your Seal stays on.' },
     { 'Judgement', 'Unleashes your Seal on an enemy for an instant effect. Your Seal stays on.' },

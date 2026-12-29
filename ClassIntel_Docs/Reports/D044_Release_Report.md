@@ -1,0 +1,69 @@
+# D-044 report: 1.0.0 release
+- **PR #4:** merged into main (merge commit in the "Main" line below).
+- **Release zip:** `ClassIntel_v1.0.0.zip`, built from main with `tools/build_package.py --release --check`; two builds give the same sha256.
+  - sha256 `b196dc6da1baa3ea89de3b740bc8073f1029fd667911d939b491df4f8cfb1e88`
+  - 48 files, ClassIntel only (no ClassIntelCheck, no probe names).
+  - `ClassIntel.toc`: `## Interface: 16001, 16002`, `## Version: 1.0.0` (ClassIntelCheck.toc matches, for test packages).
+- **Checks:** 480/480 Lua on 5.1 and 5.3; every Python suite; check_docs; both importer --check runs; release checks.
+- **Texts** (`ClassIntel_Docs/Release/`), none mentioning reload or restart:
+  - `CHANGELOG_1.0.0.md`: changes since 0.3.25.
+  - `CURSEFORGE_DESCRIPTION.md`: Release, with the Discord link.
+  - `DISCORD_1.0.0.md`: #classintel-releases and #announcements posts.
+- **Records:** D-044 in archive/Decisions.md with your words; 3 manual rulings; Session_Handoff (next: D-042, no code until you say go).
+- **Package block:**
+  - **Version:** 1.0.0 (ClassIntel)
+  - **Matches main?** Yes
+  - **Reload or restart:** `/reload`
+  - **Install:** upload the zip to CurseForge as Release
+  - **Rollback:** 0.3.25 (`aa696a9d…`)
+  - **File:** `ClassIntel_v1.0.0.zip`, sha256 above
+
+## File list
+- `ClassIntel/ClassIntel.toc`
+- `ClassIntel/Core/Boot.lua`
+- `ClassIntel/Core/Glossary.lua`
+- `ClassIntel/Core/Ideal.lua`
+- `ClassIntel/Core/Kit.lua`
+- `ClassIntel/Core/Play.lua`
+- `ClassIntel/Core/Situation.lua`
+- `ClassIntel/Core/Store.lua`
+- `ClassIntel/Core/Text.lua`
+- `ClassIntel/Core/Trainer.lua`
+- `ClassIntel/Data/BandSim.lua`
+- `ClassIntel/Data/Druid.lua`
+- `ClassIntel/Data/DruidPlay.lua`
+- `ClassIntel/Data/Hunter.lua`
+- `ClassIntel/Data/HunterPlay.lua`
+- `ClassIntel/Data/Learn.lua`
+- `ClassIntel/Data/Mage.lua`
+- `ClassIntel/Data/MagePlay.lua`
+- `ClassIntel/Data/Paladin.lua`
+- `ClassIntel/Data/PaladinPlay.lua`
+- `ClassIntel/Data/Priest.lua`
+- `ClassIntel/Data/PriestPlay.lua`
+- `ClassIntel/Data/Rogue.lua`
+- `ClassIntel/Data/RoguePlay.lua`
+- `ClassIntel/Data/Rotations.lua`
+- `ClassIntel/Data/Shaman.lua`
+- `ClassIntel/Data/ShamanPlay.lua`
+- `ClassIntel/Data/SituationSteps.lua`
+- `ClassIntel/Data/Specs.lua`
+- `ClassIntel/Data/StepTexts.lua`
+- `ClassIntel/Data/Warlock.lua`
+- `ClassIntel/Data/WarlockPlay.lua`
+- `ClassIntel/Data/Warrior.lua`
+- `ClassIntel/Data/WarriorPlay.lua`
+- `ClassIntel/Media/Icons.tga`
+- `ClassIntel/Media/Mark.tga`
+- `ClassIntel/Media/White8.tga`
+- `ClassIntel/Platform/Game.lua`
+- `ClassIntel/Platform/Platform.lua`
+- `ClassIntel/Platform/UI.lua`
+- `ClassIntel/README.txt`
+- `ClassIntel/UI/Home.lua`
+- `ClassIntel/UI/KitPage.lua`
+- `ClassIntel/UI/PlayPage.lua`
+- `ClassIntel/UI/Review.lua`
+- `ClassIntel/UI/Table.lua`
+- `ClassIntel/UI/Theme.lua`
+- `ClassIntel/UI/Window.lua`

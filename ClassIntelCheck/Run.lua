@@ -14,7 +14,8 @@ local ADDON, NS = ...
 --       talent IDs and the call results; never a character name, GUID, realm or account.
 --     * E-12 counts the events below while you play; E-14 counts blocked-action events that name ClassIntel or
 --       ClassIntelCheck and shows / hides a small frame of ours when combat starts and ends.
---   Commands: /cicheck (run now), /cicheck events (event counts), /cicheck help.
+--   Commands: /cicheck (run now, and save ClassIntel's page text, D-039), /cicheck review (the page text only),
+--   /cicheck events (event counts), /cicheck help.
 
 local C = NS.Checks
 assert(C, 'load order: Util.lua, Checks.lua, Run.lua')
@@ -39,7 +40,7 @@ function R.EventResults(now)
   local cause = {
     SPELLS_CHANGED = true,                                              -- the game sends it at every login
     LEARNED_SPELL_IN_SKILL_LINE = (now.spells or 0) > (base.spells or 0),
-    PLAYER_LEVEL_UP = (tonumber(now.level) or 0) > (tonumber(base.level) or 0),
+    PLAYER_LEVEL_UP = (NS.num(now.level) or 0) > (NS.num(base.level) or 0),
     PLAYER_EQUIPMENT_CHANGED = now.weapon ~= base.weapon,
     ACTIVE_PLAYER_SPECIALIZATION_CHANGED = false,                       -- Forever: one spec per class [inherited]
   }
@@ -67,7 +68,7 @@ local function snapshot(level, book, e05, e10)
   local spells = 0
   for _, e in ipairs(book and book.entries or {}) do if e.t == 1 or e.t == 'SPELL' then spells = spells + 1 end end
   local talents = 0
-  for _, v in pairs(e05 and e05.perGroup or {}) do talents = talents + (tonumber(v) or 0) end
+  for _, v in pairs(e05 and e05.perGroup or {}) do talents = talents + (NS.num(v) or 0) end
   local weapon = e10 and e10.slots and e10.slots[1] and e10.slots[1].item or 'none'
   return { level = level, spells = spells, talents = talents, weapon = weapon }
 end
@@ -103,6 +104,7 @@ function R.RunAll(reason)
   local e05 = safe('E05', C.E05, e04)
   safe('E06', C.E06, e04, e05)
   safe('E16', C.E16, e04)
+  safe('E18', C.E18, class)
   safe('E07', C.E07, book, level)
   local first
   for _, e in ipairs(book.entries or {}) do if type(e.id) == 'number' and not e.pas then first = e.id; break end end
@@ -119,12 +121,32 @@ function R.RunAll(reason)
   cb.status = (R.combat.blocked + R.combat.forbidden == 0) and (R.combat.starts > 0 and 'pass' or 'not yet (no combat seen)') or 'fail'
   res.E14 = cb
   safe('E15', C.E15, reason)
+  local Lv = NS.Leveling
+  if Lv then
+    safe('E19', Lv.E19)
+    -- the trainer's levels: this run's visit, else the latest saved run with one (E-15 services)
+    local tr, src = {}, res.E15 and res.E15.services
+    local d0 = NS.env.ClassIntelCheckDB
+    if not src and type(d0) == 'table' and type(d0.runs) == 'table' then
+      for i = #d0.runs, 1, -1 do
+        local e = d0.runs[i].results and d0.runs[i].results.E15
+        if e and type(e.services) == 'table' and #e.services > 0 then src = e.services; break end
+      end
+    end
+    for _, svc in ipairs(src or {}) do if svc.name and svc.level then tr[#tr + 1] = { n = svc.name, l = svc.level } end end
+    safe('E20', Lv.E20, class, tr)
+    safe('E21', Lv.E21)
+    safe('E22', Lv.E22)
+    safe('E23', Lv.E23, tr)
+  end
   local e17 = safe('E17', C.E17)
-  R.RecordStats(e17, class, raceFile, raceID, level, reason)
+  local okR, errR = pcall(R.RecordStats, e17, class, raceFile, raceID, level, reason)   -- D-032: never stops the run
+  if not okR and type(e17) == 'table' then e17.recordError = tostring(errR) end
   -- the visit's run: also when the list was still empty 1.5 s after TRAINER_SHOW (a TRAINER_UPDATE then fills it)
   if reason == 'trainer' or (res.E15.status ~= 'n/a' and res.E15.status ~= 'fail') then R.trainerRun = run end
   if reason == 'level up' then R.MarkLevelUpRun() end
   run.discover = C.Discover()
+  run.build = C.Build()                                -- D-033 (E-25): live 1.60.1 or the 1.60.2 PTR
   local d = db()
   table.insert(d.runs, run)
   while #d.runs > R.MAX_RUNS do table.remove(d.runs, 1) end
@@ -181,40 +203,131 @@ end
 
 --- One stats record per class, race, level and shapeshift form (D-009), outside the run history. A record in a
 --- form also saves how each stat differs from the record in no form at the same level (does a form change UnitStat?).
+--- D-032: the fields of an E-17 read that came back secret (a secret value, or the saved string 'secret').
+function R.SecretFields(rec)
+  local out = {}
+  local function chk(name, v)
+    if v == 'secret' or (v ~= nil and type(v) ~= 'table' and NS.isSecret(v)) then out[#out + 1] = name end
+  end
+  for _, k in ipairs(C.STATS) do
+    local st = type(rec.stats) == 'table' and rec.stats[k]
+    if st == 'secret' then out[#out + 1] = k
+    elseif type(st) == 'table' then for _, f in ipairs({ 'base', 'stat', 'pos', 'neg' }) do chk(k .. '.' .. f, st[f]) end end
+  end
+  chk('maxHealth', rec.maxHealth); chk('maxMana', rec.maxMana); chk('meleeCrit', rec.meleeCrit); chk('dodge', rec.dodge)
+  for k, v in pairs(type(rec.spellCrit) == 'table' and rec.spellCrit or {}) do chk('spellCrit.' .. k, v) end
+  for k, v in pairs(type(rec.armor) == 'table' and rec.armor or {}) do chk('armor.' .. k, v) end
+  table.sort(out)
+  return out
+end
+
+R.MAX_SECRET_LOG = 20
+
+--- Saves one stats record per class, race, level, spec, loadout and form (D-009 point 6, D-011 probe c). A record in a
+--- form also saves how each stat differs from the record in no form at the same level (does a form change UnitStat?).
+--- D-032: a read with secret stats is marked (statsSecret, secretFields) and never used as the no-form base; it never
+--- replaces a plain record, and the next plain read replaces it. Each secret read is logged (E-24: when, in combat?).
 function R.RecordStats(e17, class, race, raceID, level, reason)
   if type(e17) ~= 'table' or e17.status ~= 'pass' then return nil end
   local d = db()
   if type(d.stats) ~= 'table' then d.stats = {} end
-  -- keyed by loadout too (D-011: a dual-spec switch changed melee crit 19.4 -> 25.4 under the same "form")
   local lo = e17.loadout or {}
+  -- D-033: a reading with no gear gets its own record, so a geared reading never overwrites it (and the reverse)
+  local gearTag = (type(e17.gear) == 'table' and e17.gear.noGear == true) and 'none' or 'worn'
   local function keyFor(form)
     return table.concat({ tostring(class), tostring(race), tostring(level), 'spec ' .. tostring(lo.spec or 'none'),
-      'cfg' .. tostring(lo.configID or 'none'), 'form' .. tostring(form) }, ':')
+      'cfg' .. tostring(lo.configID or 'none'), 'form' .. tostring(form), 'gear' .. gearTag }, ':')
   end
   local key = keyFor(e17.form or 0)
   local rec = { class = class, race = race, raceID = raceID, level = level, form = e17.form, formSpell = e17.formSpell,
     formName = e17.formName, spec = lo.spec, configID = lo.configID, points = lo.points, stats = e17.stats,
     maxHealth = e17.maxHealth, maxMana = e17.maxMana, meleeCrit = e17.meleeCrit, spellCrit = e17.spellCrit,
-    dodge = e17.dodge, reason = reason, v = NS.VERSION }
+    dodge = e17.dodge, armor = e17.armor, gear = e17.gear, reason = reason, v = NS.VERSION, buffs = e17.buffs }
+  -- D-033: readings with a health, Stamina or world buff on are marked, so a fit can strip them or leave them out
+  if type(e17.buffs) == 'table' then
+    rec.buffed = (e17.buffs.health or 0) > 0 or (e17.buffs.world or 0) > 0
+  end
+  local secret = R.SecretFields(rec)
+  local inCombat = NS.plain(NS.val('InCombatLockdown'))
+  if #secret > 0 then
+    rec.statsSecret, rec.secretFields, rec.inCombat = true, secret, inCombat
+    if type(d.statsSecretLog) ~= 'table' then d.statsSecretLog = {} end
+    local log = d.statsSecretLog
+    log[#log + 1] = { reason = reason, inCombat = inCombat, form = e17.form, formName = e17.formName, level = level,
+      fields = #secret, first = secret[1], v = NS.VERSION }
+    while #log > R.MAX_SECRET_LOG do table.remove(log, 1) end
+  end
   if (e17.form or 0) ~= 0 then
-    local base = d.stats[keyFor(0)]
-    if base and type(base.stats) == 'table' then
+    local base = d.stats[keyFor(0)] or d.stats[(keyFor(0):gsub(':gear%a+$', ''))]
+    local baseSecret = base and (base.statsSecret or #R.SecretFields(base) > 0)
+    if base and type(base.stats) == 'table' and not baseSecret then
       rec.vsNoForm = {}
       for _, k in ipairs(C.STATS) do
-        local a, b = rec.stats[k], base.stats[k]
+        local a, b = rec.stats and rec.stats[k], base.stats[k]
         if type(a) == 'table' and type(b) == 'table' then
-          rec.vsNoForm[k] = { base = (a.base or 0) - (b.base or 0), stat = (a.stat or 0) - (b.stat or 0) }
-        end
+          rec.vsNoForm[k] = { base = NS.diff(a.base, b.base), stat = NS.diff(a.stat, b.stat) }
+        elseif a == 'secret' or b == 'secret' then rec.vsNoForm[k] = 'secret' end
       end
+    elseif baseSecret then rec.vsNoForm = 'secret: the no-form record has secret stats; a plain read will replace it'
     else rec.vsNoForm = 'no record in no form at this level and loadout yet' end
   end
-  if d.stats[key] == nil then
+  -- D-033: a record under the old key (before the gear tag) is replaced like one under the new key: a secret one goes
+  -- when this read is plain; a plain one stays as it is, under its old key
+  local legacy = d.stats[keyFor(e17.form or 0):gsub(':gear%a+$', '')]
+  if legacy and #secret == 0 and (legacy.statsSecret or #R.SecretFields(legacy) > 0) then
+    d.stats[keyFor(e17.form or 0):gsub(':gear%a+$', '')] = nil
+  end
+  local old = d.stats[key]
+  if old == nil then
     local n = 0
     for _ in pairs(d.stats) do n = n + 1 end
     if n >= R.MAX_STATS then d.statsFull = true; return nil end
+  elseif #secret > 0 and not (old.statsSecret or #R.SecretFields(old) > 0) then
+    return key, old                                    -- a secret read never replaces a plain record
   end
   d.stats[key] = rec
   return key, rec
+end
+
+--- D-033 (E-25): after the player's Sunder Armor or Expose Armor, the debuffs the player put on the target (name and
+--- spell ID), half a second later. 1.60.2's PTR files say both now apply one effect, "Sundered Armor" (datamined, not
+--- confirmed). One entry per spell and debuff seen, at most R.MAX_ARMOR. No names of the target, never a GUID.
+R.ARMOR_SPELLS = { [7386] = 'Sunder Armor', [7405] = 'Sunder Armor', [8380] = 'Sunder Armor', [11596] = 'Sunder Armor',
+  [11597] = 'Sunder Armor', [8647] = 'Expose Armor', [8649] = 'Expose Armor', [8650] = 'Expose Armor', [11197] = 'Expose Armor',
+  [11198] = 'Expose Armor' }
+R.MAX_ARMOR = 20
+function R.ArmorCast(spellID)
+  spellID = NS.num(spellID)
+  local cast = spellID and R.ARMOR_SPELLS[spellID]
+  if not cast then return end
+  local function go()
+    local d = db()
+    if type(d.armorDebuffs) ~= 'table' then d.armorDebuffs = { seen = {}, casts = 0 } end
+    local a = d.armorDebuffs
+    a.casts = a.casts + 1
+    for i = 1, 16 do
+      local ok, au = NS.callIn('C_UnitAuras', 'GetAuraDataByIndex', 'target', i, 'HARMFUL|PLAYER')
+      local name, id, stacks
+      if ok and type(au) == 'table' then name, id, stacks = NS.plain(au.name), NS.num(au.spellId), NS.num(au.applications)
+      elseif type(NS.env.UnitDebuff) == 'function' then
+        local r = { NS.call('UnitDebuff', 'target', i, 'PLAYER') }
+        if r[1] then name, stacks, id = NS.plain(r[2]), NS.num(r[4]), NS.num(r[11]) end
+      end
+      if name == nil then break end
+      local key = cast .. '>' .. tostring(name)
+      local e = a.seen[key]
+      if not e then
+        local n = 0
+        for _ in pairs(a.seen) do n = n + 1 end
+        if n >= R.MAX_ARMOR then a.full = true; return end
+        e = { cast = cast, castID = spellID, debuff = type(name) == 'string' and name or 'secret', id = id, times = 0 }
+        a.seen[key] = e
+      end
+      e.times = e.times + 1; e.maxStacks = math.max(e.maxStacks or 0, stacks or 0); e.v = NS.VERSION
+    end
+  end
+  local ok = NS.callIn('C_Timer', 'After', 0.5, go)
+  if not ok then go() end
 end
 
 --- PLAYER_TARGET_CHANGED: one record per mob kind (level, classification, max health), at most R.MAX_MOBS.
@@ -255,7 +368,8 @@ end
 function R.RecordTarget()
   local d = db()
   if type(d.mobs) ~= 'table' then d.mobs = {} end
-  if type(d.mobLog) ~= 'table' then d.mobLog = newLog() end
+  -- D-013 nit 1: a log from another version starts again, so an old lastError never sits beside errors = 0
+  if type(d.mobLog) ~= 'table' or d.mobLog.version ~= NS.VERSION then d.mobLog = newLog(); d.mobLog.version = NS.VERSION end
   local log = d.mobLog
   for k, v in pairs(newLog()) do if type(log[k]) ~= 'number' then log[k] = v end end
   log.events = log.events + 1
@@ -264,6 +378,7 @@ function R.RecordTarget()
   if not ok then
     log.errors = log.errors + 1
     log.lastError = tostring(NS.plain(t))
+    log.lastErrorVersion = NS.VERSION
     return nil
   end
   return t
@@ -354,7 +469,7 @@ local function later(sec, reason, event)
 end
 R.Later = later
 
-function R.OnEvent(_, event, a1, a2)
+function R.OnEvent(_, event, a1, a2, a3)      -- a2 of UNIT_SPELLCAST_SUCCEEDED is a cast GUID: never saved
   if R.counts[event] ~= nil then R.counts[event] = R.counts[event] + 1 end
   if event == 'PLAYER_LOGIN' then later(5, 'login', event)
   elseif event == 'PLAYER_LEVEL_UP' then later(3, 'level up', event)
@@ -372,6 +487,7 @@ function R.OnEvent(_, event, a1, a2)
     end
   elseif event == 'PLAYER_TARGET_CHANGED' then
     pcall(R.RecordTarget)                     -- counts its own errors (D-012)
+    if NS.Leveling then pcall(NS.Leveling.RecordSituation, 'target') end   -- E-21 (D-020)
   elseif event == 'UPDATE_SHAPESHIFT_FORM' then
     if R.loggedIn then pcall(R.FormChanged) end
   elseif event == 'GET_ITEM_INFO_RECEIVED' then
@@ -386,20 +502,62 @@ function R.OnEvent(_, event, a1, a2)
   elseif event == 'PLAYER_REGEN_ENABLED' then
     R.combat.ends = R.combat.ends + 1
     local lock = NS.val('InCombatLockdown'); R.combat.lockdownAtEnd = lock
+  elseif event == 'PLAYER_DEAD' then
+    if NS.Leveling then NS.Leveling.Safe('Died') end
+  elseif event == 'UNIT_HEALTH' or event == 'UNIT_POWER_UPDATE' then
+    if a1 == 'player' and NS.Leveling then NS.Leveling.Safe('Changed') end
   end
-  if event == 'PLAYER_LOGIN' then R.loggedIn = true end
+  -- E-19: the leveling log (Leveling.lua) times each fight and the rest after it
+  if NS.Leveling and R.loggedIn then
+    if event == 'PLAYER_REGEN_DISABLED' then NS.Leveling.Safe('FightStart')
+    elseif event == 'PLAYER_REGEN_ENABLED' then NS.Leveling.Safe('FightEnd')
+    elseif event == 'UNIT_SPELLCAST_SUCCEEDED' and a1 == 'player' then NS.Leveling.Safe('Cast', a3) end
+  end
+  if event == 'UNIT_SPELLCAST_SUCCEEDED' and a1 == 'player' and R.loggedIn then pcall(R.ArmorCast, a3)
+  end
+  if event == 'PLAYER_LOGIN' then
+    R.loggedIn = true
+    if NS.Leveling then pcall(NS.Leveling.StartMoveTicker) end   -- E-23 (D-028)
+  end
+  -- E-19 (D-026): the talent build is read here, out of combat, never at a fight's start or end
+  if NS.Leveling and (event == 'PLAYER_LOGIN' or R.TALENT_EVENTS[event] or event == 'PLAYER_LEVEL_UP') then
+    if not NS.plain(NS.val('InCombatLockdown')) then pcall(NS.Leveling.ReadBuild) end
+  end
+end
+
+--- D-039: the text review. ClassIntel's pages as the player sees them, saved per class (account-wide file, one
+--- entry per class, the newest wins): review[CLASS] = { version, race, level, spec, when, pages = { key = lines } }.
+--- No names or GUIDs. Out of combat only; in combat, or without ClassIntel, it says why and saves nothing.
+function R.Review()
+  local env = NS.env
+  local f = env.ClassIntelReview
+  if type(f) ~= 'function' then NS.print('review: ClassIntel is not loaded, so no page text was saved'); return false end
+  local ok, v, why = pcall(f)
+  if not ok then NS.print('review: failed: ' .. tostring(v)); return false end
+  if not v then NS.print('review: not saved (' .. tostring(why) .. ')'); return false end
+  if type(env.ClassIntelCheckDB) ~= 'table' then env.ClassIntelCheckDB = { version = 1, runs = {} } end
+  local d = env.ClassIntelCheckDB
+  d.review = type(d.review) == 'table' and d.review or {}
+  local okT, t = pcall(env.time)
+  v.when = okT and t or nil
+  local n = 0
+  for _, lines in pairs(v.pages or {}) do n = n + #lines end
+  d.review[tostring(v.class)] = v
+  NS.print(string.format('review: %d lines of page text saved for this class', n))
+  return true
 end
 
 function R.Command(msg)
   local cmd = string.lower(tostring(msg or '')):match('^%s*(%S*)') or ''
-  if cmd == '' or cmd == 'run' then R.RunAll('command'); return 'run' end
+  if cmd == '' or cmd == 'run' then R.RunAll('command'); R.Review(); return 'run' end
+  if cmd == 'review' then R.Review(); return 'review' end
   if cmd == 'events' then
     for _, e in ipairs(R.EVENTS) do NS.print(e .. ': ' .. tostring(R.counts[e] or 0)) end
     NS.print(string.format('combat: %d starts, %d ends, %d blocked, %d forbidden', R.combat.starts, R.combat.ends,
       R.combat.blocked, R.combat.forbidden))
     return 'events'
   end
-  NS.print('/cicheck - run the checks now and save them; /cicheck events - the event counts so far')
+  NS.print('/cicheck - run the checks now and save them, with ClassIntel\'s page text; /cicheck review - the page text only; /cicheck events - the event counts so far')
   return 'help'
 end
 
@@ -410,7 +568,7 @@ function R.Start()
   R.frame = f
   for _, e in ipairs(R.EVENTS) do R.counts[e] = 0; pcall(f.RegisterEvent, f, e) end
   for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'TRAINER_SHOW', 'TRAINER_UPDATE', 'TRAINER_CLOSED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED',
-    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM' }) do
+    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM', 'PLAYER_DEAD', 'UNIT_HEALTH', 'UNIT_POWER_UPDATE', 'UNIT_SPELLCAST_SUCCEEDED' }) do
     pcall(f.RegisterEvent, f, e)
   end
   pcall(f.SetScript, f, 'OnEvent', R.OnEvent)
