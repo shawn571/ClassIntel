@@ -1004,3 +1004,15 @@ Fix as 0.3.28, each with a regression test, and audit for the same pattern:
 Build 0.3.28 and report. I'll re-check Druid and Warlock in game, then approve the PR #4 merge for 1.0.0."
 
 Claude, within: fix 1: the page level (32) was the only override in all nine classes; the generator now keeps the game's spell row and prints disagreements. Fix 6: no Forever data has the effect (leaving a form has no spell row; WoWSims Forever has none), so the clause is dropped. The fix 4 audit removed five more repeats (Protection Warrior Thunder Clap in trash, Frost Mage Blizzard, Priest Shield + Pain, Shaman Searing/Earthbind, Shaman Fire Nova) and kept the form-heal step off Restoration.
+
+## D-044 (2026-12-29): merge PR #4 and cut 1.0.0
+
+The user's words: "Approved: merge PR #4 into main and cut 1.0.0 from main.
+Basis: 0.3.28 is installed on live and PTR and played on live with no ClassIntel errors; all six D-043 fixes are covered by tests and deliberate breaks. The Druid/Warlock /cicheck review moves to after release; anything it finds ships as 1.0.1.
+For 1.0.0:
+- Release zip built from main, with sha256, file list and the version in both TOCs.
+- CHANGELOG for 1.0.0 (changes since 0.3.25 beta), player-facing, no reload/restart wording.
+- CURSEFORGE_DESCRIPTION updated from Beta to Release: features, how to use, known issues only; keep the Forever Intel Discord link.
+- DISCORD_1.0.0.md with a #classintel-releases post and an #announcements post.
+- Handoff updated: 1.0.0 released; next up is D-042 pet skills (plan approved, no code until I say go).
+Report in one line pointing to the report file."

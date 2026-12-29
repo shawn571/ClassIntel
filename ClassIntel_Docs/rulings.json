@@ -510,6 +510,24 @@
    "ruling": "No \"leaving a form clears slows\" claim: no Forever data for it",
    "kind": "test",
    "test": "Tests/test_ideal.lua#no \"clears slows\" claim"
+  },
+  {
+   "id": "D-044",
+   "ruling": "Merge PR #4 into main and cut 1.0.0 from main (release zip built from main)",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-044",
+   "ruling": "The Druid/Warlock /cicheck review of 0.3.28 moves to after 1.0.0; anything it finds ships as 1.0.1",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-044",
+   "ruling": "D-042 pet skills: no code until the owner says go",
+   "kind": "manual",
+   "test": "manual"
   }
  ]
 }
