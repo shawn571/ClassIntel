@@ -552,6 +552,78 @@
    "ruling": "D-042 pet skills: no code until the owner says go; its plan answers whether the pet page serves demons",
    "kind": "manual",
    "test": "manual"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Every situation tab has a step of its own at each level, or a stated reason",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#tough, several, trash and boss each show a step Questing does not, unless REASONS says why"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Shaman Chain Lightning: Clearcasting only when questing or on a tough enemy; whenever ready with several enemies and in dungeons",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Shaman Chain Lightning: Clearcasting only alone, whenever ready with several enemies and in dungeons"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Mage Several enemies: no Ice Block; Frost Nova, then Arcane Explosion",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Mage Several enemies: no Ice Block; Frost Nova, then Arcane Explosion"
+  },
+  {
+   "id": "D-046",
+   "ruling": "No steps without a guide: Paladin group blessings, Judgement of Wisdom, Cower, Frostfire Bolt",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#left out: group blessings, Judgement of Wisdom, Cower, Frostfire Bolt"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Demon-spell steps show only when that demon is known (D-045 tags)",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#a known Spell Lock with no Felhunter, or Torment with no Voidwalker, shows no step"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Hunter: Growl off in dungeons; Immolation Trap for every spec; Aspect of the Beast left out; a Survival melee branch",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Hunter: Growl off in a dungeon; Immolation Trap for every spec, then Explosive Trap; Survival melee"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Warrior: Victory Rush; Slam from Forever's spell data (no swing-timer text); Recklessness without the Death Wish talent",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Warrior: Slam by the Forever spell data; Recklessness without the Death Wish talent"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Druid Feral opens in Bear Form below 20",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#1: Feral at 10-19 opens the Bear Form steps (Cat Form comes at 20)"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Priest: one Fade step",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Priest: one Fade step"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Warlock: no damage over time on Dungeon trash; Torment off in a group",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Warlock: no damage over time on Dungeon trash; Torment off; demon steps only with that demon"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Rogue dungeon steps are tactics (Sap and group basics free), so they never push out the rotation",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#3: Rogue dungeon steps no longer push out the builder or Evasion"
+  },
+  {
+   "id": "D-046",
+   "ruling": "1.0.2 merges into main only on the owner's word",
+   "kind": "manual",
+   "test": "manual"
   }
  ]
 }

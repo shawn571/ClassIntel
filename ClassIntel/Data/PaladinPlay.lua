@@ -45,6 +45,11 @@ local TOUGH = guide('tavern', { 'Divine Protection' }, 'Tough fight: when your h
 local HOJ = guide('tavern', { 'Hammer of Justice' }, 'Tough fight: Hammer of Justice to stun the enemy, then Judgement while it is stunned: with Seal of Command on, that Judgement hits twice as hard.', { 'tough' })
 HOJ.alts = { 'Tough fight: Hammer of Justice stuns the enemy, which gives you time to heal.' }
 local WATER = guide('tavern', nil, 'Carry water. Between fights, sit and drink when your mana runs low.')
+-- D-046: group basics for Retribution (a ClassIntel inference; free, not one of the 7 steps). No spell gate, so the
+-- one Consecration threshold (Warcraft Tavern, 4 or more) stays its own step's.
+local GROUP = { text = 'In a dungeon: let the tank pull and hit first. Consecration only once the tank has the pack, and never near a crowd-controlled enemy.',
+  source = 'own', noteKey = 'PLAY_INFERENCE', sits = { 'trash', 'boss' }, free = true,
+  alts = { 'In a dungeon: let the tank pull and hit first, and never hit a crowd-controlled enemy.' } }
 
 CI.Data.PLAY.PALADIN = {
   GUIDES = {
@@ -63,7 +68,7 @@ CI.Data.PLAY.PALADIN = {
     retribution = {
       steps = {
         guide('tavern', { 'Retribution Aura', 'Blessing of Might' }, 'Before you pull: Blessing of Might on yourself (and Retribution Aura, once you have it).'),
-        TOUGH, HOJ,
+        GROUP, TOUGH, HOJ,
         sim({ 'Seal of Command' }, 'Swap Seals: Seal of Command until 3 Echoes, then Seal of Righteousness (if Judgement is not ready by your next swing). After 1 Echo, back to Command.', nil, { uw = true }),
         sim({ 'Seal of Command' }, 'Keep Seal of Command on.', nil, { soc = true }),
         sim({ 'Seal of Righteousness' }, 'Keep Seal of Righteousness on.', nil, { base = true }),
@@ -118,7 +123,7 @@ CI.Data.PLAY.PALADIN = {
         guide('method', { 'Seal of Righteousness' }, 'Alone, you fight in melee: keep Seal of Righteousness on.', 'solo'),
         guide('tavern', { 'Judgement' }, 'Judgement whenever it is ready. Your Seal stays on.', 'solo'),
         guide('tavern', { 'Holy Strike' }, 'Holy Strike whenever it is ready.', 'solo'),
-        TOUGH,
+        TOUGH, HOJ,   -- D-046: Holy had no Hammer of Justice step (Protection and Retribution do)
         sim({ 'Oath of Light' }, 'Healing a group: put Oath of Light on before the fight.', 'group'),
         sim({ 'Holy Shock' }, 'Holy Shock whenever it is ready (with Light\'s Vigil first, if you have it).', 'group'),
         sim({ 'Divine Favor' }, 'Divine Favor, then Holy Light, for one very big heal.', 'group'),

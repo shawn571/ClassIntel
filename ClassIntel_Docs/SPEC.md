@@ -45,6 +45,8 @@ Owner requirements. Test id = `Tests/<file>#<text in it>`; checked by `tools/che
 | N-12 | A step's text names only spells the player has (a short form, else hidden); no wand: wand steps left out; a shown spell is never "left out" | `Tests/test_ideal.lua#fix 1, every class and spec at 60: take away any one spell` |
 | N-13 | Druid with tanking talents: Dungeon trash and boss open in Bear Form | `Tests/test_ideal.lua#opens the dungeon situations in Bear Form` |
 | N-14 | Situation steps: only in their approved situations, at most 3, risks said, labelled guide, the owner's rule or ClassIntel's own | `Tests/test_ideal.lua#each step keeps exactly its approved situations and its spell gate` |
+| N-15 | Each situation tab shows a step Questing doesn't, at every level 10-60, or a stated reason; tactics and free steps are never pushed out by the 7-step limit | `Tests/test_dump.lua#tough, several, trash and boss each show a step Questing does not, unless REASONS says why` |
+| N-16 | A step can end once a better spell is known (`notKnown`); a demon's spell counts only once that demon is known | `Tests/test_dump.lua#a known Spell Lock with no Felhunter, or Torment with no Voidwalker, shows no step` |
 | N-16 | A Warlock's demon spells sit under a heading per demon with where to get them, never in the Warlock's own trainer lists | `Tests/test_kit.lua#rows say where to get each spell` |
 | N-15 | Learn levels: the game's spell rows only; names in other forms and procs gate a step; no spell leads two steps | `Tests/test_ideal.lua#no spell leads two shown steps` |
 | N-11 | At 60 with BiSIntel: only an "Open BiSIntel" button; own list only when it is missing | `Tests/test_play.lua#BiSIntel` |

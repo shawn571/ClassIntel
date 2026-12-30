@@ -77,7 +77,7 @@ local CASES = {
   { class = 'PALADIN', key = 'retribution', talent = 'Seal of Command', also = { 'Unsealed Wrath' } },
   { class = 'WARRIOR', key = 'arms', talent = 'Improved Slam' },
   { class = 'ROGUE', key = 'assassination', talent = 'Blood Splatter', also = { 'Mutilate' } },
-  { class = 'DRUID', key = 'feral', talent = 'Shredding Attacks' },
+  { class = 'DRUID', key = 'feral', talent = 'Shredding Attacks', book = { 'Cat Form' } },   -- D-046: Cat Form opens the Cat steps
   { class = 'DRUID', key = 'balance', talent = 'Eclipse' },
   { class = 'MAGE', key = 'arcane', talent = 'Arcane Blast', also = { 'Missile Barrage', 'Wand Specialization' } },
   { class = 'MAGE', key = 'fire', talent = 'Heating Up', also = { 'Improved Scorch' } },
@@ -100,7 +100,9 @@ T.describe('D-019: the ideal rotation for the level', function()
     local tal = LEARN[c.class].talents[c.talent]
     local opens = BASE.Ideal.TierLevel(tal.tier)
     T.it(c.class .. ' ' .. c.key .. ' at 15 without ' .. c.talent .. ': the note, the fallback steps and the level', function()
-      local W, CI = char(c.class, c.key, 15, {}, { c.talent }, minus(allSpells(c.class, c.key), { c.talent }))
+      local book = minus(allSpells(c.class, c.key), { c.talent })
+      for _, n in ipairs(c.book or {}) do book[#book + 1] = n end
+      local W, CI = char(c.class, c.key, 15, {}, { c.talent }, book)
       local PP = play(W, CI)
       T.eq(PP.view.variant, 'base')
       T.truthy(PP.idealBox.shown, 'no note')
@@ -111,7 +113,9 @@ T.describe('D-019: the ideal rotation for the level', function()
     T.it(c.class .. ' ' .. c.key .. ' at 60 with everything: no note', function()
       local bought = { c.talent }
       for _, n in ipairs(c.also or {}) do bought[#bought + 1] = n end
-      local W, CI = char(c.class, c.key, 60, bought, {}, allSpells(c.class, c.key), 30)
+      local book = allSpells(c.class, c.key)
+      for _, n in ipairs(c.book or {}) do book[#book + 1] = n end
+      local W, CI = char(c.class, c.key, 60, bought, {}, book, 30)
       local PP = play(W, CI)
       T.eq(#PP.view.items, 0, PP.ideal.text)
       T.falsy(PP.idealBox.shown)
@@ -321,7 +325,8 @@ T.describe('M3 part 8: Priest (D-014, D-019, D-021, D-022, D-023)', function()
     T.truthy(has(steps(CI), 'Shadow Word: Pain on the enemy'))
     W, CI = char('PRIEST', 'discipline', 10, {}, {}, SH, 1)
     play(W, CI)
-    T.truthy(has(steps(CI), 'Shadow Word: Pain on the enemy.'), 'Discipline keeps the guides\' step too')
+    -- D-046: the text adds Icy Veins' 9 second rule; the step is still the guides' one
+    T.truthy(has(steps(CI), 'Shadow Word: Pain on the enemy, unless it will die within 9 seconds.'), 'Discipline keeps the guides\' step too')
   end)
   T.it('a Priest with no wand gets the "get one" note', function()
     local W, CI = session({ class = 'PRIEST', classLoc = 'Priest', level = 12, groups = groups('PRIEST'), talents = false,
@@ -546,7 +551,8 @@ T.describe('D-041: the 0.3.26 text review fixes', function()
     local all = {}
     for _, sit in ipairs({ 'quest', 'tough', 'multi', 'trash', 'boss' }) do for _, x in ipairs(sitSteps(CI, sit)) do all[#all + 1] = x end end
     T.falsy(has(all, 'Cheap Shot')); T.falsy(has(all, 'Vanish'))
-    T.truthy(has(all, 'Tough fight: Gouge to stop a dangerous enemy for a moment.'), table.concat(all, ' | '))
+    -- D-046 changed the wording (Icy Veins Forever, read by the owner: damage breaks Gouge)
+    T.truthy(has(all, 'Tough fight: Gouge to stop a dangerous enemy for a moment (damage breaks it).'), table.concat(all, ' | '))
   end)
   T.it('fix 1, the owner\'s Mage 13: Frost Nova without Ice Lance says only Frost Nova', function()
     local W, CI = char('MAGE', 'frost', 13, {}, {}, { 'Frostbolt', 'Fireball', 'Frost Nova', 'Fire Blast', 'Arcane Missiles', 'Frost Armor' }, 3)
@@ -564,7 +570,13 @@ T.describe('D-041: the 0.3.26 text review fixes', function()
         local m = CI.Kit.Current()
         for _, drop in ipairs(full) do
           local m2 = { player = m.player, spec = m.spec, abilities = {} }
-          for _, a in ipairs(m.abilities) do if a.name ~= drop then m2.abilities[#m2.abilities + 1] = a end end
+          -- D-046 ruling: a demon's spell goes with its demon, so taking it away takes the demon's summons away too
+          local gone = { [drop] = true }
+          local LD = LEARN[class]
+          if LD.demon and LD.demon[drop] then
+            for _, dm in ipairs(LD.demons) do if dm.key == LD.demon[drop] then for _, sm in ipairs(dm.summon) do gone[sm] = true end end end
+          end
+          for _, a in ipairs(m.abilities) do if not gone[a.name] then m2.abilities[#m2.abilities + 1] = a end end
           for _, sit in ipairs(Si.KEYS) do
             Si.Choose(sit)
             local out = Pl.Build(m2)
@@ -677,7 +689,21 @@ T.describe('D-041: situation steps (Data/SituationSteps.lua, owner-approved audi
         local lv = need and math.max(BASE.Ideal.LearnLevel(class, need) or 1, 10) or 30
         local book = allSpells(class, key)
         local isTalent = need and LEARN[class].talents[need]
-        local W, CI = char(class, key, math.min(60, lv + 2), isTalent and { need } or {}, {}, book, 20)
+        -- D-046: feral_bear is Feral's Bear Form steps: a Feral character with the Bear Form button on
+        local spec, mode = key, nil
+        if key == 'feral_bear' then spec, mode = 'feral', 'bear'; book[#book + 1] = 'Bear Form' end
+        if st.notKnown then book = minus(book, { st.notKnown }) end   -- D-046: a step only until that spell
+        -- D-046: the character also has every spell the step's text names (Greater Heal for Inner Focus)
+        for _, n in ipairs(BASE.Play.Named(class, st.text)) do if n ~= st.notKnown then book[#book + 1] = n end end
+        -- a demon's spell comes with its demon (D-045 tags): the character can summon it
+        local LD = LEARN[class]
+        for _, n in ipairs(st.spells or {}) do
+          if LD.demon and LD.demon[n] then
+            for _, dm in ipairs(LD.demons) do if dm.key == LD.demon[n] then book[#book + 1] = dm.summon[1] end end
+          end
+        end
+        local W, CI = char(class, spec, math.min(60, lv + 2), isTalent and { need } or {}, {}, book, 20)
+        CI.Play.mode = mode
         local on = {}
         for _, s in ipairs(st.sits) do on[s] = true end
         local anywhere = false
@@ -693,7 +719,15 @@ T.describe('D-041: situation steps (Data/SituationSteps.lua, owner-approved audi
         T.truthy(anywhere, class .. ' ' .. key .. ': never shown: ' .. st.text)
         if need and not isTalent and (BASE.Ideal.LearnLevel(class, need) or 0) > 1 then
           local book2 = minus(book, st.spells)
-          local W2, CI2 = char(class, key, 60, {}, {}, book2, 20)
+          -- D-046 ruling: a demon's spell goes with its demon (D-045 tags), so the demon goes too
+          local LD2 = LEARN[class]
+          for _, n in ipairs(st.spells) do
+            if LD2.demon and LD2.demon[n] then
+              for _, dm in ipairs(LD2.demons) do if dm.key == LD2.demon[n] then book2 = minus(book2, dm.summon) end end
+            end
+          end
+          local W2, CI2 = char(class, spec, 60, {}, {}, book2, 20)
+          CI2.Play.mode = mode
           for _, sit in ipairs(st.sits) do
             for _, t in ipairs(texts(build(CI2, sit))) do T.falsy(t == st.text, class .. ' without ' .. need .. ': ' .. t) end
           end
@@ -793,30 +827,69 @@ T.describe('D-041: the approved situations of each new step (known answers from 
   local WANT = {
     WARLOCK = { ['Fear'] = 'tough', ['Create Healthstone'] = 'tough multi', ['Drain Life'] = 'tough',
       ['Summon Voidwalker'] = 'multi', ['Howl of Terror'] = 'multi', ['Create Soulstone'] = 'trash boss',
-      ['Curse of the Elements'] = 'boss' },
-    PRIEST = { ['Psychic Scream'] = 'multi', ['Renew'] = 'tough' },   -- D-043: the Shield + Pain step went (a repeat)
-    MAGE = { ['Polymorph'] = 'multi', ['Blink'] = 'tough', ['Ice Block'] = 'tough multi', ['Blizzard'] = 'multi',
-      ['Arcane Explosion'] = 'trash', ['Mage Armor'] = 'boss' },
-    WARRIOR = { ['Hamstring'] = 'tough', ['(none)'] = 'tough', ['Retaliation'] = 'multi' },
-    PALADIN = { ['Lay on Hands'] = 'tough', ['Seal of Justice'] = 'trash' },
+      ['Curse of the Elements'] = 'boss',
+      -- D-046 (owner-approved; Icy Veins Affliction read by the owner)
+      ['Torment'] = 'trash boss', ['Spell Lock'] = 'trash boss', ['Seduction'] = 'trash' },
+    PRIEST = { ['Psychic Scream'] = 'multi', ['Renew'] = 'tough',
+      -- D-046: one Fade step (owner ruling), dispels, the tank's Shield, Inner Focus, Vampiric Embrace
+      ['Fade'] = 'trash boss', ['Dispel Magic'] = 'trash', ['Power Word: Shield'] = 'boss', ['Inner Focus'] = 'boss',
+      ['Vampiric Embrace'] = 'boss' },   -- D-043: the Shield + Pain step went (a repeat)
+    -- D-046: Ice Block off Several enemies (owner ruling); a list where two rows share a first spell (one per row)
+    MAGE = { ['Polymorph'] = { 'multi', 'trash' }, ['Blink'] = 'tough', ['Ice Block'] = 'tough', ['Blizzard'] = 'multi',
+      ['Arcane Explosion'] = { 'trash', 'multi' }, ['Mage Armor'] = 'boss', ['Counterspell'] = 'tough',
+      ['Conjure Mana Agate'] = 'tough boss', ['Remove Lesser Curse'] = 'trash boss' },
+    WARRIOR = { ['Hamstring'] = 'tough', ['(none)'] = 'tough', ['Retaliation'] = 'multi',
+      -- D-046 (owner-approved audit rows and the owner's Icy Veins facts)
+      ['Victory Rush'] = 'quest tough multi', ['Thunder Clap'] = 'multi', ['Pummel'] = 'boss', ['Shield Bash'] = 'trash boss',
+      ['Challenging Shout'] = 'trash', ['Taunt'] = 'boss' },
+    PALADIN = { ['Lay on Hands'] = 'tough', ['Seal of Justice'] = 'trash',
+      -- D-046 (owner-approved audit rows)
+      ['Hammer of Justice'] = 'multi', ['Retribution Aura'] = 'multi', ['Consecration'] = 'multi',
+      ['Blessing of Protection'] = 'trash boss', ['Purify'] = 'boss', ['Divine Shield'] = 'trash' },
     ROGUE = { ['Kidney Shot'] = 'tough', ['Gouge'] = 'multi', ['Sprint'] = 'tough multi' },
-    DRUID = { ['Bear Form'] = 'tough', ['Healing Touch'] = 'tough', ['Entangling Roots'] = 'multi' },
-    HUNTER = { ['Mend Pet'] = 'tough', ['Frost Trap'] = 'tough', ['Feign Death'] = 'tough multi', ['(none)'] = 'quest tough' },
-    SHAMAN = { ['Frost Shock'] = 'tough', ['Stoneclaw Totem'] = 'tough', ['Rockbiter Weapon'] = 'trash boss' },
+    -- D-046 (owner-approved audit rows): Barkskin, Hibernate, Hurricane, Rebirth, Faerie Fire, Remove Curse, Bloom,
+    -- Tranquility; the Bear Form steps' Swipe and Growl. Restoration's own Bear Form and Roots rows keep tough and multi.
+    DRUID = { ['Bear Form'] = 'tough', ['Entangling Roots'] = 'multi', ['Barkskin'] = 'tough',
+      ['Hibernate'] = 'trash', ['Hurricane'] = 'trash', ['Rebirth'] = 'boss', ['Faerie Fire'] = 'boss', ['Remove Curse'] = 'trash boss',
+      ['Bloom'] = 'trash', ['Tranquility'] = 'boss', ['Swipe'] = 'trash', ['Growl'] = 'trash boss',
+      ['Healing Touch'] = { 'tough', 'tough' } },
+    HUNTER = { ['Mend Pet'] = 'tough', ['Frost Trap'] = 'tough', ['Feign Death'] = 'tough multi', ['(none)'] = 'quest tough',
+      -- D-046 (owner-approved): Growl off, Immolation and Explosive Trap, two enemies before Freezing Trap, Multi-Shot in a group
+      ['Call Pet'] = 'trash boss', ['Immolation Trap'] = 'multi', ['Explosive Trap'] = 'multi', ['Concussive Shot'] = 'multi',
+      ['Multi-Shot'] = 'trash' },
+    -- D-046 (owner-approved audit rows): Stoneclaw also for Several enemies; Magma, Purge, Tremor, Grounding, Lesser
+    -- Healing Wave, Healing Stream
+    SHAMAN = { ['Frost Shock'] = 'tough', ['Stoneclaw Totem'] = 'tough multi', ['Rockbiter Weapon'] = 'trash boss',
+      ['Magma Totem'] = 'multi', ['Purge'] = 'trash', ['Tremor Totem'] = 'trash boss', ['Grounding Totem'] = 'boss',
+      ['Lesser Healing Wave'] = 'trash boss', ['Healing Stream Totem'] = 'trash' },
   }
   T.it('each step keeps exactly its approved situations and its spell gate', function()
-    local seen = 0
+    -- D-046: two Restoration rows share a first spell with a Balance/Feral row (Bear Form, Entangling Roots) and the
+    -- same situations, so the count is of distinct class and spell pairs; every row is still checked against WANT
+    local seen, pair, used = 0, {}, {}
     for class, rows in pairs(BASE.Data.SITUATION_STEPS) do
       for _, row in ipairs(rows) do
         local st = row[2]
         local k = st.spells and st.spells[1] or '(none)'
-        T.eq(table.concat(st.sits, ' '), WANT[class][k], class .. ' ' .. k)
-        seen = seen + 1
+        local want, got = WANT[class][k], table.concat(st.sits, ' ')
+        if type(want) == 'table' then
+          -- one row per listed value, each used once
+          used = used or {}
+          local hit = false
+          for i, w in ipairs(want) do
+            if w == got and not used[class .. '|' .. k .. '|' .. i] then used[class .. '|' .. k .. '|' .. i] = true; hit = true; break end
+          end
+          T.truthy(hit, class .. ' ' .. k .. ': ' .. got)
+        else T.eq(got, want, class .. ' ' .. k) end
+        if not pair[class .. '|' .. k] then pair[class .. '|' .. k] = true; seen = seen + 1 end
       end
     end
-    local n = 0
-    for _, t in pairs(WANT) do for _ in pairs(t) do n = n + 1 end end
+    local n, rows = 0, 0
+    for _, t in pairs(WANT) do for _, v in pairs(t) do n = n + 1; if type(v) == 'table' then rows = rows + #v end end end
     T.eq(seen, n)
+    local u = 0
+    for _ in pairs(used) do u = u + 1 end
+    T.eq(u, rows, 'every listed row is there')
     -- the spell gates that a step with a named spell must keep
     for class, rows in pairs(BASE.Data.SITUATION_STEPS) do
       for _, row in ipairs(rows) do

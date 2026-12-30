@@ -16,13 +16,18 @@ CI.Data.STEP_TEXTS = {
     ['Before you pull: Aspect of the Hawk on (Aspect of the Monkey until you learn it).'] = { alts = {
       { text = 'Before you pull: Aspect of the Monkey on (Aspect of the Hawk comes later).', opt = { 'Aspect of the Hawk' } } } },
     ['Summon Hawk when it is ready (it shares its cooldown with Arcane Shot).'] = { opt = { 'Arcane Shot' } },
+    ['With two or more enemies: Multi-Shot first (it shares its cooldown with Aimed Shot).'] = { opt = { 'Aimed Shot' } },
+    ['Your pet holds the enemy, so melee is safe: Raptor Strike, and Mongoose Bite when it lights up (after you dodge).'] = { alts = {
+      'Your pet holds the enemy, so melee is safe: Raptor Strike.' } },
     ['If the enemy turns on you: Wing Clip or Concussive Shot, step back, and shoot.'] = { alts = {
       'If the enemy turns on you: Wing Clip, step back, and shoot.',
       'If the enemy turns on you: Concussive Shot, step back, and shoot.' } },
   },
   WARRIOR = {
     ['Before you pull: Battle Shout, then Charge in.'] = { alts = { 'Before you pull: Battle Shout.', 'Before you pull: Charge in.' } },
-    ['On a hard fight: Death Wish first (and Recklessness, once you have it).'] = { alts = { 'On a hard fight: Death Wish first.' } },
+    -- D-046: without the Death Wish talent the step hid at 50-60, though Recklessness (50) was known: its own short form
+    ['On a hard fight: Death Wish first (and Recklessness, once you have it).'] = { alts = { 'On a hard fight: Death Wish first.',
+      'On a hard fight: Recklessness. You take more damage while it lasts.' } },
     ['Overpower whenever it lights up (after the enemy dodges). Battle Stance only.'] = { opt = { 'Battle Stance' } },
     ['Cleave instead of Heroic Strike when two enemies are near you.'] = { opt = { 'Heroic Strike' } },
     -- Whirlwind needs Berserker Stance, so the stance named beside it is a reminder, not a second spell
@@ -33,6 +38,10 @@ CI.Data.STEP_TEXTS = {
     ['In a dungeon you tank: Thunder Clap and Demoralizing Shout on each pack, so the enemies hit softer.'] = { alts = {
       'In a dungeon you tank: Thunder Clap on each pack, so the enemies hit softer.',
       'In a dungeon you tank: Demoralizing Shout on each pack, so the enemies hit softer.' } },
+    ['In a dungeon: let the tank hit first and build threat; hold Cleave, Whirlwind and Thunder Clap until it has the pack.'] = { alts = {
+      'In a dungeon: let the tank hit first and build threat; hold Cleave and Thunder Clap until it has the pack.',
+      'In a dungeon: let the tank hit first and build threat; hold Thunder Clap until it has the pack.',
+      'In a dungeon: let the tank hit first and build threat before you start.' } },
     ['When your health gets low: Last Stand, then Shield Wall.'] = { alts = {
       'When your health gets low: Last Stand.', 'When your health gets low: Shield Wall.' } },
   },
@@ -42,10 +51,17 @@ CI.Data.STEP_TEXTS = {
       'In trouble: Evasion.', 'In trouble: Gouge to stop the enemy for a few seconds.' } },
     ['Before you pull: Stealth, get behind the enemy, then Ambush (or Garrote on an enemy that will live long).'] = { alts = {
       'Before you pull: Stealth, get behind the enemy, then Ambush.',
-      'Before you pull: Stealth, then Garrote on an enemy that will live long.' } },
-    ['Tough fight: Gouge or Cheap Shot to stop a dangerous enemy for a moment.'] = { alts = {
-      'Tough fight: Gouge to stop a dangerous enemy for a moment.',
+      'Before you pull: Stealth, then Garrote on an enemy that will live long.',
+      -- D-046: before Garrote (14) and Ambush (18), Stealth and getting behind still open the fight (Method)
+      'Before you pull: Stealth and get behind the enemy, then start with Backstab (dagger) or Sinister Strike.' } },
+    ['Tough fight: Gouge or Cheap Shot to stop a dangerous enemy for a moment (damage breaks Gouge).'] = { alts = {
+      'Tough fight: Gouge to stop a dangerous enemy for a moment (damage breaks it).',
       'Tough fight: Cheap Shot to stop a dangerous enemy for a moment.' } },
+    ['In a dungeon: if an enemy turns on you, Feint (or Vanish if Feint isn\'t ready), so it goes back to the tank.'] = { alts = {
+      'In a dungeon: Feint when an enemy turns on you, so it goes back to the tank.' } },
+    -- D-046 fix 8: Instant Poison comes from a level 20 quest on Forever
+    ['Between fights: eat food or use a bandage, and keep Instant Poison on your weapons.'] = { alts = {
+      'Between fights: eat food or use a bandage.' } },
     ['Death Mark at 4 or 5 combo points instead of Eviscerate, whenever it is ready.'] = { opt = { 'Eviscerate' } },
     ['Rupture at 3 or more combo points when it is not on the enemy (4 or more once you have Death Mark).'] = { alts = {
       'Rupture at 3 or more combo points when it is not on the enemy.' } },
@@ -56,10 +72,11 @@ CI.Data.STEP_TEXTS = {
   MAGE = {
     ['Frostbolt as your main spell (Fireball until you learn it at level 4).'] = { alts = {
       { text = 'Fireball as your main spell, until you learn Frostbolt at level 4.', opt = { 'Frostbolt' } } } },
-    ['When your mana is too low for Pyroblast: Evocation.'] = { alts = { 'When your mana is low: Evocation.' } },
     ['If an enemy reaches you: Frost Nova, then Ice Lance or step away.'] = { alts = { 'If an enemy reaches you: Frost Nova, then step away.' } },
     ['Arcane Wrath whenever it is ready (Presence of Mind first, if you have it).'] = { alts = { 'Arcane Wrath whenever it is ready.' } },
-    ['Frostbolt the rest of the time, until you have Arcane Blast.'] = { opt = { 'Arcane Blast' } },
+    ['Frostbolt the rest of the time, until you take the Arcane Blast talent.'] = { opt = { 'Arcane Blast' } },
+    ['In a dungeon: let the tank pull and hold the enemy first. If one turns on you: stop casting and Frost Nova.'] = { alts = {
+      'In a dungeon: let the tank pull and hold the enemy first.' } },
     -- the debuff Improved Scorch puts on the enemy, not a talent to buy
     ['On enemies that live a while: Scorch until they have 5 stacks of Fire Vulnerability.'] = { opt = { 'Fire Vulnerability' } },
   },
@@ -67,6 +84,8 @@ CI.Data.STEP_TEXTS = {
     ['Before you pull: Inner Fire and Power Word: Fortitude on yourself.'] = { alts = {
       'Before you pull: Inner Fire on yourself.', 'Before you pull: Power Word: Fortitude on yourself.' } },
     ['Starshards, if you have it, while Mind Blast is not ready.'] = { alts = { 'Starshards whenever it is ready.' } },
+    -- D-046: before Heal (16), the healing specs' last group step names Lesser Heal (Warcraft Tavern Priest leveling)
+    ['Heal for the rest of the healing.'] = { alts = { { text = 'Lesser Heal for the rest of the healing, until you learn Heal.', opt = { 'Heal' } } } },
     ['Pull with Mind Blast from range (Smite until you learn it).'] = { alts = {
       { text = 'Pull with Smite from range, until you learn Mind Blast.', opt = { 'Mind Blast' } } } },
   },
@@ -103,7 +122,7 @@ CI.Data.STEP_TEXTS = {
     ['Keep Lightning Shield on (until you have Water Shield).'] = { opt = { 'Water Shield' } },
     ['Alone: pull with Lightning Bolt, Earth Shock as it comes, then fight in melee.'] = { alts = {
       'Alone: pull with Lightning Bolt, then fight in melee.' } },
-    ['Chain Heal for the rest: it heals more on a friend with your Riptide.'] = { alts = { 'Chain Heal for the rest.' } },
+    ['Chain Heal for the rest, best with 3 or more friends close together: it heals more on a friend with your Riptide.'] = { alts = { 'Chain Heal for the rest, best with 3 or more friends close together.' } },
   },
   PALADIN = {
     ['Before you pull: turn on the ones you have of Righteous Fury (enemies attack you more), Retribution Aura and Blessing of Kings.'] = {
@@ -132,4 +151,5 @@ end
 CI.Data.NAME_FORMS = {
   DRUID = { ['Clearcasting'] = 'Omen of Clarity' },
   WARLOCK = { ['Shadow Trance'] = 'Nightfall' },
+  SHAMAN = { ['Clearcasting'] = 'Elemental Focus' },   -- D-046: Elemental Focus gives Clearcasting
 }

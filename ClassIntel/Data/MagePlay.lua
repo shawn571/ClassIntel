@@ -32,6 +32,10 @@ local BUFF = guide('method', { 'Arcane Intellect', 'Frost Armor', 'Ice Armor', '
 local REST = guide('tavern', { 'Conjure Water' }, 'Between fights: drink your conjured water (and eat) to get your mana and health back.')
 REST.free = true      -- between fights, not a rotation step: not counted in the 7 steps
 local NOVA = guide('tavern', { 'Frost Nova' }, 'If an enemy reaches you: Frost Nova, step away, and keep casting.')
+-- D-046: in a dungeon (Warcraft Tavern Mage leveling, Forever: hold while the tank's hold is shaky; Frost Nova to get
+-- away); free, not one of the 7 steps. No spell gate, so its lead is no repeat of the Frost Nova step.
+local GROUP = guide('tavern', nil, 'In a dungeon: let the tank pull and hold the enemy first. If one turns on you: stop casting and Frost Nova.', { 'trash', 'boss' })
+GROUP.free = true
 -- D-022: the wand. Warcraft Tavern: finish with the wand when your mana is low. With Wand Specialization (Arcane,
 -- tier 1: +13% / +25% wand damage, sim) the wand step moves up: after the opening spells (our leveling model,
 -- tools/levelsim/fightlen.py: with it the wand takes a larger share of each kill and the rest gets shorter).
@@ -47,6 +51,7 @@ CI.Data.PLAY.MAGE = {
   GUIDES = {
     method = { name = 'Method', url = 'method.gg/wow-forever/wow-forever-mage-leveling-guide-and-talents' },
     tavern = { name = 'Warcraft Tavern', url = 'warcrafttavern.com/forever/guides/mage-leveling' },
+    tavern_aoe = { name = 'Warcraft Tavern (AoE)', url = 'warcrafttavern.com/forever/guides/mage-aoe' },
   },
   starter = {
     BUFF,
@@ -60,14 +65,14 @@ CI.Data.PLAY.MAGE = {
   specs = {
     arcane = {
       steps = {
-        BUFF,
+        BUFF, GROUP,
         sim({ 'Evocation' }, 'When your mana is nearly gone: Evocation.'),
         sim({ 'Arcane Missiles' }, 'Arcane Missiles when Missile Barrage lights up: it is fast and free then.', nil, set('full', 'barrage')),
         sim({ 'Arcane Wrath' }, 'Arcane Wrath whenever it is ready (Presence of Mind first, if you have it).'),
         sim({ 'Fire Blast' }, 'Fire Blast whenever it is ready.'),
         WANDUP,
         sim({ 'Arcane Blast' }, 'Arcane Blast the rest of the time.', nil, set('full', 'blast')),
-        guide('tavern', { 'Frostbolt' }, 'Frostbolt the rest of the time, until you have Arcane Blast.', nil, set('barrage', 'base')),
+        guide('tavern', { 'Frostbolt' }, 'Frostbolt the rest of the time, until you take the Arcane Blast talent.', nil, set('barrage', 'base')),
         WAND,
         NOVA,
         REST,
@@ -88,8 +93,9 @@ CI.Data.PLAY.MAGE = {
     },
     fire = {
       steps = {
+        GROUP,
         BUFF,
-        sim({ 'Evocation' }, 'When your mana is too low for Pyroblast: Evocation.'),
+        sim({ 'Evocation' }, 'When your mana is nearly gone: Evocation.'),   -- D-046: the same words as Arcane and Frost
         sim({ 'Pyroblast' }, 'Pyroblast when Heating Up reaches 3 stacks: it casts much faster then.', nil, set('full', 'heat')),
         sim({ 'Fire Blast' }, 'Fire Blast whenever it is ready.'),
         sim({ 'Scorch' }, 'On enemies that live a while: Scorch until they have 5 stacks of Fire Vulnerability.', nil, set('full', 'scorch')),
@@ -115,7 +121,7 @@ CI.Data.PLAY.MAGE = {
     },
     frost = {
       steps = {
-        BUFF,
+        BUFF, GROUP,
         sim({ 'Evocation' }, 'When your mana is nearly gone: Evocation.'),
         sim({ 'Cone of Cold', 'Ice Lance' }, 'With Fingers of Frost lit: Cone of Cold if they are close, else Ice Lance.', 'multi', set('full', 'fof')),
         sim({ 'Cone of Cold' }, 'Cone of Cold once the enemy has 5 stacks of Winter\'s Chill (stand close).', 'single', set('full', 'chill')),

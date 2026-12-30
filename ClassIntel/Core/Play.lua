@@ -34,6 +34,7 @@ Pl.BIS_LEVEL = 60
 
 local MODES = { form = { 'cat', 'bear' } }      -- D-020: the situations replace One enemy / Several and Alone / In a group
 Pl.MODES = MODES
+local MODE_SPELL = { cat = 'Cat Form', bear = 'Bear Form' }   -- D-046 fix 1: the form a mode needs
 
 local function knownNames(m)
   local out, ranks = {}, {}
@@ -113,8 +114,14 @@ local function fits(step, known, sit, variant, ctx)
   local ex = ctx and ctx.extras or {}
   if step.with and not ex[step.with] then return false end           -- D-022: a step for a talent on top of the build
   if step.without and ex[step.without] then return false end
-  if not step.spells then return true end
   local Id = CI.Ideal
+  -- D-046: a step only until the player has another spell (Searing Totem for several enemies until Magma Totem)
+  if step.notKnown then
+    local has = known[step.notKnown] == true
+    if Id and ctx then has = Id.Known(ctx.class, step.notKnown, known, ctx.bought) end
+    if has then return false end
+  end
+  if not step.spells then return true end
   for i, n in ipairs(step.spells) do
     local ok = known[n] == true
     if Id and ctx then ok = Id.Known(ctx.class, n, known, ctx.bought) end
@@ -129,9 +136,20 @@ local function fits(step, known, sit, variant, ctx)
 end
 Pl.Fits = fits
 
-local function usable(n, known, ctx)
+local usable
+usable = function(n, known, ctx)
   -- a talent with no spell of its own (Improved Slam, Eclipse): bought, as the variants read it
   local L = ctx and CI.Data.LEARN and CI.Data.LEARN[ctx.class]
+  -- D-046 ruling: a demon's spell (Data/Learn.lua `demon`, D-045) is usable once that demon's summon is known; the
+  -- player can't read the demon's own book from here, so the step says what the demon does once it is out
+  if L and L.demon and L.demon[n] then
+    for _, dm in ipairs(L.demons or {}) do
+      if dm.key == L.demon[n] then
+        for _, sm in ipairs(dm.summon) do if usable(sm, known, ctx) then return true end end
+      end
+    end
+    return false
+  end
   if L and L.talents and L.talents[n] then
     if known[n] == true or (ctx.bought ~= nil and ctx.bought[n] == true) then return true end
     if not (L.spells and L.spells[n]) then return false end
@@ -164,6 +182,7 @@ local function textOf(step, known, ctx)
   return nil
 end
 Pl.TextOf = textOf
+Pl.Usable = usable
 
 --- The level 60 list's spells the player does not know yet (skipped ones not counted).
 local function missing(rot, skip, known)
@@ -261,7 +280,18 @@ function Pl.Build(m, mode)
   -- picks holds, except that moving into a dungeon situation with a tanking build opens it in Bear Form again.
   local tankOpen = sp.setup == 'tanking' and (sit == 'trash' or sit == 'boss')
   if not mode and Pl.mode and (Pl.modeSit == sit or not tankOpen) then mode = Pl.mode end
-  if out.toggle and mode ~= modes[1] and mode ~= modes[2] then mode = tankOpen and 'bear' or modes[1] end
+  if out.toggle and mode ~= modes[1] and mode ~= modes[2] then
+    mode = tankOpen and 'bear' or modes[1]
+    -- D-046 fix 1: open the first form the player has (Bear Form comes at 10, Cat Form at 20 on Forever)
+    local Id = CI.Ideal
+    local function has(k)
+      local n = MODE_SPELL[k]
+      if not n then return true end
+      if Id then return Id.Known(p.class, n, known, ctx.bought) end
+      return known[n] == true
+    end
+    if not has(mode) then for _, k in ipairs(modes) do if has(k) then mode = k; break end end end
+  end
   if not out.toggle then mode = nil end
   out.mode = mode
   local defKey = sp.key
@@ -304,18 +334,22 @@ function Pl.Build(m, mode)
     out.showIdeal = true
     local free, tacs = 0, 0
     for _, e in ipairs(Id.Steps(m, def, p.class, sp.key, stepMode, out.ideal, out.idealExtras)) do
-      if #out.lines - free >= Pl.MAX then break end
       local st = e.step
-      if st.tac then tacs = tacs + 1 end
-      if st.free or st.tac then free = free + 1 end
-      if not (st.tac and tacs > Pl.MAX_TAC) then out.lines[#out.lines + 1] = { tac = st.tac, text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide], missing = e.missing, note = st.noteKey and CI.L and CI.L[st.noteKey], wand = st.wand } end
+      -- D-046: past the 7 steps, only tactics and free steps still come in (they don't count), wherever they stand
+      if #out.lines - free < Pl.MAX or st.tac or st.free then
+        if st.tac then tacs = tacs + 1 end
+        if st.free or st.tac then free = free + 1 end
+        if not (st.tac and tacs > Pl.MAX_TAC) then out.lines[#out.lines + 1] = { tac = st.tac, text = st.text, source = st.source, guide = st.guide and data.GUIDES[st.guide], missing = e.missing, note = st.noteKey and CI.L and CI.L[st.noteKey], wand = st.wand } end
+      end
     end
   else
     local free, tacs = 0, 0
     local wandless = Pl.WAND_CLASSES[p.class] and G.HasWand() == false
     for _, st in ipairs(steps) do
-      if #out.lines - free >= Pl.MAX then break end
-      local text = fits(st, known, stepMode, out.variant or 'base', ctx) and textOf(st, known, ctx) or nil
+      -- D-046: past the 7 steps, only tactics and free steps still come in (they don't count), wherever they stand
+      local full = #out.lines - free >= Pl.MAX
+      local text = (not full or st.tac or st.free) and fits(st, known, stepMode, out.variant or 'base', ctx) and textOf(st, known, ctx) or nil
+      if full and text == nil then text = false end   -- a counted step past the limit: neither shown nor "left out"
       -- D-041 fix 5: no wand in the ranged slot (E-22 says so for sure): a step that uses one is left out; the
       -- note above the steps says to get one
       if text and st.wand and wandless then text = st.noWand; out.noWand = true end   -- noWand: Data/StepTexts.lua
@@ -323,7 +357,7 @@ function Pl.Build(m, mode)
       if text then
         if st.free or st.tac then free = free + 1 end
         out.lines[#out.lines + 1] = { tac = st.tac, spells = st.spells, text = text, source = st.source, guide = st.guide and data.GUIDES[st.guide], note = st.noteKey and CI.L and CI.L[st.noteKey], wand = st.wand and not wandless or nil }
-      elseif text == nil and Si and Si.SHORT[sit] and Si.Dropped(st, p.class) and Si.Of(st, p.class, true)[sit] then
+      elseif text == nil and not full and Si and Si.SHORT[sit] and Si.Dropped(st, p.class) and Si.Of(st, p.class, true)[sit] then
         -- D-020: a step the short fight leaves out (sim); named under the steps when the player could use it
         local alt = { spells = st.spells, vs = st.vs, minRank = st.minRank }
         if fits(alt, known, 'boss', out.variant or 'base', ctx) then out.dropped[#out.dropped + 1] = st.spells[1] end
