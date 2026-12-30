@@ -13,7 +13,8 @@ local ADDON, CI = ...
 -- "book" | "other"; howRace[name][race]: where one race learns it another way. Learn levels are the
 -- spell rows' only (D-043: never a page level). From warcraft.wiki.gg's Forever ability
 -- pages (D-038, label guide; tools/data/forever_abilities.txt). A spell from another game version's ID
--- range that the pages and talents do not list is left out.
+-- range that the pages and talents do not list is left out. demon[name] = demon key: a Warlock demon's own
+-- spell, never the Warlock's (D-045); demons = { { key, summon = { spell, ... } }, ... } (label guide).
 CI = CI or {}
 CI.Data = CI.Data or {}
 CI.Data.LEARN = {
@@ -1087,6 +1088,30 @@ CI.Data.LEARN = {
       ["Unending Breath"] = "trainer",
     },
     howRace = {
+    },
+    demon = {
+      ["Blood Pact"] = "Imp",
+      ["Consume Shadows"] = "Voidwalker",
+      ["Devour Magic"] = "Felhunter",
+      ["Fire Shield"] = "Imp",
+      ["Firebolt"] = "Imp",
+      ["Lash of Pain"] = "Sayaad",
+      ["Lesser Invisibility"] = "Sayaad",
+      ["Paranoia"] = "Felhunter",
+      ["Phase Shift"] = "Imp",
+      ["Sacrifice"] = "Voidwalker",
+      ["Seduction"] = "Sayaad",
+      ["Soothing Kiss"] = "Sayaad",
+      ["Spell Lock"] = "Felhunter",
+      ["Suffering"] = "Voidwalker",
+      ["Tainted Blood"] = "Felhunter",
+      ["Torment"] = "Voidwalker",
+    },
+    demons = {
+      { key = "Imp", summon = { "Summon Imp" } },
+      { key = "Voidwalker", summon = { "Summon Voidwalker" } },
+      { key = "Sayaad", summon = { "Summon Succubus", "Summon Incubus" } },
+      { key = "Felhunter", summon = { "Summon Felhunter" } },
     },
     long = {
       ["Amplify Curse"] = { "cooldown", 180 },

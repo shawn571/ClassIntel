@@ -31,3 +31,4 @@ One row per mistake class. Add or widen a row in the same commit as the fix. Old
 | A new branch of code not covered | deliberate breaks per part; each miss gets a test | manual (each report lists the breaks) |
 | A test hard-codes something the code computes (zip name) | the test computes it the way the code does | `Tests/test_d035.py#the build refuses a different zip under a version that was sent` |
 | Docs grow past what a session should read | must-read gate; history to archive/ | `Tests/test_check_docs.py#this repo passes` |
+| Another unit's spells listed as the player's (Warlock demon spells as trainer and book spells) | the data tags a pet's own spells; every trainer list skips them | `Tests/test_kit.lua#no demon spell in Ready now, Coming soon, books or the Home count` |

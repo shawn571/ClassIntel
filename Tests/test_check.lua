@@ -1463,3 +1463,45 @@ T.describe('ClassIntelCheck: E-25, the client build and the debuff Sunder or Exp
     T.truthy(e); T.eq(e.id, 99); T.eq(e.maxStacks, 2)
   end)
 end)
+
+T.describe('ClassIntelCheck: E-26, the pet\'s own spellbook (D-045)', function()
+  local function boot(setup)
+    local W = F.new()
+    if setup then setup(W) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB
+  end
+  local BOOK = { { 'Firebolt', 'Rank 3' }, { 'Blood Pact', 'Rank 2' }, { 'Fire Shield', 'Rank 1' } }
+  T.it('no pet out: n/a, and the run is still saved', function()
+    local _, _, db = boot(function(W) W.env.HasPetSpells = function() return nil end end)
+    T.eq(db.runs[1].petBook.status, 'n/a')
+    local _, _, db2 = boot(function(W) W.env.HasPetSpells = nil end)
+    T.eq(db2.runs[1].petBook.status, 'n/a'); T.eq(db2.runs[1].petBook.why, 'no HasPetSpells')
+  end)
+  T.it('a demon out: family, level, each spell with its rank, and the path that worked', function()
+    local _, _, db = boot(function(W)
+      W.env.HasPetSpells = function() return true, #BOOK end
+      W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'Imp' end end
+      W.env.UnitLevel = function(u) return u == 'pet' and 18 or 20 end
+      W.env.GetSpellBookItemName = function(i, bank) if bank == 'pet' and BOOK[i] then return BOOK[i][1], BOOK[i][2] end end
+    end)
+    local p = db.runs[1].petBook
+    T.eq(p.status, 'pass'); T.eq(p.family, 'Imp'); T.eq(p.petLevel, 18); T.eq(p.path, 'GetSpellBookItemName')
+    T.eq(#p.spells, 3); T.eq(p.spells[1].n, 'Firebolt'); T.eq(p.spells[1].sub, 'Rank 3')
+  end)
+  T.it('falls back to C_SpellBook with the pet bank; none readable is a fail, not a pass', function()
+    local _, _, db = boot(function(W)
+      W.env.HasPetSpells = function() return true, 1 end
+      W.env.Enum = W.env.Enum or {}; W.env.Enum.SpellBookSpellBank = { Player = 0, Pet = 1 }
+      W.env.GetSpellBookItemName = nil
+      W.env.C_SpellBook = W.env.C_SpellBook or {}
+      W.env.C_SpellBook.GetSpellBookItemName = function(i, bank) if bank == 1 and i == 1 then return 'Torment', 'Rank 2' end end
+    end)
+    T.eq(db.runs[1].petBook.path, 'C_SpellBook.GetSpellBookItemName'); T.eq(db.runs[1].petBook.spells[1].n, 'Torment')
+    local _, _, db2 = boot(function(W)
+      W.env.HasPetSpells = function() return true, 2 end
+      W.env.GetSpellBookItemName = function() return nil end
+    end)
+    T.eq(db2.runs[1].petBook.status, 'fail')
+  end)
+end)

@@ -61,6 +61,17 @@ local function elsewhere(out, l)
   end
 end
 
+-- D-045: a Warlock's demons' own spells, under a heading per demon, after the Warlock's own lists
+local function demons(out, player)
+  local list = Tr.Demons(player)
+  if #list == 0 then return end
+  out[#out + 1] = { kind = 'trainerNote', text = L.DEMON_NOTE }
+  for _, dm in ipairs(list) do
+    out[#out + 1] = { kind = 'trainerSub', text = string.format(L.DEMON_HEAD, L.DEMON_NAME[dm.key] or dm.key) }
+    for _, r in ipairs(dm.spells) do out[#out + 1] = { kind = 'train', r = r, ready = r.ready } end
+  end
+end
+
 function KP.TrainerLines(player)
   local l = Tr.Lists(player)
   local out = { { kind = 'trainerHead' } }
@@ -72,10 +83,13 @@ function KP.TrainerLines(player)
     end
     out[#out + 1] = { kind = 'trainerNote', text = #l.ready > 0 and L.TRAINER_VISIT_CHECK or L.TRAINER_VISIT }
     elsewhere(out, l)
+    demons(out, player)
     return out, l
   end
   -- D-013 nit 2: nothing to learn now and nothing on the list: one line, the heading with its note
-  if not l.changed and #l.ready == 0 and #l.soon == 0 and #(l.elsewhere or {}) == 0 then out[1].note = L.TRAINER_NOTHING; return out, l end
+  if not l.changed and #l.ready == 0 and #l.soon == 0 and #(l.elsewhere or {}) == 0 then
+    out[1].note = L.TRAINER_NOTHING; demons(out, player); return out, l
+  end
   out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_READY }
   if l.changed then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_CHANGED }
   elseif #l.ready == 0 then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_NOTHING_READY } end
@@ -84,6 +98,7 @@ function KP.TrainerLines(player)
   out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_SOON }
   if #l.soon == 0 then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_NOTHING_SOON } end
   for _, r in ipairs(l.soon) do out[#out + 1] = { kind = 'train', r = r } end
+  demons(out, player)
   return out, l
 end
 
@@ -134,7 +149,11 @@ local function trainTip(owner, item)
   local r = item.r
   local data = r.src == 'list'                                  -- D-037: from Data/Learn.lua, not the trainer
   local text
-  if r.how and r.how ~= 'trainer' then text = string.format(L.TRAINER_TIP_FROM[r.how], r.level)   -- D-038
+  local demon = r.demon and (L.DEMON_NAME[r.demon] or r.demon)
+  if demon then                                                                                -- D-045
+    text = string.format(r.how == 'start' and L.DEMON_TIP_START or L.DEMON_TIP_BOOK, demon, r.level)
+    if (r.ranks or 0) > 1 then text = text .. ' ' .. L.DEMON_TIP_RANKS end
+  elseif r.how and r.how ~= 'trainer' then text = string.format(L.TRAINER_TIP_FROM[r.how], r.level)   -- D-038
   elseif data then text = string.format(L.TRAINER_TIP_DATA, r.level)
   else text = item.ready and L.TRAINER_TIP_READY or string.format(L.TRAINER_TIP_SOON, r.level) end
   local lines = { { text = spellText(r) }, { text = text, r = 0.65, g = 0.66, b = 1 },

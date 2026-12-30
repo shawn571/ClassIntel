@@ -821,6 +821,34 @@ function C.Build()
   return r
 end
 
+--- D-045 (E-26): the pet's own spellbook when a pet is out (a Warlock demon or a Hunter pet): family, level, and each
+--- spell's name and rank text, so ClassIntel can confirm how a demon's later ranks are learned on Forever. Tries
+--- GetSpellBookItemName(i, 'pet') and then C_SpellBook with the pet bank; records which path worked. No names of the
+--- pet itself (a player-given name), no GUIDs.
+function C.PetBook()
+  local okH, has, count = NS.call('HasPetSpells')
+  if not okH then return { status = 'n/a', why = 'no HasPetSpells' } end
+  local n = NS.num(count)
+  if not has or not n or n < 1 then return { status = 'n/a', why = 'no pet out (or no pet spells)' } end
+  local r = { status = 'pass', count = n, family = NS.orNA(NS.call('UnitCreatureFamily', 'pet')),
+    petLevel = NS.num(select(2, NS.call('UnitLevel', 'pet'))), spells = {} }
+  local bank = type(NS.env.Enum) == 'table' and type(NS.env.Enum.SpellBookSpellBank) == 'table' and NS.env.Enum.SpellBookSpellBank.Pet
+  for i = 1, math.min(n, 40) do
+    local ok, name, sub = NS.call('GetSpellBookItemName', i, 'pet')
+    local path = 'GetSpellBookItemName'
+    if not ok or not name then
+      ok, name, sub = NS.callIn('C_SpellBook', 'GetSpellBookItemName', i, bank)
+      path = 'C_SpellBook.GetSpellBookItemName'
+    end
+    if ok and name then
+      r.path = r.path or path
+      r.spells[#r.spells + 1] = { n = NS.plain(name), sub = NS.plain(sub) }
+    end
+  end
+  if #r.spells == 0 then r.status = 'fail'; r.why = 'pet spells counted but none could be read' end
+  return r
+end
+
 function C.Discover()
   local out = { namespaces = {}, globals = {} }
   for _, ns in ipairs(C.NAMESPACES) do out.namespaces[ns] = NS.functionNames(ns) or 'missing' end

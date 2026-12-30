@@ -159,6 +159,13 @@ L.TRAINER_TIP_FROM = {
   other = 'You learn this outside your class trainer, from level %s.',
 }
 L.TRAINER_TIP_SOON = 'Your class trainer teaches this at level %s.'
+-- D-045: a Warlock's demons' own spells (warcraft.wiki.gg, Warlock abilities (Forever): "Default" or a Grimoire)
+L.DEMON_NAME = { Imp = 'Imp', Voidwalker = 'Voidwalker', Sayaad = 'Succubus or Incubus', Felhunter = 'Felhunter' }
+L.DEMON_HEAD = '%s spells'
+L.DEMON_NOTE = 'Your demons learn the spells below, not you, so they are not in your trainer lists.'
+L.DEMON_TIP_START = 'Your %s knows this as soon as you have it (level %s).'
+L.DEMON_TIP_BOOK = 'Your %s learns this from a Grimoire book, from level %s. Demon trainers in the main cities sell them.'
+L.DEMON_TIP_RANKS = 'How its later ranks are learned on WoW Forever isn\'t confirmed yet.'
 L.HOME_TRAINER_ONE = '1 new spell waiting at your trainer'
 L.HOME_TRAINER_MANY = '%s new spells waiting at your trainer'
 L.HOME_TRAINER_NEXT = 'Next at your trainer: %s at level %s'

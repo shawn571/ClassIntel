@@ -952,3 +952,81 @@ T.describe('ClassIntel M2 fix 3: every text fits its page (D-011 bugs 2, 5, 6)',
     T.falsy(table.concat(ui.tooltip, '\n'):find('ClassIntel: ', 1, true), 'no empty "ClassIntel:" line')
   end)
 end)
+
+T.describe('ClassIntel D-045: a Warlock\'s demon spells, apart from the Warlock\'s own', function()
+  -- the Forever page's minion tables (D-045): Default = the demon has it; a Grimoire book otherwise
+  local DEMON = { 'Firebolt', 'Blood Pact', 'Phase Shift', 'Fire Shield', 'Torment', 'Sacrifice', 'Consume Shadows',
+    'Suffering', 'Lash of Pain', 'Soothing Kiss', 'Seduction', 'Lesser Invisibility', 'Devour Magic', 'Tainted Blood',
+    'Spell Lock', 'Paranoia' }
+  local function setup(level)
+    return session({ class = 'WARLOCK', classLoc = 'Warlock', level = level, race = { 'Human', 'Human', 1 }, due = true,
+      isPlayerSpell = function(id) return _G.W_known and _G.W_known[id] == true end })
+  end
+  local function start(level, summons)
+    local known = {}
+    _G.W_known = known
+    local W, CI = setup(level)
+    local d = CI.Data.LEARN.WARLOCK
+    for _, sm in ipairs(summons) do known[d.spells[sm][1][1]] = true end
+    return W, CI, d
+  end
+  local function names(list) local o = {}; for _, r in ipairs(list or {}) do o[#o + 1] = r.name end; return o end
+  local function page(CI)
+    local txt = {}
+    for _, x in ipairs((CI.KitPage.TrainerLines())) do txt[#txt + 1] = x.text or (x.r and x.r.name) or x.note or x.kind end
+    return table.concat(txt, ' / ')
+  end
+  local function noDemon(list, what)
+    for _, n in ipairs(names(list)) do for _, dn in ipairs(DEMON) do T.falsy(n == dn, what .. ': ' .. n) end end
+  end
+  T.it('the data: all 16 demon spells tagged, four demons with their summon spells', function()
+    local W, CI, d = start(1, {})
+    for _, n in ipairs(DEMON) do T.truthy(d.demon[n], n); T.truthy(d.spells[n], n) end
+    local keys = {}
+    for _, dm in ipairs(d.demons) do keys[#keys + 1] = dm.key .. '=' .. table.concat(dm.summon, '+') end
+    T.eq(table.concat(keys, ' '), 'Imp=Summon Imp Voidwalker=Summon Voidwalker Sayaad=Summon Succubus+Summon Incubus Felhunter=Summon Felhunter')
+    T.eq(d.demon['Firebolt'], 'Imp'); T.eq(d.demon['Sacrifice'], 'Voidwalker'); T.eq(d.demon['Seduction'], 'Sayaad')
+  end)
+  T.it('the owner\'s case, Warlock 28 with the Imp and Voidwalker: no demon spell in Ready now, Coming soon, books or the Home count', function()
+    local W, CI = start(28, { 'Summon Imp', 'Summon Voidwalker' })
+    local l = CI.Trainer.Lists()
+    noDemon(l.ready, 'Ready now'); noDemon(l.soon, 'Coming soon'); noDemon(l.elsewhere, 'From a book')
+    local due = CI.Trainer.Due()
+    noDemon(due, 'Due'); noDemon(CI.Trainer.Upcoming(), 'Upcoming')
+    T.eq(CI.Home.TrainerText(), string.format(CI.L.HOME_TRAINER_MANY, #l.ready))
+    local all = page(CI)
+    T.truthy(all:find('Imp spells / Firebolt / Blood Pact / Phase Shift / Fire Shield', 1, true), all)
+    T.truthy(all:find('Voidwalker spells / Torment / Sacrifice / Consume Shadows / Suffering', 1, true), all)
+    T.falsy(all:find('Succubus or Incubus spells', 1, true), all); T.falsy(all:find('Felhunter spells', 1, true), all)
+    T.truthy(all:find(CI.L.DEMON_NOTE, 1, true), all)
+    -- the demon section comes after the Warlock's own lists
+    T.truthy(all:find(CI.L.DEMON_NOTE, 1, true) > (all:find('Coming soon', 1, true) or 0), all)
+  end)
+  T.it('after a class trainer visit too: a demon spell in the saved rows never shows under Ready now or Coming soon', function()
+    local W, CI = start(20, { 'Summon Imp' })
+    trainer(W, { { 'Demon Armor', 'available', 20, 706 }, { 'Firebolt', 'available', 18, 7800 }, { 'Fire Shield', 'unavailable', 24, 8316 } })
+    openTrainer(W); closeTrainer(W)
+    local l = CI.Trainer.Lists()
+    T.eq(table.concat(names(l.ready), ','), 'Demon Armor')
+    noDemon(l.soon, 'Coming soon')
+    local all = page(CI)
+    T.truthy(all:find('Imp spells / Firebolt / Blood Pact / Phase Shift / Fire Shield', 1, true), all)
+    T.truthy(all:find('Coming soon', 1, true) < all:find(CI.L.DEMON_NOTE, 1, true), all)
+  end)
+  T.it('rows say where to get each spell: the demon has it, or a Grimoire; later ranks not confirmed', function()
+    local W, CI = start(16, { 'Summon Imp', 'Summon Voidwalker' })
+    local rows = {}
+    for _, dm in ipairs(CI.Trainer.Demons()) do for _, r in ipairs(dm.spells) do rows[r.name] = r end end
+    T.eq(rows['Firebolt'].how, 'start'); T.eq(rows['Fire Shield'].how, 'book'); T.eq(rows['Sacrifice'].how, 'book')
+    T.eq(rows['Firebolt'].src, 'guide'); T.eq(rows['Firebolt'].level, 1)
+    T.truthy(rows['Sacrifice'].ready); T.falsy(rows['Suffering'].ready)          -- 16 and 24
+    local L = CI.L
+    T.truthy(L.DEMON_TIP_BOOK:find('Grimoire', 1, true)); T.truthy(L.DEMON_TIP_BOOK:find('Demon trainers', 1, true))
+  end)
+  T.it('no demon section without a summon spell, and none for another class', function()
+    local W, CI = start(5, {})
+    T.eq(#CI.Trainer.Demons(), 0)
+    T.falsy(page(CI):find('spells /', 1, true))
+    T.falsy(CI.Trainer.IsDemonSpell('PRIEST', 'Firebolt'))
+  end)
+end)

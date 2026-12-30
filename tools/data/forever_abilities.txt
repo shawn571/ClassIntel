@@ -1,7 +1,8 @@
 # How each class ability is learned on WoW Forever, one line per ability (or per race where it differs):
 #   Name | first level | T trainer, D known from the start, Q quest, B book or codex, O other (the page names a
 #   source without saying what kind) [ (Race) : the game's race file name; a spell whose every line has a race is
-#   only for those races ]
+#   only for those races ] [ | Demon : a Warlock demon's own spell, from the page's table for that demon (D-045) ]
+#   @demon Key | Summon spell[, Summon spell] : the demons, from the page's minion tables (Sayaad: Succubus or Incubus)
 # Facts read from warcraft.wiki.gg/wiki/<Class>_abilities_(Forever), 2026-12-24 (D-038; THIRD_PARTY.md). Our own
 # list of names, levels and sources, no page text. Talents are not listed (Data/Learn.lua has them from WoWSims).
 # Refresh: read the nine pages again and update this file, then run tools/import_learn.py.
@@ -277,6 +278,10 @@ Frost Ward | 22 | T
 Cone of Cold | 26 | T
 Ice Armor | 30 | T
 ## WARLOCK
+@demon Imp | Summon Imp
+@demon Voidwalker | Summon Voidwalker
+@demon Sayaad | Summon Succubus, Summon Incubus
+@demon Felhunter | Summon Felhunter
 Corruption | 4 | T
 Curse of Weakness | 4 | T
 Life Tap | 6 | T
@@ -321,22 +326,22 @@ Summon Felsteed | 40 | Q
 Inferno | 50 | Q
 Ritual of Doom | 60 | Q
 Summon Dreadsteed | 60 | Q
-Firebolt | 1 | D
-Blood Pact | 4 | B
-Phase Shift | 12 | B
-Fire Shield | 14 | B
-Torment | 10 | D
-Sacrifice | 16 | B
-Consume Shadows | 18 | B
-Suffering | 24 | B
-Lash of Pain | 20 | D
-Soothing Kiss | 22 | B
-Seduction | 26 | B
-Lesser Invisibility | 32 | B
-Devour Magic | 30 | D
-Tainted Blood | 32 | B
-Spell Lock | 36 | B
-Paranoia | 42 | B
+Firebolt | 1 | D | Imp
+Blood Pact | 4 | B | Imp
+Phase Shift | 12 | B | Imp
+Fire Shield | 14 | B | Imp
+Torment | 10 | D | Voidwalker
+Sacrifice | 16 | B | Voidwalker
+Consume Shadows | 18 | B | Voidwalker
+Suffering | 24 | B | Voidwalker
+Lash of Pain | 20 | D | Sayaad
+Soothing Kiss | 22 | B | Sayaad
+Seduction | 26 | B | Sayaad
+Lesser Invisibility | 32 | B | Sayaad
+Devour Magic | 30 | D | Felhunter
+Tainted Blood | 32 | B | Felhunter
+Spell Lock | 36 | B | Felhunter
+Paranoia | 42 | B | Felhunter
 ## DRUID
 Wrath | 1 | D
 Moonfire | 4 | T

@@ -5,6 +5,7 @@
 | Trainer spells and levels | class trainer window (`GetTrainerServiceInfo`, `...LevelReq`) | game | each class trainer visit |
 | Spells due before a visit; talent tiers | WoWSims Forever spell rows and talent trees → `Data/Learn.lua` (`tools/import_learn.py`) | sim | re-pin, `--check` |
 | Race-only and how-learned (trainer, quest, book) | warcraft.wiki.gg WoW Forever ability pages → `tools/data/forever_abilities.txt` | guide | when the pages change |
+| Warlock demon spells: which demon, Default or Grimoire (D-045) | warcraft.wiki.gg Warlock abilities (Forever), minion tables → `tools/data/forever_abilities.txt` (4th field, `@demon` lines) | guide | when the page changes |
 | Level 60 lists and variants | WoWSims Forever `ui/specs/*/apls`, `builds` → `Data/Rotations.lua` (`tools/import_wowsims.py`), pin in THIRD_PARTY.md | sim | re-pin, `--check` |
 | Leveling steps, role advice | Method and Warcraft Tavern Forever leveling guides (named on each step); Icy Veins and Mobalytics refuse automated reads | guide | per class part |
 | Ability line and role tag | our words in `Data/<Class>.lua`, checked against the game tooltip | guide | per class part |

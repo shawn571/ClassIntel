@@ -528,6 +528,30 @@
    "ruling": "D-042 pet skills: no code until the owner says go",
    "kind": "manual",
    "test": "manual"
+  },
+  {
+   "id": "D-045",
+   "ruling": "A Warlock demon's own spells are never in the Warlock's Ready now, Coming soon, books or Home count",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#no demon spell in Ready now, Coming soon, books or the Home count"
+  },
+  {
+   "id": "D-045",
+   "ruling": "Demon spells show under a heading per summoned demon, each with where to get it (the demon has it, or a Grimoire)",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#rows say where to get each spell"
+  },
+  {
+   "id": "D-045",
+   "ruling": "The probe saves a pet's own spellbook (E-26) to confirm later demon ranks",
+   "kind": "test",
+   "test": "Tests/test_check.lua#a demon out: family, level, each spell with its rank"
+  },
+  {
+   "id": "D-045",
+   "ruling": "D-042 pet skills: no code until the owner says go; its plan answers whether the pet page serves demons",
+   "kind": "manual",
+   "test": "manual"
   }
  ]
 }

@@ -147,6 +147,8 @@ function R.RunAll(reason)
   if reason == 'level up' then R.MarkLevelUpRun() end
   run.discover = C.Discover()
   run.build = C.Build()                                -- D-033 (E-25): live 1.60.1 or the 1.60.2 PTR
+  local okP, pet = pcall(C.PetBook)                    -- D-045 (E-26): a pet's own spellbook, never stops the run
+  run.petBook = okP and pet or { status = 'fail', why = tostring(pet) }
   local d = db()
   table.insert(d.runs, run)
   while #d.runs > R.MAX_RUNS do table.remove(d.runs, 1) end

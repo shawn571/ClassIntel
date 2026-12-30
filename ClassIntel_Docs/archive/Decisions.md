@@ -1016,3 +1016,11 @@ For 1.0.0:
 - DISCORD_1.0.0.md with a #classintel-releases post and an #announcements post.
 - Handoff updated: 1.0.0 released; next up is D-042 pet skills (plan approved, no code until I say go).
 Report in one line pointing to the report file."
+
+## D-045 (2026-12-29): Warlock demon spells (1.0.1); D-042 to say whether the pet page serves demons
+
+The user's words: "1.0.0 verified (release zip sha256 b196dc6d… matches; test package installed on live and PTR). CurseForge upload is mine.
+Next, as 1.0.1 (bug fix, approved scope): Warlock demon spells in My kit, Trainer. Today they're mixed into the Warlock's own lists (e.g. Firebolt Rank 3 in Coming soon next to Bane of Agony; Fire Shield and Sacrifice under "From a book") with no demon named and no word on where to get them. Confirm against Forever's own data how demon spells are learned (Classic: books from the demon trainer); then show them under their own heading per demon, with where to get them, and keep them out of the Warlock's own Ready now and Coming soon and out of the Home count. Regression tests, audit, report.
+D-042 (Hunter pet skills) stays after 1.0.1; in its design, say whether the pet page can also serve Warlock demons. No code for D-042 until I say go."
+
+Claude, within: warcraft.wiki.gg Warlock abilities (Forever) has a table per minion with a Source column: "Default" (Firebolt, Torment, Lash of Pain, Devour Magic) or a Grimoire (the other 12). It names no vendor and says nothing on later ranks; the Grimoire item pages list demon-trainer vendors in the capital cities. The Succubus and Incubus share one table ("Sayaad").
