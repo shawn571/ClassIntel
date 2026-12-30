@@ -149,6 +149,8 @@ function R.RunAll(reason)
   run.build = C.Build()                                -- D-033 (E-25): live 1.60.1 or the 1.60.2 PTR
   local okP, pet = pcall(C.PetBook)                    -- D-045 (E-26): a pet's own spellbook, never stops the run
   run.petBook = okP and pet or { status = 'fail', why = tostring(pet) }
+  local okM, mac = pcall(C.Macros)                     -- D-048 (E-28): macro calls and limits, read only
+  run.macros = okM and mac or { status = 'fail', why = tostring(mac) }
   local okW, wpn = pcall(C.Weapons)                    -- D-047 (E-27): weapons, enchants, skills; never stops the run
   run.weapons = okW and wpn or { status = 'fail', why = tostring(wpn) }
   if okW then pcall(R.RecordWeapons, wpn, class, level) end
@@ -578,17 +580,67 @@ function R.Review()
   return true
 end
 
+--- D-048 (E-28) write test, only on /cicheck macro, out of combat: makes one character macro named CICHECK, reads
+--- it back, picks it up and clears the cursor, then deletes it. Never touches another macro: if CICHECK already
+--- exists, or the character list is full, it says so and makes nothing. Each step's result goes to macroTest, with
+--- the blocked / forbidden counts before and after (an add-on call the game blocks shows there).
+R.MACRO_NAME, R.MACRO_BODY = 'CICHECK', '#showtooltip'
+function R.MacroTest()
+  local d = db()
+  local t = { v = NS.VERSION, steps = {}, blockedBefore = R.combat.blocked, forbiddenBefore = R.combat.forbidden }
+  d.macroTest = t
+  local function step(k, v) t.steps[#t.steps + 1] = { k = k, v = v } end
+  local function done(result, why)
+    t.result, t.why = result, why
+    t.blockedAfter, t.forbiddenAfter = R.combat.blocked, R.combat.forbidden
+    NS.print('macro test: ' .. result .. (why and (' (' .. why .. ')') or ''))
+    return t
+  end
+  if NS.plain(NS.val('InCombatLockdown')) then return done('not run', 'in combat') end
+  local m = C.Macros()
+  t.before = m
+  if not (m.calls.CreateMacro and m.calls.GetMacroIndexByName and m.calls.DeleteMacro) then return done('not run', 'a macro call is missing') end
+  local okI, idx = NS.call('GetMacroIndexByName', R.MACRO_NAME)
+  step('exists', okI and NS.num(idx) or 'error')
+  if not okI then return done('fail', 'GetMacroIndexByName failed') end
+  if (NS.num(idx) or 0) > 0 then return done('not run', 'a macro named CICHECK already exists; it was not changed') end
+  if m.freeCharacter ~= nil and m.freeCharacter <= 0 then return done('not run', 'your character macro list is full') end
+  local okC, made = NS.call('CreateMacro', R.MACRO_NAME, 'INV_MISC_QUESTIONMARK', R.MACRO_BODY, true)
+  step('create', okC and NS.num(made) or tostring(made))
+  if not okC or not NS.num(made) then
+    okC, made = NS.call('CreateMacro', R.MACRO_NAME, 134400, R.MACRO_BODY, true)    -- the icon as a file ID
+    step('create (icon ID)', okC and NS.num(made) or tostring(made))
+  end
+  made = okC and NS.num(made) or nil
+  if not made then return done('fail', 'CreateMacro made nothing') end
+  local okR, name, _, body = NS.call('GetMacroInfo', made)
+  step('read back', okR and (NS.plain(name) == R.MACRO_NAME and NS.plain(body) == R.MACRO_BODY) or false)
+  local okP = NS.call('PickupMacro', made)
+  step('pick up', okP)
+  step('clear cursor', (NS.call('ClearCursor')))
+  local okD = NS.call('DeleteMacro', made)
+  step('delete', okD)
+  local okG, gone = NS.call('GetMacroIndexByName', R.MACRO_NAME)
+  local left = okG and NS.num(gone) or nil
+  step('gone', left == 0)
+  t.after = C.Macros()
+  if left ~= 0 then return done('fail', 'CICHECK could not be deleted: delete it in /macro') end
+  if R.combat.blocked > t.blockedBefore or R.combat.forbidden > t.forbiddenBefore then return done('blocked', 'the game blocked a macro call') end
+  return done('pass')
+end
+
 function R.Command(msg)
   local cmd = string.lower(tostring(msg or '')):match('^%s*(%S*)') or ''
   if cmd == '' or cmd == 'run' then R.RunAll('command'); R.Review(); return 'run' end
   if cmd == 'review' then R.Review(); return 'review' end
+  if cmd == 'macro' then R.MacroTest(); return 'macro' end
   if cmd == 'events' then
     for _, e in ipairs(R.EVENTS) do NS.print(e .. ': ' .. tostring(R.counts[e] or 0)) end
     NS.print(string.format('combat: %d starts, %d ends, %d blocked, %d forbidden', R.combat.starts, R.combat.ends,
       R.combat.blocked, R.combat.forbidden))
     return 'events'
   end
-  NS.print('/cicheck - run the checks now and save them, with ClassIntel\'s page text; /cicheck review - the page text only; /cicheck events - the event counts so far')
+  NS.print('/cicheck - run the checks now and save them, with ClassIntel\'s page text; /cicheck review - the page text only; /cicheck events - the event counts so far; /cicheck macro - make, read back and delete one test macro (CICHECK)')
   return 'help'
 end
 

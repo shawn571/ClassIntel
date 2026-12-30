@@ -654,6 +654,36 @@
    "ruling": "Macros tab: design only, no code until the owner approves",
    "kind": "manual",
    "test": "manual"
+  },
+  {
+   "id": "D-049",
+   "ruling": "Subtlety with Hemorrhage builds with it only; under 30 the note says it plays like Combat",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#at 30+ no Sinister Strike or Backstab builder step; under 30 the note and the Combat-style builders"
+  },
+  {
+   "id": "D-049",
+   "ruling": "Assassination with Mutilate keeps Sinister Strike only for a Rogue without a dagger in each hand",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#audit: Assassination with Mutilate keeps Sinister Strike only for a Rogue without two daggers"
+  },
+  {
+   "id": "D-049",
+   "ruling": "E-28 write test: never overwrites a macro, refuses a full list or combat, deletes CICHECK afterwards",
+   "kind": "test",
+   "test": "Tests/test_check.lua#refuses when CICHECK exists (never overwritten), when the list is full, and in combat"
+  },
+  {
+   "id": "D-049",
+   "ruling": "Macros: Forever guide macros only, each with its source; Rogue swap keeps <your dagger> with a note; Druid travel lines gated per form",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-049",
+   "ruling": "Spec picker: plan only, no code until the owner approves",
+   "kind": "manual",
+   "test": "manual"
   }
  ]
 }

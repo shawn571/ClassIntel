@@ -1049,3 +1049,19 @@ Claude, within: 1.0.2 was already sent (shipped.json), so E-27 ships as 1.0.3 wi
 ## D-048 (2026-12-30): Macros tab, design only
 
 The user's words: "New feature, design only (D-048), after 1.0.2; no code until I approve. A "Macros" tab per class x spec: macros a new player would use, each with what it does, the spell(s) it needs and the level it becomes usable (from Learn.lua, e.g. the Rogue Ambush/Sinister Strike weapon-swap pair from 18, when Ambush is learned), the source guide, and plain setup steps. Write our own macro text from the guides' ideas (credit the guide); verify each works in Forever's macro system (#showtooltip, /castsequence, /startattack, /equipslot, modifiers). Candidate sources: Icy Veins Forever Subtlety (Ambush/Sinister Strike swap; their general swap macro is garbled, so don't copy it), Mobalytics Forever Hunter (one-button melee: /startattack, Raptor Strike, Mongoose Bite), and the other Forever class guides. Two ways to get a macro, decided by a probe: 1. Copy box (always): a selectable text box, "Click, then Ctrl+C", plus "/macro > New > paste > pick an icon". 2. "Create macro" button: CreateMacro + PickupMacro so the player drags it onto a bar; out of combat only, player-clicked, never overwrites an existing macro, and respects the account/character macro limits. Probe E-28 (ClassIntelCheck): are CreateMacro/PickupMacro/GetNumMacros usable by add-ons on Forever, and what are the limits? Report ClassIntel_Docs/Reports/D048_Macros_Plan.md: the macro list per spec with levels and sources, the probe, the display, tests and effort, and open questions. Reply in one line."
+
+## D-049 (2026-12-30): D-048 approved with probe E-28; Subtlety builder fixes; spec picker plan
+
+The user's words: "1.0.3 (7ea87b8) installed on live and PTR, verified against the package. The build being tested is 1.0.3: E-27 weapon checks on Rogue/Warrior/Shaman/Hunter, plus the Warlock 1.0.1 and Druid review leftovers. Results come with "logged out, check".
+D-048 approved, start with probe E-28. Answers:
+1. Macros from the Forever guides only (Icy Veins, Mobalytics), each with its source. No ClassIntel-written macros yet.
+2. Rogue swap: keep the <your dagger> placeholder plus a "replace with your weapon's name" note. Revisit after E-27.
+3. E-28 write test OK on one character: never overwrite an existing macro, report clearly if slots are full, delete CICHECK afterward.
+4. Druid travel: show each form line from the level that form is learned (gate per form), not only from 30.
+Subtlety fixes (never reached you; still present in 7ea87b8, level 30 shows both "Hemorrhage to build" and "Sinister Strike to build"):
+a. With Hemorrhage known (30+), Subtlety drops the Sinister Strike and Backstab builder steps; Hemorrhage is the only builder.
+b. Add a note for Subtlety under 30: "Subtlety plays like Combat until Hemorrhage (30)."
+c. Audit every class for the same pattern (a talent builder that should replace the base builder) and fix any found, with regression tests.
+Then a short plan for a spec picker: auto-detect as now, plus a player override that shows on a 'split'/'below10' state; plan only, no code until I approve."
+
+Claude, within: answer 1 names Icy Veins and Mobalytics; the plan's list also had Method and Warcraft Tavern Forever macros (the guides I could read). Kept as Forever guides with their source, none written by ClassIntel; open to the owner. Audit c: only Assassination had the same pattern, and Mutilate needs a dagger in each hand, so Sinister Strike stays there as "Without a dagger in each hand: ...". Druid Claw/Shred are by position, not a talent builder.

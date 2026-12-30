@@ -1579,3 +1579,65 @@ T.describe('ClassIntelCheck: E-27, weapons, poisons and imbues, weapon skills (D
     ITEMS[16] = 501
   end)
 end)
+
+T.describe('ClassIntelCheck: E-28, macros (D-048)', function()
+  local function boot(setup)
+    local W = F.new()
+    local M = { list = {}, calls = {} }
+    W.env.MAX_ACCOUNT_MACROS, W.env.MAX_CHARACTER_MACROS = 120, 18
+    W.env.GetNumMacros = function() local c = 0; for _ in pairs(M.list) do c = c + 1 end; return 3, (M.char or 2) + c end
+    W.env.GetMacroIndexByName = function(n) for i, m in pairs(M.list) do if m.name == n then return i end end; return 0 end
+    W.env.CreateMacro = function(n, icon, body, per) M.calls[#M.calls + 1] = 'create'; M.list[121] = { name = n, body = body, per = per }; return 121 end
+    W.env.GetMacroInfo = function(i) local m = M.list[i]; if m then return m.name, 134400, m.body end end
+    W.env.PickupMacro = function(i) M.calls[#M.calls + 1] = 'pickup' end
+    W.env.ClearCursor = function() M.calls[#M.calls + 1] = 'clear' end
+    W.env.DeleteMacro = function(i) M.calls[#M.calls + 1] = 'delete'; if not M.keep then M.list[i] = nil end end
+    W.env.EditMacro = function() M.calls[#M.calls + 1] = 'edit' end
+    if setup then setup(W, M) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB, M
+  end
+  T.it('every run: which calls exist, counts, limits and free slots; no macro text read', function()
+    local _, _, db = boot()
+    local m = db.runs[1].macros
+    T.eq(m.status, 'pass'); T.eq(m.calls.CreateMacro, true); T.eq(m.account, 3); T.eq(m.character, 2)
+    T.eq(m.maxCharacter, 18); T.eq(m.freeCharacter, 16); T.eq(m.freeAccount, 117)
+  end)
+  T.it('/cicheck macro: creates CICHECK on the character list, reads it back, picks up, clears, deletes; never edits', function()
+    local W, NS, db, M = boot()
+    W.env.SlashCmdList.CLASSINTELCHECK('macro')
+    local t = db.macroTest
+    T.eq(t.result, 'pass', tostring(t.why))
+    T.eq(table.concat(M.calls, ','), 'create,pickup,clear,delete')
+    T.isnil(next(M.list)); T.eq(t.steps[2].k, 'create')
+  end)
+  T.it('refuses when CICHECK exists (never overwritten), when the list is full, and in combat', function()
+    local W, _, db, M = boot(function(W, M) M.list[5] = { name = 'CICHECK', body = 'mine' } end)
+    W.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db.macroTest.result, 'not run'); T.eq(#M.calls, 0); T.eq(M.list[5].body, 'mine')
+    local W2, _, db2, M2 = boot(function(W, M) M.char = 18 end)
+    W2.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db2.macroTest.result, 'not run'); T.truthy(db2.macroTest.why:find('full', 1, true)); T.eq(#M2.calls, 0)
+    local W3, _, db3, M3 = boot()
+    W3.env.InCombatLockdown = function() return true end
+    W3.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db3.macroTest.why, 'in combat'); T.eq(#M3.calls, 0)
+  end)
+  T.it('a delete that fails says so; a blocked call is reported as blocked', function()
+    local W, _, db = boot(function(W, M) M.keep = true end)
+    W.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db.macroTest.result, 'fail'); T.truthy(db.macroTest.why:find('delete it in /macro', 1, true))
+    local W2, _, db2 = boot(function(W)
+      local old = W.env.CreateMacro
+      W.env.CreateMacro = function(...) W:fire('ADDON_ACTION_BLOCKED', 'ClassIntelCheck', 'CreateMacro'); return old(...) end
+    end)
+    W2.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db2.macroTest.result, 'blocked')
+  end)
+  T.it('no macro API: the run records it as a fail, the test does not run', function()
+    local W, _, db = boot(function(W) W.env.GetNumMacros = nil; W.env.CreateMacro = nil end)
+    T.eq(db.runs[1].macros.status, 'fail')
+    W.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db.macroTest.result, 'not run')
+  end)
+end)

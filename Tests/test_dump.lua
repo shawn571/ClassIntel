@@ -213,3 +213,26 @@ T.describe('D-047 answer 1: Ambush needs a dagger in the main hand', function()
     T.truthy(has(row(20, 'ROGUE', 'subtlety', 'quest'), 'Ambush with a dagger in your main hand'))
   end)
 end)
+
+T.describe('D-049: Subtlety builds with Hemorrhage only, once it has it', function()
+  T.it('at 30+ no Sinister Strike or Backstab builder step; under 30 the note and the Combat-style builders', function()
+    for _, lv in ipairs({ 30, 40, 60 }) do
+      for _, sit in ipairs({ 'quest', 'tough', 'multi', 'trash', 'boss' }) do
+        local r = row(lv, 'ROGUE', 'subtlety', sit)
+        T.falsy(has(r, 'Sinister Strike to build combo points'), lv .. ' ' .. sit)
+        T.falsy(has(r, 'Backstab instead of Sinister Strike'), lv .. ' ' .. sit)
+        T.falsy(has(r, 'plays like Combat'), lv .. ' ' .. sit)
+      end
+      T.truthy(has(row(lv, 'ROGUE', 'subtlety', 'quest'), 'Hemorrhage to build') or lv >= 40, lv)
+    end
+    local r = row(20, 'ROGUE', 'subtlety', 'quest')
+    T.truthy(has(r, 'Subtlety plays like Combat until Hemorrhage (30).'), D.Line(r))
+    T.truthy(has(r, 'Sinister Strike to build combo points'), D.Line(r))
+  end)
+  T.it('audit: Assassination with Mutilate keeps Sinister Strike only for a Rogue without two daggers', function()
+    local r = row(40, 'ROGUE', 'assassination', 'quest')
+    T.truthy(has(r, 'Without a dagger in each hand: Sinister Strike'), D.Line(r))
+    T.falsy(has(r, '. Sinister Strike to build combo points'))
+    T.truthy(has(row(20, 'ROGUE', 'assassination', 'quest'), 'Sinister Strike to build combo points'))
+  end)
+end)

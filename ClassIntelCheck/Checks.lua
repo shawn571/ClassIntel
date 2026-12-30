@@ -914,6 +914,21 @@ function C.Weapons()
   return r
 end
 
+--- D-048 (E-28): can an add-on read and make macros on Forever, and how many slots are free? Read only: which
+--- macro calls exist, the counts (GetNumMacros: account, character) and the limits (MAX_ACCOUNT_MACROS,
+--- MAX_CHARACTER_MACROS). Never reads a macro's text. The write test is R.MacroTest (/cicheck macro).
+C.MACRO_CALLS = { 'GetNumMacros', 'CreateMacro', 'PickupMacro', 'GetMacroInfo', 'GetMacroIndexByName', 'DeleteMacro', 'EditMacro', 'ClearCursor' }
+function C.Macros()
+  local r = { status = 'pass', calls = {} }
+  for _, n in ipairs(C.MACRO_CALLS) do r.calls[n] = type(NS.env[n]) == 'function' end
+  local ok, acc, char = NS.call('GetNumMacros')
+  if ok then r.account, r.character = NS.num(acc), NS.num(char) else r.status = 'fail'; r.why = 'no GetNumMacros' end
+  r.maxAccount, r.maxCharacter = NS.num(NS.env.MAX_ACCOUNT_MACROS), NS.num(NS.env.MAX_CHARACTER_MACROS)
+  if r.maxCharacter and r.character then r.freeCharacter = r.maxCharacter - r.character end
+  if r.maxAccount and r.account then r.freeAccount = r.maxAccount - r.account end
+  return r
+end
+
 function C.Discover()
   local out = { namespaces = {}, globals = {} }
   for _, ns in ipairs(C.NAMESPACES) do out.namespaces[ns] = NS.functionNames(ns) or 'missing' end

@@ -40,6 +40,15 @@ local SND = guide('method', { 'Slice and Dice' }, 'Slice and Dice before your ot
 local GHOST = sim({ 'Ghostly Strike' }, 'Ghostly Strike whenever it is ready (from behind, or from any side with Dirty Deeds).')
 local BUILD = sim({ 'Sinister Strike' }, 'Sinister Strike to build combo points.')
 local BACKSTAB = guide('method', { 'Backstab' }, 'With a dagger, from behind: Backstab instead of Sinister Strike.', 'single')
+-- D-049 (owner): with Hemorrhage (Subtlety talent, tier 5 = level 30) it is Subtlety's only builder, so the Sinister
+-- Strike and Backstab builder steps end there; before it, Subtlety plays like Combat (a note says so)
+local function until_(step, spell) local c = {}; for k, v in pairs(step) do c[k] = v end; c.notKnown = spell; return c end
+local SUB_BUILD, SUB_BACKSTAB = until_(BUILD, 'Hemorrhage'), until_(BACKSTAB, 'Hemorrhage')
+local SUB_NOTE = { text = 'Subtlety plays like Combat until Hemorrhage (30).', source = 'own', noteKey = 'PLAY_RULE_OWNER',
+  free = true, notKnown = 'Hemorrhage', opt = { 'Hemorrhage' } }   -- names Hemorrhage before the player has it
+-- D-049 audit: Mutilate needs a dagger in each hand, so with it Sinister Strike stays, for a Rogue without two daggers
+local MUT_BUILD = sim({ 'Sinister Strike' }, 'Without a dagger in each hand: Sinister Strike to build combo points.', nil, { mutsplat = true, mut = true })
+local BASE_BUILD = until_(BUILD, nil); BASE_BUILD.vs = { splat = true, base = true }
 local EVADE = guide('method', { 'Evasion' }, 'When your health gets low: Evasion. If that is not enough, Vanish and get away.')
 EVADE.free = true   -- D-046 fix 3: a way out, not a rotation step; never pushed out by the 7-step limit
 -- D-020 guide steps (read 2026-12-20, our words): Kick to stop a spell (Warcraft Tavern); Feint lowers how angry
@@ -117,7 +126,7 @@ CI.Data.PLAY.ROGUE = {
         sim({ 'Cold Blood' }, 'Cold Blood at 5 combo points, just before your finisher.', nil, { splat = true, base = true }),
         evis(),
         sim({ 'Mutilate' }, 'Mutilate to build combo points (needs a dagger in each hand).'),
-        BUILD, BACKSTAB, EVADE, REST,
+        MUT_BUILD, BASE_BUILD, BACKSTAB, EVADE, REST,
       },
       variants = {
         { key = 'mutsplat', needs = { 'Mutilate', 'Blood Splatter' }, label = 'Mutilate and Blood Splatter build' },
@@ -172,7 +181,7 @@ CI.Data.PLAY.ROGUE = {
     },
     subtlety = {
       steps = {
-        OPEN, SAP, GROUP, ONE, KICK, FEINT, STOP, EXPOSE, SNDBOSS, PREMED,
+        SUB_NOTE, OPEN, SAP, GROUP, ONE, KICK, FEINT, STOP, EXPOSE, SNDBOSS, PREMED,
         sim({ 'Shank' }, 'Shank at 3 combo points or fewer: Boot Knife makes it give combo points. Needs an off-hand weapon.', nil,
           { bkhemo = true, bk = true }),
         sim({ 'Shank' }, 'Shank whenever it is ready, for energy. Needs a weapon in your off hand.', nil, { hemo = true, base = true }),
@@ -181,7 +190,7 @@ CI.Data.PLAY.ROGUE = {
           { bkhemo = true, hemo = true }),
         SND, evis(), GHOST,
         sim({ 'Hemorrhage' }, 'Hemorrhage to build combo points.'),
-        BUILD, BACKSTAB, EVADE, REST,
+        SUB_BUILD, SUB_BACKSTAB, EVADE, REST,
       },
       variants = {
         { key = 'bkhemo', needs = { 'Boot Knife', 'Hemorrhage' }, label = 'Hemorrhage and Boot Knife build' },

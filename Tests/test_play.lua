@@ -69,7 +69,8 @@ T.describe('M3: the imported WoWSims lists and our steps agree', function()
           if opener then idx = nil end                                  -- an opener step may come first
           if idx then T.truthy(idx > last or (st.vs and idx == last), key .. ': out of order: ' .. st.text); last = idx end
         elseif st.source == 'own' then                                 -- D-041 ruling: ClassIntel's own step, said so
-          T.eq(st.noteKey, 'PLAY_INFERENCE', 'own step marked: ' .. st.text)
+          -- D-049: an owner's rule in a play file is marked as one (as in SituationSteps)
+          T.truthy(st.noteKey == 'PLAY_INFERENCE' or st.noteKey == 'PLAY_RULE_OWNER', 'own step marked: ' .. st.text)
         else
           T.eq(st.source, 'guide'); T.truthy(G[st.guide], 'guide named: ' .. st.text)
         end
