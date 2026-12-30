@@ -1505,3 +1505,77 @@ T.describe('ClassIntelCheck: E-26, the pet\'s own spellbook (D-045)', function()
     T.eq(db2.runs[1].petBook.status, 'fail')
   end)
 end)
+
+T.describe('ClassIntelCheck: E-27, weapons, poisons and imbues, weapon skills (D-047)', function()
+  local function boot(setup)
+    local W = F.new({ class = 'ROGUE', classLoc = 'Rogue' })
+    if setup then setup(W) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB
+  end
+  local ITEMS = { [16] = 501, [17] = 502 }
+  local INFO = { [501] = { 'Daggers', 'INVTYPE_WEAPON', 2, 15 }, [502] = { 'One-Handed Swords', 'INVTYPE_WEAPON', 2, 7 } }
+  local SKILLS = { { 'Weapon Skills', true }, { 'Daggers', false, 95, 100 }, { 'Swords', false, 60, 100 } }
+  local function rogue(W, extra)
+    W.env.GetInventoryItemID = function(u, slot) return ITEMS[slot] end
+    W.env.C_Item.GetItemInfoInstant = function(id)
+      local i = INFO[id]; if i then return id, 'Weapon', i[1], i[2], 1, i[3], i[4] end
+    end
+    W.env.UnitAttackSpeed = function() return 1.8, 2.6 end
+    W.env.GetWeaponEnchantInfo = function() return true, 3500000, 40, 323, false, nil, nil, nil end
+    W.env.CanDualWield = function() return true end
+    W.env.IsPlayerSpell = function(id) return id == 674 end
+    W.env.GetNumSkillLines = function() return #SKILLS end
+    W.env.GetSkillLineInfo = function(i) local s = SKILLS[i]; if s then return s[1], s[2], true, s[3], 0, 0, s[4] end end
+    if extra then extra(W) end
+  end
+  T.it('a Rogue with a dagger and a sword: type, hand, speed, poison per hand, dual wield, skills', function()
+    local _, _, db = boot(function(W) rogue(W) end)
+    local w = db.runs[1].weapons
+    T.eq(w.status, 'pass')
+    T.eq(w.slots[1].subclassID, 15); T.eq(w.slots[1].subText, 'Daggers'); T.eq(w.slots[1].equipLoc, 'INVTYPE_WEAPON')
+    T.eq(w.slots[2].subclassID, 7); T.isnil(w.slots[3].item)
+    T.eq(w.speed.main, 1.8); T.eq(w.speed.off, 2.6)
+    T.eq(w.enchant.main, true); T.eq(w.enchant.mainID, 323); T.eq(w.enchant.mainCharges, 40); T.eq(w.enchant.off, false)
+    T.eq(w.canDualWield, true); T.eq(w.dualWieldSpell, true)
+    T.eq(#w.skills, 3); T.eq(w.skills[2].n, 'Daggers'); T.eq(w.skills[2].rank, 95); T.eq(w.skills[2].max, 100); T.eq(w.skills[1].header, true)
+    T.eq(w.paths.info, 'C_Item.GetItemInfoInstant'); T.eq(w.paths.enchant, 'GetWeaponEnchantInfo'); T.eq(w.paths.skills, 'GetSkillLineInfo')
+    T.eq(db.weapons.ROGUE.last.slots[1].subclassID, 15); T.eq(#db.weapons.ROGUE.kinds, 1)
+  end)
+  T.it('missing calls are recorded as missing, never guessed; a secret flag stays secret', function()
+    local _, _, db = boot(function(W) rogue(W, function()
+      W.env.GetWeaponEnchantInfo = nil; W.env.CanDualWield = nil; W.env.GetNumSkillLines = nil
+      local SECRET = setmetatable({}, { __tostring = function(t) return t end })
+      W.env.issecretvalue = function(v) return v == SECRET end
+      W.env.IsPlayerSpell = function() return SECRET end
+    end) end)
+    local w = db.runs[1].weapons
+    T.eq(w.paths.enchant, 'missing'); T.isnil(w.enchant); T.eq(w.canDualWield, 'missing'); T.eq(w.paths.skills, 'missing')
+    T.eq(w.dualWieldSpell, 'secret')
+  end)
+  T.it('no weapon: n/a; worn weapons with no item info: fail', function()
+    local _, _, db = boot(function(W) W.env.GetInventoryItemID = function() return nil end end)
+    T.eq(db.runs[1].weapons.status, 'n/a')
+    local _, _, db2 = boot(function(W) rogue(W, function() W.env.C_Item.GetItemInfoInstant = function() return nil end; W.env.GetItemInfoInstant = nil end) end)
+    T.eq(db2.runs[1].weapons.status, 'fail'); T.eq(db2.runs[1].weapons.slots[1].info, 'missing')
+  end)
+  T.it('a weapon change out of combat updates the record; kinds are capped, the oldest dropped; none in combat', function()
+    local W, NS, db = boot(function(W) rogue(W) end)
+    INFO[503] = { 'Fist Weapons', 'INVTYPE_WEAPON', 2, 13 }
+    ITEMS[16] = 503
+    W:fire('UNIT_INVENTORY_CHANGED', 'player')
+    T.eq(db.weapons.ROGUE.last.slots[1].subclassID, 13); T.eq(#db.weapons.ROGUE.kinds, 2)
+    W.env.InCombatLockdown = function() return true end
+    ITEMS[16] = 501
+    W:fire('UNIT_INVENTORY_CHANGED', 'player')
+    T.eq(db.weapons.ROGUE.last.slots[1].subclassID, 13)
+    W.env.InCombatLockdown = function() return false end
+    for i = 1, NS.Run.MAX_WEAPON_KINDS + 5 do
+      INFO[600 + i] = { 'x', 'INVTYPE_WEAPON', 2, 100 + i }; ITEMS[16] = 600 + i
+      W:fire('UNIT_INVENTORY_CHANGED', 'player')
+    end
+    T.eq(#db.weapons.ROGUE.kinds, NS.Run.MAX_WEAPON_KINDS)
+    T.eq(db.weapons.ROGUE.last.slots[1].subclassID, 100 + NS.Run.MAX_WEAPON_KINDS + 5)
+    ITEMS[16] = 501
+  end)
+end)

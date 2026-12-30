@@ -49,8 +49,9 @@ CI.Data.STEP_TEXTS = {
     ['With a dagger, from behind: Backstab instead of Sinister Strike.'] = { opt = { 'Sinister Strike' } },
     ['In trouble: Evasion, or Gouge to stop the enemy for a few seconds.'] = { alts = {
       'In trouble: Evasion.', 'In trouble: Gouge to stop the enemy for a few seconds.' } },
-    ['Before you pull: Stealth, get behind the enemy, then Ambush (or Garrote on an enemy that will live long).'] = { alts = {
-      'Before you pull: Stealth, get behind the enemy, then Ambush.',
+    ['Before you pull: Stealth, get behind the enemy, then Ambush with a dagger in your main hand (or Garrote on an enemy that will live long).'] = { alts = {
+      -- D-047 answer 1: Ambush needs a dagger in the main hand (Icy Veins Forever Subtlety; WoWSims ambush.go HasDagger)
+      'Before you pull: Stealth, get behind the enemy, then Ambush with a dagger in your main hand.',
       'Before you pull: Stealth, then Garrote on an enemy that will live long.',
       -- D-046: before Garrote (14) and Ambush (18), Stealth and getting behind still open the fight (Method)
       'Before you pull: Stealth and get behind the enemy, then start with Backstab (dagger) or Sinister Strike.' } },

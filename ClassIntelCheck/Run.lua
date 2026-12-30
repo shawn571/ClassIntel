@@ -149,6 +149,9 @@ function R.RunAll(reason)
   run.build = C.Build()                                -- D-033 (E-25): live 1.60.1 or the 1.60.2 PTR
   local okP, pet = pcall(C.PetBook)                    -- D-045 (E-26): a pet's own spellbook, never stops the run
   run.petBook = okP and pet or { status = 'fail', why = tostring(pet) }
+  local okW, wpn = pcall(C.Weapons)                    -- D-047 (E-27): weapons, enchants, skills; never stops the run
+  run.weapons = okW and wpn or { status = 'fail', why = tostring(wpn) }
+  if okW then pcall(R.RecordWeapons, wpn, class, level) end
   local d = db()
   table.insert(d.runs, run)
   while #d.runs > R.MAX_RUNS do table.remove(d.runs, 1) end
@@ -425,6 +428,30 @@ function R.RetryWeapon(itemID, success)
 end
 
 --- After a level-up run, talent events for 10 s make no run of their own (they come with the level up).
+--- D-047 (E-27): the newest weapons record per class, plus each kind of weapon setup seen (main and off hand
+--- subclass and equip location), at most R.MAX_WEAPON_KINDS per class, the oldest dropped. Out of combat only.
+R.MAX_WEAPON_KINDS = 20
+function R.RecordWeapons(w, class, level)
+  if type(w) ~= 'table' or not class then return end
+  local d = db()
+  d.weapons = type(d.weapons) == 'table' and d.weapons or {}
+  local c = type(d.weapons[class]) == 'table' and d.weapons[class] or { kinds = {} }
+  d.weapons[class] = c
+  c.last, c.level, c.v = w, level, NS.VERSION
+  local function k(s) return tostring(s.subclassID) .. ':' .. tostring(s.equipLoc) end
+  local key = k(w.slots[1] or {}) .. '|' .. k(w.slots[2] or {}) .. '|' .. k(w.slots[3] or {})
+  for i = #c.kinds, 1, -1 do if c.kinds[i].key == key then table.remove(c.kinds, i) end end
+  c.kinds[#c.kinds + 1] = { key = key, level = level, enchant = w.enchant }
+  while #c.kinds > R.MAX_WEAPON_KINDS do table.remove(c.kinds, 1) end
+end
+
+function R.WeaponsChanged()
+  if NS.plain(NS.val('InCombatLockdown')) then return end
+  local classLoc, class = NS.val('UnitClass', 'player')
+  local ok, w = pcall(C.Weapons)
+  if ok then R.RecordWeapons(w, class, NS.val('UnitLevel', 'player')) end
+end
+
 function R.MarkLevelUpRun()
   R.quietTalents = true
   local ok = NS.callIn('C_Timer', 'After', 10, function() R.quietTalents = nil end)
@@ -492,6 +519,8 @@ function R.OnEvent(_, event, a1, a2, a3)      -- a2 of UNIT_SPELLCAST_SUCCEEDED 
     if NS.Leveling then pcall(NS.Leveling.RecordSituation, 'target') end   -- E-21 (D-020)
   elseif event == 'UPDATE_SHAPESHIFT_FORM' then
     if R.loggedIn then pcall(R.FormChanged) end
+  elseif event == 'UNIT_INVENTORY_CHANGED' then
+    if a1 == 'player' and R.loggedIn then pcall(R.WeaponsChanged) end   -- E-27 (D-047)
   elseif event == 'GET_ITEM_INFO_RECEIVED' then
     R.RetryWeapon(a1, a2)
   elseif event == 'PLAYER_REGEN_DISABLED' then
@@ -570,7 +599,7 @@ function R.Start()
   R.frame = f
   for _, e in ipairs(R.EVENTS) do R.counts[e] = 0; pcall(f.RegisterEvent, f, e) end
   for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'TRAINER_SHOW', 'TRAINER_UPDATE', 'TRAINER_CLOSED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED',
-    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM', 'PLAYER_DEAD', 'UNIT_HEALTH', 'UNIT_POWER_UPDATE', 'UNIT_SPELLCAST_SUCCEEDED' }) do
+    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM', 'PLAYER_DEAD', 'UNIT_HEALTH', 'UNIT_POWER_UPDATE', 'UNIT_SPELLCAST_SUCCEEDED', 'UNIT_INVENTORY_CHANGED' }) do
     pcall(f.RegisterEvent, f, e)
   end
   pcall(f.SetScript, f, 'OnEvent', R.OnEvent)

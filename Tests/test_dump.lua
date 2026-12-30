@@ -198,3 +198,18 @@ T.describe('D-046: the Paladin and Priest audit rows', function()
     end
   end)
 end)
+
+T.describe('D-047 answer 1: Ambush needs a dagger in the main hand', function()
+  T.it('the Rogue opener says so wherever it names Ambush', function()
+    for _, lv in ipairs({ 20, 40 }) do
+      for _, r in ipairs(run(lv)) do
+        if r.class == 'ROGUE' then
+          for _, l in ipairs(r.lines) do
+            if l.text:find('then Ambush', 1, true) then T.truthy(l.text:find('dagger in your main hand', 1, true), l.text) end
+          end
+        end
+      end
+    end
+    T.truthy(has(row(20, 'ROGUE', 'subtlety', 'quest'), 'Ambush with a dagger in your main hand'))
+  end)
+end)

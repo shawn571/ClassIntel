@@ -31,7 +31,7 @@ local function tac(st) st.tac = true; return st end
 local function own(text, sits) return { text = text, source = 'own', noteKey = 'PLAY_INFERENCE', sits = sits, free = true } end
 
 local OPEN = guide('method', { 'Stealth', 'Ambush', 'Garrote' },
-  'Before you pull: Stealth, get behind the enemy, then Ambush (or Garrote on an enemy that will live long).')
+  'Before you pull: Stealth, get behind the enemy, then Ambush with a dagger in your main hand (or Garrote on an enemy that will live long).')
 local PREMED = sim({ 'Premeditation' }, 'In Stealth, just before your opener: Premeditation, for 2 free combo points.')
 local FLURRY = sim({ 'Blade Flurry' }, 'With two or more enemies: Blade Flurry, so your hits strike a second enemy.', 'multi')
 local SHANK = sim({ 'Shank' }, 'Shank whenever it is ready, for energy. Needs a weapon in your off hand.')

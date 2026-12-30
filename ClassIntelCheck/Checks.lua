@@ -31,7 +31,8 @@ C.GLOBALS = { 'GetMaxPlayerLevel', 'GetNumTrainerServices', 'GetTrainerServiceIn
   'GetTrainerServiceTypeFilter', 'GetSpellInfo', 'GetSpellBookItemInfo', 'GetSpellBookItemName', 'GetNumSpellTabs', 'GetSpellTabInfo',
   'IsSpellKnown', 'IsPlayerSpell', 'GetSpellLevelLearned', 'GetNumTalentTabs', 'GetTalentInfo', 'GetSpecialization',
   'GetNumSpecializations', 'GetItemStats', 'UnitDamage', 'UnitAttackSpeed', 'UnitStat', 'GetInventoryItemLink', 'UnitArmor',
-  'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded', 'issecretvalue', 'canaccessvalue' }
+  'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded', 'issecretvalue', 'canaccessvalue',
+  'GetWeaponEnchantInfo', 'CanDualWield', 'GetNumSkillLines', 'GetSkillLineInfo', 'UnitRangedDamage', 'IsPlayerSpell' }
 
 local MAX_BOOK = 200
 
@@ -846,6 +847,70 @@ function C.PetBook()
     end
   end
   if #r.spells == 0 then r.status = 'fail'; r.why = 'pet spells counted but none could be read' end
+  return r
+end
+
+--- D-047 (E-27): what ClassIntel could read about the player's weapons, before any Weapons section is built.
+--- Per slot (16 main hand, 17 off hand, 18 ranged): item ID, class and subclass IDs, the subclass text and equip
+--- location (GetItemInfoInstant), DPS (GetItemStats); per hand speed (UnitAttackSpeed, UnitRangedDamage); the poison
+--- or imbue state (GetWeaponEnchantInfo); dual wield (CanDualWield, IsPlayerSpell 674); the skill list (name, rank,
+--- max: GetNumSkillLines / GetSkillLineInfo). Each part records the path that worked or "missing" (fail loud: a
+--- missing call is recorded, never guessed). No item links, names of the player or GUIDs are saved.
+C.DUAL_WIELD_ID = 674
+local function flag(v)          -- true / false, or 'secret' (never a secret read as true)
+  local p = NS.plain(v)
+  if p == 'secret' then return 'secret' end
+  return p and true or false
+end
+function C.Weapons()
+  local r = { status = 'pass', slots = {}, paths = {} }
+  for _, slot in ipairs({ 16, 17, 18 }) do
+    local s = { slot = slot }
+    local okI, id = NS.call('GetInventoryItemID', 'player', slot)
+    s.item = okI and NS.num(id) or nil
+    if s.item then
+      local ok, _, _, sub, loc, _, cls, subID = NS.callIn('C_Item', 'GetItemInfoInstant', s.item)
+      local path = 'C_Item.GetItemInfoInstant'
+      if not ok or cls == nil then ok, _, _, sub, loc, _, cls, subID = NS.call('GetItemInfoInstant', s.item); path = 'GetItemInfoInstant' end
+      if ok and cls ~= nil then
+        s.classID, s.subclassID, s.subText, s.equipLoc = NS.num(cls), NS.num(subID), NS.plain(sub), NS.plain(loc)
+        r.paths.info = r.paths.info or path
+      else s.info = 'missing' end
+      local okL, link = NS.call('GetInventoryItemLink', 'player', slot)
+      if okL and link then
+        local st, how = itemStats(link)
+        if st then s.dps = NS.num(st.ITEM_MOD_DAMAGE_PER_SECOND_SHORT); r.paths.dps = r.paths.dps or how
+        else s.notLoaded = true end
+      end
+    end
+    r.slots[#r.slots + 1] = s
+  end
+  local okA, mh, oh = NS.call('UnitAttackSpeed', 'player')
+  if okA then r.speed = { main = NS.num(mh), off = NS.num(oh) }; r.paths.speed = 'UnitAttackSpeed' else r.paths.speed = 'missing' end
+  local okR, rs = NS.call('UnitRangedDamage', 'player')
+  if okR then r.rangedSpeed = NS.num(rs) end
+  local okE, hasM, expM, chM, idM, hasO, expO, chO, idO = NS.call('GetWeaponEnchantInfo')
+  if okE then
+    r.enchant = { main = flag(hasM), mainCharges = NS.num(chM), mainID = NS.num(idM), mainLeft = NS.num(expM),
+      off = flag(hasO), offCharges = NS.num(chO), offID = NS.num(idO), offLeft = NS.num(expO) }
+    r.paths.enchant = 'GetWeaponEnchantInfo'
+  else r.paths.enchant = 'missing' end
+  local okD, can = NS.call('CanDualWield')
+  if okD then r.canDualWield = flag(can) else r.canDualWield = 'missing' end
+  local okP, known = NS.call('IsPlayerSpell', C.DUAL_WIELD_ID)
+  if okP then r.dualWieldSpell = flag(known) else r.dualWieldSpell = 'missing' end
+  local okN, n = NS.call('GetNumSkillLines')
+  n = okN and NS.num(n) or nil
+  if n then
+    r.skills, r.paths.skills = {}, 'GetSkillLineInfo'
+    for i = 1, math.min(n, 80) do
+      local ok, name, header, _, rank, _, _, max = NS.call('GetSkillLineInfo', i)
+      if ok and name then r.skills[#r.skills + 1] = { n = NS.plain(name), header = flag(header) == true or nil, rank = NS.num(rank), max = NS.num(max) } end
+    end
+    if #r.skills == 0 then r.paths.skills = 'GetSkillLineInfo (no rows)' end
+  else r.paths.skills = 'missing' end
+  if r.paths.info == nil and (r.slots[1].item or r.slots[2].item or r.slots[3].item) then r.status = 'fail'; r.why = 'weapons worn but no item info read'
+  elseif not (r.slots[1].item or r.slots[2].item or r.slots[3].item) then r.status = 'n/a'; r.why = 'no weapon worn' end
   return r
 end
 

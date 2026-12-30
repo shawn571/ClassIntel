@@ -624,6 +624,36 @@
    "ruling": "1.0.2 merges into main only on the owner's word",
    "kind": "manual",
    "test": "manual"
+  },
+  {
+   "id": "D-047",
+   "ruling": "Weapons: probe E-27 first; no Weapons display code until its results are in",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-047",
+   "ruling": "E-27 saves weapon type, hand, speed, DPS, poison or imbue per hand, dual wield and skills; a missing call is recorded, a secret stays secret",
+   "kind": "test",
+   "test": "Tests/test_check.lua#missing calls are recorded as missing, never guessed; a secret flag stays secret"
+  },
+  {
+   "id": "D-047",
+   "ruling": "The Rogue opener says Ambush needs a dagger in the main hand",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#the Rogue opener says so wherever it names Ambush"
+  },
+  {
+   "id": "D-047",
+   "ruling": "Weapons advice: no item names; stones by type only (sharpening for blades, weightstones for blunt); poisons Instant on both from 20, Instant main hand and Deadly off hand for elites, rares and dungeons from 30; Fury below 20: a two-hander until Dual Wield (inference)",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-048",
+   "ruling": "Macros tab: design only, no code until the owner approves",
+   "kind": "manual",
+   "test": "manual"
   }
  ]
 }
