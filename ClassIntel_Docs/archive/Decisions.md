@@ -1065,3 +1065,13 @@ c. Audit every class for the same pattern (a talent builder that should replace 
 Then a short plan for a spec picker: auto-detect as now, plus a player override that shows on a 'split'/'below10' state; plan only, no code until I approve."
 
 Claude, within: answer 1 names Icy Veins and Mobalytics; the plan's list also had Method and Warcraft Tavern Forever macros (the guides I could read). Kept as Forever guides with their source, none written by ClassIntel; open to the owner. Audit c: only Assassination had the same pattern, and Mutilate needs a dagger in each hand, so Sinister Strike stays there as "Without a dagger in each hand: ...". Druid Claw/Shred are by position, not a talent builder.
+
+## D-049b / D-050 (2026-12-31): spec picker revised; gear upgrade advice planned
+
+The user's words: "Spec picker: approved in principle, with UX changes and a talent plan added. Revise D049_SpecPicker_Plan.md (plan only, no code):
+1. Each spec button gets one plain line (role, weapons, playstyle) and a "Recommended for leveling" tag taken from the Forever guides, with the source shown. "Spec" gets a tooltip.
+2. Show the picker at all levels (1-9 too) and keep a small "Change spec" link always visible.
+3. Never clear a pick silently: when talents disagree, ask "Your talents point to X. Keep Y or switch?" with two buttons.
+4. Leveling talent plan per spec from the Forever guides (Mobalytics, Icy Veins, Method, Warcraft Tavern; Forever pages only, each linked): "Next point: <talent> (rank n/m)" with a one-line why, the next 3 points, a full list on demand, and a calm note if they spent a point elsewhere. No sims for this now; later the levelsim may test each guide build against 1-2 alternatives, only after E-19 calibration and my approval (S-6).
+5. Macro sources: Method/Warcraft Tavern OK only from Forever pages; each macro links its source URL.
+New feature, separate plan after the picker (D-050, plan only): gear upgrade advice for levels 1-59. [...] Stat weights per spec and level band [...] Item tooltip [...] "Made for someone else" warning [...] Never scold or say "you can't". At 60 hand off to BiSIntel; never two addons writing upgrade lines on the same tooltip. Fold in G-1 (Gear page). List open questions."

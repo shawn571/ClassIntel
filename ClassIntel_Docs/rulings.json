@@ -684,6 +684,30 @@
    "ruling": "Spec picker: plan only, no code until the owner approves",
    "kind": "manual",
    "test": "manual"
+  },
+  {
+   "id": "D-049b",
+   "ruling": "Spec picker at all levels, Change spec link always visible, never clears a pick silently (two-button question)",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-049b",
+   "ruling": "Talent plan from Forever guides only, each linked; no sims until E-19 calibration and owner approval",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-049b",
+   "ruling": "Macros from Method/Warcraft Tavern only from their Forever pages, each linking its source URL",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-050",
+   "ruling": "Gear advice 1-59: never scold or say 'you can't'; at 60 hand off to BiSIntel, never two add-ons' upgrade lines on one tooltip",
+   "kind": "manual",
+   "test": "manual"
   }
  ]
 }
