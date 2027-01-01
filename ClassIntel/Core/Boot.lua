@@ -7,7 +7,7 @@ local ADDON, CI = ...
 --     /classintel            open or close the window, on Home (D-011) (also /ci when no other add-on uses it, D-002 Q-11)
 --     /classintel kit | play | roles | gear      open that page
 --     /classintel welcome    open Home with the welcome (D-011)
---     /classintel reset      put the window back to its default size and place
+--     /classintel reset      put the window back to its default size and place, and forget a picked spec (D-049)
 --     /classintel version    the version
 --     /classintel help       this list
 
@@ -35,6 +35,7 @@ function B.Command(msg)
   if cmd == 'welcome' then WL.Open(); return 'welcome' end      -- in combat the window says it waits
   if cmd == 'reset' then
     local ok, why = W.ResetGeometry()
+    if S.Pick() then S.SetPick(nil); K.Refresh(); P.Print(CI.L.PICK_RESET) end   -- D-049
     P.Print(ok and CI.L.WINDOW_BACK or string.format(CI.L.WINDOW_PROBLEM, tostring(why)))
     return 'reset'
   end

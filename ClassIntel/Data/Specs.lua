@@ -78,3 +78,41 @@ function CI.Data.Supported()
   if #out <= 1 then return out[1] or '' end
   return table.concat(out, ', ', 1, #out - 1) .. ' and ' .. out[#out]
 end
+
+--- D-049: what the spec picker says about each spec. line: our own plain words (role, weapons, playstyle).
+--- rec: the leveling guides that recommend it (keys of the class's Data/<Class>Play.lua GUIDES, Forever pages only,
+--- read 2026-12-31); recFor: 'solo' or 'group' when the guide says which. A class whose guides name no single
+--- spec gets no tag; the picker shows the guide's own advice instead (SPEC_GUIDE_SAYS, owner D-049 answer 1).
+CI.Data.SPEC_LINES = {
+  WARRIOR = { arms = { line = 'A two-handed weapon and big single hits.' },
+    fury = { line = 'A weapon in each hand, fast attacks and lots of rage.' },
+    protection = { line = 'A shield and a one-handed weapon: you take hits best and hold enemies in dungeons.' } },
+  PALADIN = { holy = { line = 'Heals your group; light melee while you level.' },
+    protection = { line = 'A shield: you hold enemies on you in dungeons.' },
+    retribution = { line = 'A two-handed weapon, melee damage with your Seals.', rec = { 'method', 'tavern' } } },
+  ROGUE = { assassination = { line = 'Daggers and poisons, with big finishing moves.' },
+    combat = { line = 'Any melee weapon, steady damage, and you last longer in a fight.', rec = { 'method' }, recFor = 'solo' },
+    subtlety = { line = 'Openers from stealth, and daggers from behind.', rec = { 'method' }, recFor = 'group' } },
+  HUNTER = { beastmastery = { line = 'Your pet does much of the fighting: the easiest to play.', rec = { 'method', 'tavern' } },
+    marksmanship = { line = 'Strong shots from range with a bow, gun or crossbow.' },
+    survival = { line = 'Traps, and melee strikes when an enemy gets close.' } },
+  MAGE = { arcane = { line = 'Strong spells that use a lot of mana.' },
+    fire = { line = 'Fire spells with big hits.' },
+    frost = { line = 'Slows and freezes enemies: the safest way to level.', rec = { 'method', 'tavern' } } },
+  WARLOCK = { affliction = { line = 'Curses and damage over time, so you rest less.', rec = { 'method', 'tavern' } },
+    demonology = { line = 'A stronger demon fights at your side.' },
+    destruction = { line = 'Big direct Fire and Shadow spells.' } },
+  DRUID = { balance = { line = 'Nature and Arcane spells from range.' },
+    feral = { line = 'Cat Form for damage, Bear Form for tanking.', rec = { 'method', 'tavern' } },
+    restoration = { line = 'Heals over time; for groups.' } },
+  PRIEST = { discipline = { line = 'Shields and a wand, so your mana lasts.' },
+    holy = { line = 'The strongest heals, for groups.' },
+    shadow = { line = 'Damage over time and Shadow spells: the best alone.' } },
+  SHAMAN = { elemental = { line = 'Lightning and fire spells from range.' },
+    enhancement = { line = 'Melee with a two-handed weapon, shocks and totems.', rec = { 'method', 'tavern' } },
+    restoration = { line = 'Heals and totems, for groups.' } },
+}
+CI.Data.SPEC_GUIDE_SAYS = {
+  WARRIOR = { guide = 'method', text = 'Arms for groups, Protection for leveling alone.' },
+  PRIEST = { guide = 'method', text = 'switch to Shadow at level 40 and stay in it.' },
+}

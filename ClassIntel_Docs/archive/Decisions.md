@@ -1075,3 +1075,26 @@ The user's words: "Spec picker: approved in principle, with UX changes and a tal
 4. Leveling talent plan per spec from the Forever guides (Mobalytics, Icy Veins, Method, Warcraft Tavern; Forever pages only, each linked): "Next point: <talent> (rank n/m)" with a one-line why, the next 3 points, a full list on demand, and a calm note if they spent a point elsewhere. No sims for this now; later the levelsim may test each guide build against 1-2 alternatives, only after E-19 calibration and my approval (S-6).
 5. Macro sources: Method/Warcraft Tavern OK only from Forever pages; each macro links its source URL.
 New feature, separate plan after the picker (D-050, plan only): gear upgrade advice for levels 1-59. [...] Stat weights per spec and level band [...] Item tooltip [...] "Made for someone else" warning [...] Never scold or say "you can't". At 60 hand off to BiSIntel; never two addons writing upgrade lines on the same tooltip. Fold in G-1 (Gear page). List open questions."
+
+## D-049c / D-042 go (2027-01-01)
+
+The user's words: "Both plans approved (D-049 v2 and D-050, 71bcb03). Build D-049 first, then D-050 starting with probe E-29; each as its own test package after my 1.0.4 results (1.0.4 testing in progress).
+Icy Veins/Mobalytics: Claude read Icy Veins Forever Subtlety leveling; it gives the order in prose only (Subtlety until Hemorrhage at 30, then the rest of Subtlety, then Combat, then Assassination), no point-by-point ranks. Don't wait on me for orders.
+D-049 answers:
+1. Warrior and Priest: no "Recommended" tag; show the guide's own line with its source (Method: Priest "Shadow from 40"; Warrior "Arms for groups, Protection solo").
+2. Rogue, Warrior, Druid, Shaman, Priest: key-talents mode only, no made-up point order. You may add Icy Veins' optional tip as a labelled option: early Improved Sinister Strike and Remorseless Attacks, reset at 30 (source: icy-veins.com/wow-forever/subtlety-rogue-leveling).
+3. Per-spec plans only for now; dungeon tank/healer plans later as their own item.
+D-050 answers:
+1. 5% threshold OK to start; one constant, edge-tested.
+2. Shaman Enhancement: show only the shared part, mark the rest "guides differ", link both.
+3. Name only classes that match both the armor type and the stats (leather + Int: Druid; leather + Agility: Rogue/Druid).
+4. Solo: a neutral "Made for cloth wearers" line only; the "most groups expect you to pass" wording only in a group."
+
+Then: "D-042 Hunter pets: go.
+- Ship probe E-26 in the next test package (with the D-049 build) so pet data comes in early.
+- Build order: D-049, then D-042, then D-050.
+- Add a "Choose a pet" part: best families for leveling/dungeons from Forever guides (Warcraft Tavern best-hunter-pets, Icy Veins hunter-pets-guide), our own words, source linked; family unique ability and diet shown.
+- Teacher table: facts may be looked up on Petopia/Wowhead/ConquestCapped Forever pages, never copied; our own rows with date and how checked, as the plan says. Claude can read pages you get 403 on; list the rows you need and Claude fills them.
+- Open Q1 evidence: ConquestCapped Forever says the new family abilities cost no TP; confirm with E-26."
+
+Claude, within: the Icy Veins Subtlety option is left out because Improved Sinister Strike is not a Forever talent (WoWSims Forever talent trees at the pin); Remorseless Attacks alone would not be the guide's tip. Guide talents from another tree (Method: Pursuit of Justice for Protection Paladin; Puncturing Wounds, Blade Flurry, Riposte for Assassination) are left out of key-mode plans (D-019 rule 6: the spec's own tree). Druid Feline Swiftness and Warrior Tactical Mastery (Method) are not Forever talents.

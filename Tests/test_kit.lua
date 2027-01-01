@@ -763,7 +763,7 @@ T.describe('ClassIntel M2 fix 3: Home and its first-run welcome (D-011)', functi
     T.eq(H.who.text, 'You are a level 24 Paladin.')
     T.eq(H.spec.text, 'Your talents point to: Retribution (damage).')
     T.truthy(H.startButton.on); T.truthy(H.tick.shown)
-    T.eq(CI.Window.footRight.text, 'Sources: game')
+    T.eq(CI.Window.footRight.text, 'Sources: game / guide')   -- D-049: Home's talent plan (guide)
   end)
   T.it('not after a /reload, and only once per session', function()
     local W, CI = session()

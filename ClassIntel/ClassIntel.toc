@@ -34,14 +34,17 @@ Data/SituationSteps.lua
 Data/Learn.lua
 Data/Rotations.lua
 Data/BandSim.lua
+Data/TalentPlans.lua
 Core/Glossary.lua
 Core/Kit.lua
 Core/Trainer.lua
 Core/Situation.lua
 Core/Ideal.lua
+Core/TalentPlan.lua
 Core/Play.lua
 UI/Table.lua
 UI/Window.lua
+UI/SpecPick.lua
 UI/KitPage.lua
 UI/PlayPage.lua
 UI/Home.lua

@@ -27,7 +27,7 @@ C.PALADIN_IDS = {
 }
 
 C.NAMESPACES = { 'C_SpellBook', 'C_Spell', 'C_Traits', 'C_ClassTalents', 'C_SpecializationInfo', 'C_Item', 'C_AddOns', 'C_TooltipInfo' }
-C.GLOBALS = { 'GetMaxPlayerLevel', 'GetNumTrainerServices', 'GetTrainerServiceInfo', 'GetTrainerServiceLevelReq',
+C.GLOBALS = { 'GetMaxPlayerLevel', 'GetTrainerServiceCost', 'GetPetActionInfo', 'GetPetTrainingPoints', 'GetNumTrainerServices', 'GetTrainerServiceInfo', 'GetTrainerServiceLevelReq',
   'GetTrainerServiceTypeFilter', 'GetSpellInfo', 'GetSpellBookItemInfo', 'GetSpellBookItemName', 'GetNumSpellTabs', 'GetSpellTabInfo',
   'IsSpellKnown', 'IsPlayerSpell', 'GetSpellLevelLearned', 'GetNumTalentTabs', 'GetTalentInfo', 'GetSpecialization',
   'GetNumSpecializations', 'GetItemStats', 'UnitDamage', 'UnitAttackSpeed', 'UnitStat', 'GetInventoryItemLink', 'UnitArmor',
@@ -747,7 +747,13 @@ function C.E15(trigger)
   if not ok then return { status = 'fail', why = 'GetNumTrainerServices: ' .. tostring(n) } end
   n = NS.num(n) or 0
   local okT, t = NS.call('GetTime')
+  -- D-042 (E-26): which trainer this is (a pet trainer's rows cost training points, in the cost's 2nd value)
+  local okTT, ttype = NS.callIn('C_Trainer', 'GetTrainerType')
+  local enumT = type(NS.env.Enum) == 'table' and type(NS.env.Enum.TrainerType) == 'table' and NS.env.Enum.TrainerType or nil
+  local trainerType = okTT and NS.plain(ttype) or 'missing'
+  local isPet = enumT and enumT.Pet ~= nil and ttype == enumT.Pet or nil
   local r = { path = 'GetNumTrainerServices + GetTrainerServiceInfo + GetTrainerServiceLevelReq', count = n,
+    trainerType = trainerType, petTrainer = isPet,
     filter = readFilters(), read = { trigger = trigger or 'run', at = okT and t or nil },
     hasLevelReq = NS.has('GetTrainerServiceLevelReq'), hasTooltipInfo = NS.has('C_TooltipInfo', 'GetTrainerService') }
   if n == 0 then r.status, r.why = 'n/a', 'no trainer window open (or it lists nothing)'; return r end
@@ -770,6 +776,8 @@ function C.E15(trigger)
       else
         local okL, lvl = NS.call('GetTrainerServiceLevelReq', i)
         svc.level = okL and NS.num(lvl) or nil
+        local okC, money, points, prof = NS.call('GetTrainerServiceCost', i)   -- D-042: TP cost on a pet trainer
+        if okC then svc.cost = { NS.num(money), NS.num(points), NS.num(prof) } end
         if r.hasTooltipInfo then
           local okTip, data = NS.callIn('C_TooltipInfo', 'GetTrainerService', i)
           if okTip and type(data) == 'table' then svc.id = data.id; svc.tipType = data.type end
@@ -831,8 +839,22 @@ function C.PetBook()
   if not okH then return { status = 'n/a', why = 'no HasPetSpells' } end
   local n = NS.num(count)
   if not has or not n or n < 1 then return { status = 'n/a', why = 'no pet out (or no pet spells)' } end
-  local r = { status = 'pass', count = n, family = NS.orNA(NS.call('UnitCreatureFamily', 'pet')),
+  local okF, fam, famID = NS.call('UnitCreatureFamily', 'pet')
+  local r = { status = 'pass', count = n, family = okF and NS.plain(fam) or 'n/a', familyID = okF and NS.num(famID) or nil,
     petLevel = NS.num(select(2, NS.call('UnitLevel', 'pet'))), spells = {} }
+  -- D-042 (E-26 for Hunter pets): training points, and the pet bar's 10 slots (name, spell ID, autocast)
+  local okT, tp, used = NS.callIn('C_PetInfo', 'GetPetTrainingPoints')
+  r.tpPath = 'C_PetInfo.GetPetTrainingPoints'
+  if not okT or tp == nil then okT, tp, used = NS.call('GetPetTrainingPoints'); r.tpPath = 'GetPetTrainingPoints' end
+  if okT and tp ~= nil then r.tp, r.tpUsed = NS.num(tp), NS.num(used) else r.tpPath = 'missing' end
+  r.actions = {}
+  for i = 1, 10 do
+    local okA, name, _, isToken, isActive, autoAllowed, autoOn, spellID = NS.call('GetPetActionInfo', i)
+    if okA and name then
+      r.actions[#r.actions + 1] = { slot = i, n = NS.plain(name), id = NS.num(spellID), token = isToken and true or nil,
+        autoAllowed = autoAllowed and true or nil, autoOn = autoOn and true or nil }
+    end
+  end
   local bank = type(NS.env.Enum) == 'table' and type(NS.env.Enum.SpellBookSpellBank) == 'table' and NS.env.Enum.SpellBookSpellBank.Pet
   for i = 1, math.min(n, 40) do
     local ok, name, sub = NS.call('GetSpellBookItemName', i, 'pet')
@@ -843,7 +865,9 @@ function C.PetBook()
     end
     if ok and name then
       r.path = r.path or path
-      r.spells[#r.spells + 1] = { n = NS.plain(name), sub = NS.plain(sub) }
+      local okI, info = NS.callIn('C_SpellBook', 'GetSpellBookItemInfo', i, bank)
+      local id = okI and type(info) == 'table' and NS.num(info.spellID) or nil
+      r.spells[#r.spells + 1] = { n = NS.plain(name), sub = NS.plain(sub), id = id }
     end
   end
   if #r.spells == 0 then r.status = 'fail'; r.why = 'pet spells counted but none could be read' end

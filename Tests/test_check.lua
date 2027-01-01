@@ -1641,3 +1641,68 @@ T.describe('ClassIntelCheck: E-28, macros (D-048)', function()
     T.eq(db.macroTest.result, 'not run')
   end)
 end)
+
+T.describe('ClassIntelCheck: E-26 for Hunter pets (D-042)', function()
+  local function boot(setup)
+    local W = F.new({ class = 'HUNTER', classLoc = 'Hunter' })
+    W.env.HasPetSpells = function() return true, 2 end
+    W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'Cat', 2 end end
+    local book = { { 'Claw', 'Rank 2', 16827 }, { 'Growl', 'Rank 1', 2649 } }
+    W.env.GetSpellBookItemName = function(i, bank) if bank == 'pet' and book[i] then return book[i][1], book[i][2] end end
+    W.env.Enum = W.env.Enum or {}; W.env.Enum.SpellBookSpellBank = { Player = 0, Pet = 1 }; W.env.Enum.TrainerType = { Pet = 2 }
+    W.env.C_SpellBook = W.env.C_SpellBook or {}
+    W.env.C_SpellBook.GetSpellBookItemInfo = function(i, bank) if bank == 1 and book[i] then return { spellID = book[i][3] } end end
+    W.env.C_PetInfo = { GetPetTrainingPoints = function() return 12, 5 end }
+    W.env.GetPetActionInfo = function(i)
+      if i == 1 then return 'PET_ACTION_ATTACK', 'tex', true, false end
+      if i == 4 then return 'Growl', 'tex', false, false, true, true, 2649 end
+    end
+    if setup then setup(W) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB
+  end
+  T.it('family with its ID, each pet spell with its spell ID, training points, the bar with the Growl autocast', function()
+    local _, _, db = boot()
+    local p = db.runs[1].petBook
+    T.eq(p.family, 'Cat'); T.eq(p.familyID, 2)
+    T.eq(p.spells[1].id, 16827); T.eq(p.tp, 12); T.eq(p.tpUsed, 5); T.eq(p.tpPath, 'C_PetInfo.GetPetTrainingPoints')
+    T.eq(#p.actions, 2); T.eq(p.actions[2].n, 'Growl'); T.eq(p.actions[2].id, 2649); T.truthy(p.actions[2].autoOn)
+    T.truthy(p.actions[1].token)
+    T.eq(db.pets.HUNTER.last.family, 'Cat', 'kept per class past the run cap')
+  end)
+  T.it('no training points call: recorded as missing, never guessed', function()
+    local _, _, db = boot(function(W) W.env.C_PetInfo = nil; W.env.GetPetTrainingPoints = nil end)
+    T.eq(db.runs[1].petBook.tpPath, 'missing'); T.isnil(db.runs[1].petBook.tp)
+  end)
+  T.it('a pet coming out (UNIT_PET, out of combat) saves it; a new family is kept beside the old; the list is capped', function()
+    local W, NS, db = boot()
+    W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'Boar', 5 end end
+    W:fire('UNIT_PET', 'player'); W:flush()
+    T.truthy(db.pets.HUNTER.byFamily.Cat and db.pets.HUNTER.byFamily.Boar)
+    W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'Bear', 4 end end
+    W:fire('UNIT_PET', 'target'); W:flush()
+    T.isnil(db.pets.HUNTER.byFamily.Bear, 'another unit\'s pet: nothing saved')
+    W.env.InCombatLockdown = function() return true end
+    W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'Wolf', 1 end end
+    W:fire('UNIT_PET', 'player'); W:flush()
+    T.isnil(db.pets.HUNTER.byFamily.Wolf, 'not in combat')
+    W.env.InCombatLockdown = function() return false end
+    for i = 1, NS.Run.MAX_PET_KINDS + 3 do
+      W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'F' .. i, i end end
+      W:fire('UNIT_PET', 'player'); W:flush()
+    end
+    T.eq(#db.pets.HUNTER.order, NS.Run.MAX_PET_KINDS)
+  end)
+  T.it('a pet trainer: the trainer type and each row\'s cost, training points in the 2nd value', function()
+    local W, NS = boot(function(W)
+      W.env.C_Trainer = { GetTrainerType = function() return 2 end }
+      W.env.GetNumTrainerServices = function() return 1 end
+      W.env.GetTrainerServiceInfo = function(i) return 'Bite', 'available', 132278 end
+      W.env.GetTrainerServiceLevelReq = function() return 8 end
+      W.env.GetTrainerServiceCost = function() return 0, 1, 0 end
+    end)
+    local r = NS.Checks.E15('test')
+    T.eq(r.trainerType, 2); T.eq(r.petTrainer, true)
+    T.eq(r.services[1].cost[2], 1)
+  end)
+end)

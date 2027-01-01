@@ -120,7 +120,7 @@ T.describe('ClassIntel: window', function()
     Win.tabs.kit.button.scripts.OnClick()
     T.eq(Win.footRight.text, 'Sources: game / sim / guide / ClassIntel')   -- D-041: the trainer rows (ClassIntel's list) count too
     Win.tabs.home.button.scripts.OnClick()
-    T.eq(Win.footRight.text, 'Sources: game')
+    T.eq(Win.footRight.text, 'Sources: game / guide')   -- D-049: Home now shows the talent plan (guide)
     T.eq(ui.templates, 0)
     T.eq(ui.special[1], 'ClassIntelMainWindow')
   end)

@@ -149,6 +149,7 @@ function R.RunAll(reason)
   run.build = C.Build()                                -- D-033 (E-25): live 1.60.1 or the 1.60.2 PTR
   local okP, pet = pcall(C.PetBook)                    -- D-045 (E-26): a pet's own spellbook, never stops the run
   run.petBook = okP and pet or { status = 'fail', why = tostring(pet) }
+  if okP then pcall(R.RecordPet, pet, class) end           -- D-042: kept per class past the run cap
   local okM, mac = pcall(C.Macros)                     -- D-048 (E-28): macro calls and limits, read only
   run.macros = okM and mac or { status = 'fail', why = tostring(mac) }
   local okW, wpn = pcall(C.Weapons)                    -- D-047 (E-27): weapons, enchants, skills; never stops the run
@@ -521,6 +522,8 @@ function R.OnEvent(_, event, a1, a2, a3)      -- a2 of UNIT_SPELLCAST_SUCCEEDED 
     if NS.Leveling then pcall(NS.Leveling.RecordSituation, 'target') end   -- E-21 (D-020)
   elseif event == 'UPDATE_SHAPESHIFT_FORM' then
     if R.loggedIn then pcall(R.FormChanged) end
+  elseif event == 'UNIT_PET' then
+    if a1 == 'player' and R.loggedIn then pcall(R.PetChanged) end           -- E-26 (D-042)
   elseif event == 'UNIT_INVENTORY_CHANGED' then
     if a1 == 'player' and R.loggedIn then pcall(R.WeaponsChanged) end   -- E-27 (D-047)
   elseif event == 'GET_ITEM_INFO_RECEIVED' then
@@ -629,6 +632,32 @@ function R.MacroTest()
   return done('pass')
 end
 
+--- D-042 (E-26): the pet's book, training points and bar, saved per class when a pet comes out (out of combat,
+--- 1 s later so the book is filled). pets[CLASS] = { last, byFamily = { [family] = newest } } (at most R.MAX_PET_KINDS).
+R.MAX_PET_KINDS = 12
+function R.RecordPet(pet, class)
+  if type(pet) ~= 'table' or pet.status ~= 'pass' then return false end
+  local d = db()
+  d.pets = type(d.pets) == 'table' and d.pets or {}
+  local c = type(d.pets[class]) == 'table' and d.pets[class] or { byFamily = {}, order = {} }
+  d.pets[class] = c
+  pet.v = NS.VERSION
+  c.last = pet
+  local fam = tostring(pet.family)
+  if not c.byFamily[fam] then c.order[#c.order + 1] = fam end
+  c.byFamily[fam] = pet
+  while #c.order > R.MAX_PET_KINDS do c.byFamily[table.remove(c.order, 1)] = nil end
+  return true
+end
+function R.PetChanged()
+  local function go()
+    if NS.plain(NS.val('InCombatLockdown')) then return end
+    local ok, pet = pcall(C.PetBook)
+    if ok then pcall(R.RecordPet, pet, NS.plain(select(3, NS.call('UnitClass', 'player'))) or '?') end
+  end
+  if type(NS.env.C_Timer) == 'table' and type(NS.env.C_Timer.After) == 'function' then pcall(NS.env.C_Timer.After, 1, go) else go() end
+end
+
 function R.Command(msg)
   local cmd = string.lower(tostring(msg or '')):match('^%s*(%S*)') or ''
   if cmd == '' or cmd == 'run' then R.RunAll('command'); R.Review(); return 'run' end
@@ -651,7 +680,7 @@ function R.Start()
   R.frame = f
   for _, e in ipairs(R.EVENTS) do R.counts[e] = 0; pcall(f.RegisterEvent, f, e) end
   for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'TRAINER_SHOW', 'TRAINER_UPDATE', 'TRAINER_CLOSED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED',
-    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM', 'PLAYER_DEAD', 'UNIT_HEALTH', 'UNIT_POWER_UPDATE', 'UNIT_SPELLCAST_SUCCEEDED', 'UNIT_INVENTORY_CHANGED' }) do
+    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM', 'PLAYER_DEAD', 'UNIT_HEALTH', 'UNIT_POWER_UPDATE', 'UNIT_SPELLCAST_SUCCEEDED', 'UNIT_INVENTORY_CHANGED', 'UNIT_PET' }) do
     pcall(f.RegisterEvent, f, e)
   end
   pcall(f.SetScript, f, 'OnEvent', R.OnEvent)

@@ -28,7 +28,10 @@ end
 
 function R.home()
   local H, out = CI.Home, {}
-  add(out, shown(H.head)); add(out, shown(H.who)); add(out, shown(H.spec)); add(out, shown(H.trainerText))
+  add(out, shown(H.head)); add(out, shown(H.who)); add(out, shown(H.spec))
+  for _, l in ipairs(CI.SpecPick.Lines(H.pick)) do add(out, l) end          -- D-049
+  add(out, shown(H.trainerText))
+  for _, k in ipairs({ 'tpHead', 'tpNext', 'tpWhy', 'tpAfter', 'tpNote', 'tpOff', 'tpAll' }) do add(out, H[k] and shown(H[k])) end
   add(out, shown(H.whatsHere))
   for _, key in ipairs(CI.Window.ReadyKeys()) do add(out, H.pageLines[key] and shown(H.pageLines[key])) end
   add(out, shown(H.hint))
@@ -64,7 +67,9 @@ end
 local function playOnce(out)
   local PP = CI.PlayPage
   PP.Draw()
-  add(out, shown(PP.head)); add(out, shown(PP.based)); add(out, shown(PP.variant))
+  add(out, shown(PP.head)); add(out, shown(PP.based))
+  for _, l in ipairs(CI.SpecPick.Lines(PP.pick)) do add(out, l) end          -- D-049
+  add(out, shown(PP.variant))
   if PP.idealBox and (not PP.idealBox.IsShown or PP.idealBox:IsShown()) then add(out, shown(PP.ideal)) end
   add(out, shown(PP.sitWhy)); add(out, shown(PP.dropped))
   for i, r in ipairs(PP.steps or {}) do

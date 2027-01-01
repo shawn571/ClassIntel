@@ -708,6 +708,42 @@
    "ruling": "Gear advice 1-59: never scold or say 'you can't'; at 60 hand off to BiSIntel, never two add-ons' upgrade lines on one tooltip",
    "kind": "manual",
    "test": "manual"
+  },
+  {
+   "id": "D-049c",
+   "ruling": "Warrior and Priest: no recommended tag; the guide's own line with its source",
+   "kind": "test",
+   "test": "Tests/test_picker.lua#each spec has its plain line; the tag and its guide only where a Forever guide says so"
+  },
+  {
+   "id": "D-049c",
+   "ruling": "Rogue, Warrior, Druid, Shaman, Priest talent plans are key-talents mode only",
+   "kind": "test",
+   "test": "Tests/test_picker.lua#every plan talent is a Forever talent of that class, in the tree of that spec, within its ranks; guides exist"
+  },
+  {
+   "id": "D-049c",
+   "ruling": "Per-spec talent plans only; dungeon tank/healer plans later",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-050",
+   "ruling": "Small-upgrade threshold 5%, one constant, edge-tested; Enhancement shared part only; name classes matching armor type and stats; solo neutral line only",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-042",
+   "ruling": "Go: probe E-26 with the D-049 package; Choose a pet from Forever guides; teacher rows own, dated, how checked; build order D-049, D-042, D-050",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-042",
+   "ruling": "E-26 saves the pet's TP, bar (autocast) and pet trainer rows' TP cost; never clicks",
+   "kind": "test",
+   "test": "Tests/test_check.lua#family with its ID, each pet spell with its spell ID, training points, the bar with the Growl autocast"
   }
  ]
 }
