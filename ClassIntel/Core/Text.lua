@@ -221,6 +221,13 @@ L.TP_ALL_DONE = ' (taken)'
 L.TP_ALL_OPENS = ' (opens at level %d)'
 L.TP_FULL_TIP = 'The guide gives no rank count for this talent, so the plan takes it to its last rank (%d).'
 L.TP_HOVER = 'Hover a talent to read what the game says it does.'
+-- D-042: Choose a pet (Hunters, My kit)
+L.PET_HEAD = 'CHOOSE A PET'
+L.PET_FOR = { leveling = 'For leveling', dungeons = 'For dungeons' }
+L.PET_FOR_LINE = '%s: %s.'
+L.PET_LINE = '%s: %s. Its own ability: %s. Eats %s.'
+L.PET_NOTE = 'Tame a beast of that family with Tame Beast. There is no single best pet; these are the guide\'s picks.'
+L.PET_TIP = 'Pet picks from the Forever guides, in ClassIntel\'s words.'
 L.WELCOME_SPEC_PICKED = 'Your spec: %s (picked by you).'
 L.PLAY_PICKED = '(Spec picked by you.)'
 L.WELCOME_SPEC_TIP = 'Your spec'

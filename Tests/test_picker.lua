@@ -203,3 +203,32 @@ T.describe('D-049: the leveling talent plan', function()
     T.truthy(has(home, '1. Benediction, rank 1/5'))
   end)
 end)
+
+T.describe('D-042: Choose a pet (Hunters)', function()
+  local function hunter() return session({ class = 'HUNTER', classLoc = 'Hunter', level = 12 }) end
+  T.it('a Hunter\'s My kit has the section: picks by use, each family with its own ability and food, the guide linked', function()
+    local W, CI = hunter()
+    local lines = CI.KitPage.PetLines(CI.Kit.Current().player)
+    T.eq(lines[1].label, 'CHOOSE A PET')
+    local texts = {}
+    for _, x in ipairs(lines) do texts[#texts + 1] = x.text or '' end
+    T.truthy(has(texts, 'For leveling: Cat, Boar.')); T.truthy(has(texts, 'For dungeons: Cat, Wolf.'))
+    T.truthy(has(texts, 'Wolf: Furious Howl makes your group hit harder. Its own ability: Furious Howl. Eats meat.'))
+    W:slash('/classintel', 'kit')
+    T.truthy(has(CI.Review.Pages().pages.kit, 'CHOOSE A PET'))
+    T.truthy(CI.Window.footRight.text:find('guide', 1, true))
+  end)
+  T.it('no section for another class', function()
+    local _, CI = session()
+    T.eq(#CI.KitPage.PetLines(CI.Kit.Current().player), 0)
+  end)
+  T.it('each pick\'s family and own abilities are a WoWSims Forever family and ability; guides named', function()
+    local _, CI = hunter()
+    local FAM = { Cat = { 'Prowl' }, Boar = { 'Charge' }, Wolf = { 'Furious Howl' } }   -- pet_families_auto_gen.go
+    for _, p in ipairs(CI.Data.PETS.PICKS) do
+      T.truthy(FAM[p.family], p.family)
+      for i, a in ipairs(p.own) do T.eq(a, FAM[p.family][i]) end
+      T.truthy(#p.eats > 0 and #p.uses > 0)
+    end
+  end)
+end)

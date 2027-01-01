@@ -48,7 +48,7 @@ function R.kit()
   local m = CI.Kit.Current()
   for _, x in ipairs(KP.Lines(m)) do
     local k = x.kind
-    if k == 'trainerHead' then add(out, L.TRAINER_HEAD .. (x.note and (' | ' .. x.note) or ''))
+    if k == 'trainerHead' then add(out, (x.label or L.TRAINER_HEAD) .. (x.note and (' | ' .. x.note) or ''))
     elseif k == 'trainerSub' or k == 'trainerNote' then add(out, x.text)
     elseif k == 'train' then
       add(out, KP.SpellText(x.r) .. ' | ' .. string.format(L.TRAINER_LEVEL, x.r.level) .. ' | ' .. label(x.r.src))
