@@ -1463,3 +1463,246 @@ T.describe('ClassIntelCheck: E-25, the client build and the debuff Sunder or Exp
     T.truthy(e); T.eq(e.id, 99); T.eq(e.maxStacks, 2)
   end)
 end)
+
+T.describe('ClassIntelCheck: E-26, the pet\'s own spellbook (D-045)', function()
+  local function boot(setup)
+    local W = F.new()
+    if setup then setup(W) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB
+  end
+  local BOOK = { { 'Firebolt', 'Rank 3' }, { 'Blood Pact', 'Rank 2' }, { 'Fire Shield', 'Rank 1' } }
+  T.it('no pet out: n/a, and the run is still saved', function()
+    local _, _, db = boot(function(W) W.env.HasPetSpells = function() return nil end end)
+    T.eq(db.runs[1].petBook.status, 'n/a')
+    local _, _, db2 = boot(function(W) W.env.HasPetSpells = nil end)
+    T.eq(db2.runs[1].petBook.status, 'n/a'); T.eq(db2.runs[1].petBook.why, 'no HasPetSpells')
+  end)
+  T.it('a demon out: family, level, each spell with its rank, and the path that worked', function()
+    local _, _, db = boot(function(W)
+      W.env.HasPetSpells = function() return true, #BOOK end
+      W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'Imp' end end
+      W.env.UnitLevel = function(u) return u == 'pet' and 18 or 20 end
+      W.env.GetSpellBookItemName = function(i, bank) if bank == 'pet' and BOOK[i] then return BOOK[i][1], BOOK[i][2] end end
+    end)
+    local p = db.runs[1].petBook
+    T.eq(p.status, 'pass'); T.eq(p.family, 'Imp'); T.eq(p.petLevel, 18); T.eq(p.path, 'GetSpellBookItemName')
+    T.eq(#p.spells, 3); T.eq(p.spells[1].n, 'Firebolt'); T.eq(p.spells[1].sub, 'Rank 3')
+  end)
+  T.it('falls back to C_SpellBook with the pet bank; none readable is a fail, not a pass', function()
+    local _, _, db = boot(function(W)
+      W.env.HasPetSpells = function() return true, 1 end
+      W.env.Enum = W.env.Enum or {}; W.env.Enum.SpellBookSpellBank = { Player = 0, Pet = 1 }
+      W.env.GetSpellBookItemName = nil
+      W.env.C_SpellBook = W.env.C_SpellBook or {}
+      W.env.C_SpellBook.GetSpellBookItemName = function(i, bank) if bank == 1 and i == 1 then return 'Torment', 'Rank 2' end end
+    end)
+    T.eq(db.runs[1].petBook.path, 'C_SpellBook.GetSpellBookItemName'); T.eq(db.runs[1].petBook.spells[1].n, 'Torment')
+    local _, _, db2 = boot(function(W)
+      W.env.HasPetSpells = function() return true, 2 end
+      W.env.GetSpellBookItemName = function() return nil end
+    end)
+    T.eq(db2.runs[1].petBook.status, 'fail')
+  end)
+end)
+
+T.describe('ClassIntelCheck: E-27, weapons, poisons and imbues, weapon skills (D-047)', function()
+  local function boot(setup)
+    local W = F.new({ class = 'ROGUE', classLoc = 'Rogue' })
+    if setup then setup(W) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB
+  end
+  local ITEMS = { [16] = 501, [17] = 502 }
+  local INFO = { [501] = { 'Daggers', 'INVTYPE_WEAPON', 2, 15 }, [502] = { 'One-Handed Swords', 'INVTYPE_WEAPON', 2, 7 } }
+  local SKILLS = { { 'Weapon Skills', true }, { 'Daggers', false, 95, 100 }, { 'Swords', false, 60, 100 } }
+  local function rogue(W, extra)
+    W.env.GetInventoryItemID = function(u, slot) return ITEMS[slot] end
+    W.env.C_Item.GetItemInfoInstant = function(id)
+      local i = INFO[id]; if i then return id, 'Weapon', i[1], i[2], 1, i[3], i[4] end
+    end
+    W.env.UnitAttackSpeed = function() return 1.8, 2.6 end
+    W.env.GetWeaponEnchantInfo = function() return true, 3500000, 40, 323, false, nil, nil, nil end
+    W.env.CanDualWield = function() return true end
+    W.env.IsPlayerSpell = function(id) return id == 674 end
+    W.env.GetNumSkillLines = function() return #SKILLS end
+    W.env.GetSkillLineInfo = function(i) local s = SKILLS[i]; if s then return s[1], s[2], true, s[3], 0, 0, s[4] end end
+    if extra then extra(W) end
+  end
+  T.it('a Rogue with a dagger and a sword: type, hand, speed, poison per hand, dual wield, skills', function()
+    local _, _, db = boot(function(W) rogue(W) end)
+    local w = db.runs[1].weapons
+    T.eq(w.status, 'pass')
+    T.eq(w.slots[1].subclassID, 15); T.eq(w.slots[1].subText, 'Daggers'); T.eq(w.slots[1].equipLoc, 'INVTYPE_WEAPON')
+    T.eq(w.slots[2].subclassID, 7); T.isnil(w.slots[3].item)
+    T.eq(w.speed.main, 1.8); T.eq(w.speed.off, 2.6)
+    T.eq(w.enchant.main, true); T.eq(w.enchant.mainID, 323); T.eq(w.enchant.mainCharges, 40); T.eq(w.enchant.off, false)
+    T.eq(w.canDualWield, true); T.eq(w.dualWieldSpell, true)
+    T.eq(#w.skills, 3); T.eq(w.skills[2].n, 'Daggers'); T.eq(w.skills[2].rank, 95); T.eq(w.skills[2].max, 100); T.eq(w.skills[1].header, true)
+    T.eq(w.paths.info, 'C_Item.GetItemInfoInstant'); T.eq(w.paths.enchant, 'GetWeaponEnchantInfo'); T.eq(w.paths.skills, 'GetSkillLineInfo')
+    T.eq(db.weapons.ROGUE.last.slots[1].subclassID, 15); T.eq(#db.weapons.ROGUE.kinds, 1)
+  end)
+  T.it('missing calls are recorded as missing, never guessed; a secret flag stays secret', function()
+    local _, _, db = boot(function(W) rogue(W, function()
+      W.env.GetWeaponEnchantInfo = nil; W.env.CanDualWield = nil; W.env.GetNumSkillLines = nil
+      local SECRET = setmetatable({}, { __tostring = function(t) return t end })
+      W.env.issecretvalue = function(v) return v == SECRET end
+      W.env.IsPlayerSpell = function() return SECRET end
+    end) end)
+    local w = db.runs[1].weapons
+    T.eq(w.paths.enchant, 'missing'); T.isnil(w.enchant); T.eq(w.canDualWield, 'missing'); T.eq(w.paths.skills, 'missing')
+    T.eq(w.dualWieldSpell, 'secret')
+  end)
+  T.it('no weapon: n/a; worn weapons with no item info: fail', function()
+    local _, _, db = boot(function(W) W.env.GetInventoryItemID = function() return nil end end)
+    T.eq(db.runs[1].weapons.status, 'n/a')
+    local _, _, db2 = boot(function(W) rogue(W, function() W.env.C_Item.GetItemInfoInstant = function() return nil end; W.env.GetItemInfoInstant = nil end) end)
+    T.eq(db2.runs[1].weapons.status, 'fail'); T.eq(db2.runs[1].weapons.slots[1].info, 'missing')
+  end)
+  T.it('a weapon change out of combat updates the record; kinds are capped, the oldest dropped; none in combat', function()
+    local W, NS, db = boot(function(W) rogue(W) end)
+    INFO[503] = { 'Fist Weapons', 'INVTYPE_WEAPON', 2, 13 }
+    ITEMS[16] = 503
+    W:fire('UNIT_INVENTORY_CHANGED', 'player')
+    T.eq(db.weapons.ROGUE.last.slots[1].subclassID, 13); T.eq(#db.weapons.ROGUE.kinds, 2)
+    W.env.InCombatLockdown = function() return true end
+    ITEMS[16] = 501
+    W:fire('UNIT_INVENTORY_CHANGED', 'player')
+    T.eq(db.weapons.ROGUE.last.slots[1].subclassID, 13)
+    W.env.InCombatLockdown = function() return false end
+    for i = 1, NS.Run.MAX_WEAPON_KINDS + 5 do
+      INFO[600 + i] = { 'x', 'INVTYPE_WEAPON', 2, 100 + i }; ITEMS[16] = 600 + i
+      W:fire('UNIT_INVENTORY_CHANGED', 'player')
+    end
+    T.eq(#db.weapons.ROGUE.kinds, NS.Run.MAX_WEAPON_KINDS)
+    T.eq(db.weapons.ROGUE.last.slots[1].subclassID, 100 + NS.Run.MAX_WEAPON_KINDS + 5)
+    ITEMS[16] = 501
+  end)
+end)
+
+T.describe('ClassIntelCheck: E-28, macros (D-048)', function()
+  local function boot(setup)
+    local W = F.new()
+    local M = { list = {}, calls = {} }
+    W.env.MAX_ACCOUNT_MACROS, W.env.MAX_CHARACTER_MACROS = 120, 18
+    W.env.GetNumMacros = function() local c = 0; for _ in pairs(M.list) do c = c + 1 end; return 3, (M.char or 2) + c end
+    W.env.GetMacroIndexByName = function(n) for i, m in pairs(M.list) do if m.name == n then return i end end; return 0 end
+    W.env.CreateMacro = function(n, icon, body, per) M.calls[#M.calls + 1] = 'create'; M.list[121] = { name = n, body = body, per = per }; return 121 end
+    W.env.GetMacroInfo = function(i) local m = M.list[i]; if m then return m.name, 134400, m.body end end
+    W.env.PickupMacro = function(i) M.calls[#M.calls + 1] = 'pickup' end
+    W.env.ClearCursor = function() M.calls[#M.calls + 1] = 'clear' end
+    W.env.DeleteMacro = function(i) M.calls[#M.calls + 1] = 'delete'; if not M.keep then M.list[i] = nil end end
+    W.env.EditMacro = function() M.calls[#M.calls + 1] = 'edit' end
+    if setup then setup(W, M) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB, M
+  end
+  T.it('every run: which calls exist, counts, limits and free slots; no macro text read', function()
+    local _, _, db = boot()
+    local m = db.runs[1].macros
+    T.eq(m.status, 'pass'); T.eq(m.calls.CreateMacro, true); T.eq(m.account, 3); T.eq(m.character, 2)
+    T.eq(m.maxCharacter, 18); T.eq(m.freeCharacter, 16); T.eq(m.freeAccount, 117)
+  end)
+  T.it('/cicheck macro: creates CICHECK on the character list, reads it back, picks up, clears, deletes; never edits', function()
+    local W, NS, db, M = boot()
+    W.env.SlashCmdList.CLASSINTELCHECK('macro')
+    local t = db.macroTest
+    T.eq(t.result, 'pass', tostring(t.why))
+    T.eq(table.concat(M.calls, ','), 'create,pickup,clear,delete')
+    T.isnil(next(M.list)); T.eq(t.steps[2].k, 'create')
+  end)
+  T.it('refuses when CICHECK exists (never overwritten), when the list is full, and in combat', function()
+    local W, _, db, M = boot(function(W, M) M.list[5] = { name = 'CICHECK', body = 'mine' } end)
+    W.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db.macroTest.result, 'not run'); T.eq(#M.calls, 0); T.eq(M.list[5].body, 'mine')
+    local W2, _, db2, M2 = boot(function(W, M) M.char = 18 end)
+    W2.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db2.macroTest.result, 'not run'); T.truthy(db2.macroTest.why:find('full', 1, true)); T.eq(#M2.calls, 0)
+    local W3, _, db3, M3 = boot()
+    W3.env.InCombatLockdown = function() return true end
+    W3.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db3.macroTest.why, 'in combat'); T.eq(#M3.calls, 0)
+  end)
+  T.it('a delete that fails says so; a blocked call is reported as blocked', function()
+    local W, _, db = boot(function(W, M) M.keep = true end)
+    W.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db.macroTest.result, 'fail'); T.truthy(db.macroTest.why:find('delete it in /macro', 1, true))
+    local W2, _, db2 = boot(function(W)
+      local old = W.env.CreateMacro
+      W.env.CreateMacro = function(...) W:fire('ADDON_ACTION_BLOCKED', 'ClassIntelCheck', 'CreateMacro'); return old(...) end
+    end)
+    W2.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db2.macroTest.result, 'blocked')
+  end)
+  T.it('no macro API: the run records it as a fail, the test does not run', function()
+    local W, _, db = boot(function(W) W.env.GetNumMacros = nil; W.env.CreateMacro = nil end)
+    T.eq(db.runs[1].macros.status, 'fail')
+    W.env.SlashCmdList.CLASSINTELCHECK('macro')
+    T.eq(db.macroTest.result, 'not run')
+  end)
+end)
+
+T.describe('ClassIntelCheck: E-26 for Hunter pets (D-042)', function()
+  local function boot(setup)
+    local W = F.new({ class = 'HUNTER', classLoc = 'Hunter' })
+    W.env.HasPetSpells = function() return true, 2 end
+    W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'Cat', 2 end end
+    local book = { { 'Claw', 'Rank 2', 16827 }, { 'Growl', 'Rank 1', 2649 } }
+    W.env.GetSpellBookItemName = function(i, bank) if bank == 'pet' and book[i] then return book[i][1], book[i][2] end end
+    W.env.Enum = W.env.Enum or {}; W.env.Enum.SpellBookSpellBank = { Player = 0, Pet = 1 }; W.env.Enum.TrainerType = { Pet = 2 }
+    W.env.C_SpellBook = W.env.C_SpellBook or {}
+    W.env.C_SpellBook.GetSpellBookItemInfo = function(i, bank) if bank == 1 and book[i] then return { spellID = book[i][3] } end end
+    W.env.C_PetInfo = { GetPetTrainingPoints = function() return 12, 5 end }
+    W.env.GetPetActionInfo = function(i)
+      if i == 1 then return 'PET_ACTION_ATTACK', 'tex', true, false end
+      if i == 4 then return 'Growl', 'tex', false, false, true, true, 2649 end
+    end
+    if setup then setup(W) end
+    local NS = F.load(W, 'ClassIntelCheck', root); W:fire('PLAYER_LOGIN'); W:flush()
+    return W, NS, W.env.ClassIntelCheckDB
+  end
+  T.it('family with its ID, each pet spell with its spell ID, training points, the bar with the Growl autocast', function()
+    local _, _, db = boot()
+    local p = db.runs[1].petBook
+    T.eq(p.family, 'Cat'); T.eq(p.familyID, 2)
+    T.eq(p.spells[1].id, 16827); T.eq(p.tp, 12); T.eq(p.tpUsed, 5); T.eq(p.tpPath, 'C_PetInfo.GetPetTrainingPoints')
+    T.eq(#p.actions, 2); T.eq(p.actions[2].n, 'Growl'); T.eq(p.actions[2].id, 2649); T.truthy(p.actions[2].autoOn)
+    T.truthy(p.actions[1].token)
+    T.eq(db.pets.HUNTER.last.family, 'Cat', 'kept per class past the run cap')
+  end)
+  T.it('no training points call: recorded as missing, never guessed', function()
+    local _, _, db = boot(function(W) W.env.C_PetInfo = nil; W.env.GetPetTrainingPoints = nil end)
+    T.eq(db.runs[1].petBook.tpPath, 'missing'); T.isnil(db.runs[1].petBook.tp)
+  end)
+  T.it('a pet coming out (UNIT_PET, out of combat) saves it; a new family is kept beside the old; the list is capped', function()
+    local W, NS, db = boot()
+    W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'Boar', 5 end end
+    W:fire('UNIT_PET', 'player'); W:flush()
+    T.truthy(db.pets.HUNTER.byFamily.Cat and db.pets.HUNTER.byFamily.Boar)
+    W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'Bear', 4 end end
+    W:fire('UNIT_PET', 'target'); W:flush()
+    T.isnil(db.pets.HUNTER.byFamily.Bear, 'another unit\'s pet: nothing saved')
+    W.env.InCombatLockdown = function() return true end
+    W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'Wolf', 1 end end
+    W:fire('UNIT_PET', 'player'); W:flush()
+    T.isnil(db.pets.HUNTER.byFamily.Wolf, 'not in combat')
+    W.env.InCombatLockdown = function() return false end
+    for i = 1, NS.Run.MAX_PET_KINDS + 3 do
+      W.env.UnitCreatureFamily = function(u) if u == 'pet' then return 'F' .. i, i end end
+      W:fire('UNIT_PET', 'player'); W:flush()
+    end
+    T.eq(#db.pets.HUNTER.order, NS.Run.MAX_PET_KINDS)
+  end)
+  T.it('a pet trainer: the trainer type and each row\'s cost, training points in the 2nd value', function()
+    local W, NS = boot(function(W)
+      W.env.C_Trainer = { GetTrainerType = function() return 2 end }
+      W.env.GetNumTrainerServices = function() return 1 end
+      W.env.GetTrainerServiceInfo = function(i) return 'Bite', 'available', 132278 end
+      W.env.GetTrainerServiceLevelReq = function() return 8 end
+      W.env.GetTrainerServiceCost = function() return 0, 1, 0 end
+    end)
+    local r = NS.Checks.E15('test')
+    T.eq(r.trainerType, 2); T.eq(r.petTrainer, true)
+    T.eq(r.services[1].cost[2], 1)
+  end)
+end)

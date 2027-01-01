@@ -30,6 +30,9 @@ local REST = guide('method', nil, 'Between fights, eat food or use a bandage to 
 -- Neither guide says how to pull or when to wait for the tank.
 local RETAL = guide('method', { 'Retaliation' }, 'Tough fight: Retaliation, so the enemy is hit back each time it hits you.', { 'tough' })
 local OPEN = guide('tavern', { 'Battle Shout', 'Charge' }, 'Before you pull: Battle Shout, then Charge in.')
+-- D-046: group basics no guide we read covers for a damage Warrior: a ClassIntel inference; free (not in the 7)
+local GROUP = { text = 'In a dungeon: let the tank hit first and build threat; hold Cleave, Whirlwind and Thunder Clap until it has the pack.',
+  source = 'own', noteKey = 'PLAY_INFERENCE', sits = { 'trash', 'boss' }, free = true }
 local SPEAR = 'Spearing Strike when the enemy is a Giant or Dragonkin: it deals much more to them.'
 -- a reason for every item the level 60 lists use (trinkets, potions, raid gear)
 local ITEMS = 'level 60 trinkets, potions and raid gear the list uses; not part of leveling steps'
@@ -40,6 +43,7 @@ CI.Data.PLAY.WARRIOR = {
   GUIDES = {
     method = { name = 'Method', url = 'method.gg/wow-forever/wow-forever-warrior-leveling-guide-and-talents' },
     tavern = { name = 'Warcraft Tavern', url = 'warcrafttavern.com/forever/guides/warrior-leveling' },
+    icyveins = { name = 'Icy Veins (Protection)', url = 'icy-veins.com/wow-forever/protection-warrior-tank-pve-rotation-cooldowns-abilities' },
   },
   starter = {
     OPEN,
@@ -51,13 +55,15 @@ CI.Data.PLAY.WARRIOR = {
   specs = {
     arms = {
       steps = {
-        OPEN, RETAL,
+        OPEN, GROUP, RETAL,
         sim({ 'Death Wish', 'Recklessness' }, 'On a hard fight: Death Wish first (and Recklessness, once you have it).'),
         sim({ 'Sweeping Strikes' }, 'With two or more enemies: Sweeping Strikes first.', 'multi'),
         sim({ 'Overpower' }, 'Overpower whenever it lights up (after the enemy dodges). Battle Stance only.'),
         sim({ 'Whirlwind' }, 'Whirlwind when two or more enemies are near you (Berserker Stance).', 'multi'),
         sim({ 'Slam' }, 'Slam whenever you have the rage: Improved Slam makes it quick.', nil, { islam = true }),
-        sim({ 'Slam' }, 'Slam right after your weapon swings, so you lose no swing time.', nil, { base = true }),
+        -- D-046: Forever's Slam is a 1.5 s cast with a 15 s cooldown (WoWSims Forever spell rows 1240193 and 1464, and
+        -- its slam.go has no swing reset), so the Classic "right after your swing" text went
+        sim({ 'Slam' }, 'Slam whenever it is ready: a 1.5 second cast, every 15 seconds.', nil, { base = true }),
         sim({ 'Mortal Strike' }, 'Mortal Strike whenever it is ready.'),
         sim({ 'Execute' }, 'Execute when the enemy is nearly dead.'),
         sim({ 'Rend' }, 'Rend on enemies that will live a while.'),
@@ -84,7 +90,7 @@ CI.Data.PLAY.WARRIOR = {
     },
     fury = {
       steps = {
-        OPEN, RETAL,
+        OPEN, GROUP, RETAL,
         sim({ 'Death Wish', 'Recklessness' }, 'On a hard fight: Death Wish first (and Recklessness, once you have it).'),
         sim({ 'Berserker Rage' }, 'Berserker Rage whenever it is ready: Improved Berserker Rage makes it give rage.', nil, { ibr = true }),
         sim({ 'Sweeping Strikes' }, 'With two or more enemies: Sweeping Strikes first.', 'multi'),

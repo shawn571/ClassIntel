@@ -38,6 +38,10 @@ local TOTEMS = sim({ 'Strength of Earth Totem', 'Windfury Totem', 'Mana Spring T
   'Before a long fight: Strength of Earth, Windfury and Mana Spring Totems, the ones you have.', { 'tough', 'trash', 'boss' })
 local SEARING = guide('method', { 'Searing Totem' }, 'Searing Totem down near the enemy as you pull.', 'single')
 local MAGMA = sim({ 'Magma Totem' }, 'With several enemies: Magma Totem down among them.', 'multi')
+-- D-046 fix 5: Fire Nova bursts from your Fire totem (its own step says so), and Magma Totem comes at 26, so until
+-- then the several-enemies steps put Searing Totem down for it (Method: Searing Totem is the Fire totem to 26)
+local SEARING_MULTI = guide('method', { 'Searing Totem' }, 'With several enemies: Searing Totem down first, so Fire Nova has a Fire totem.', 'multi')
+SEARING_MULTI.notKnown = 'Magma Totem'
 local NOVA = sim({ 'Fire Nova' }, 'With several enemies near your Fire totem: Fire Nova (they will come for you).', 'multi')
 local GROUP = guide('threat', { 'Lightning Bolt', 'Earth Shock' }, 'In a dungeon: let the tank pull and hit first, and slow down if an enemy turns on you.', { 'trash', 'boss' })
 GROUP.free = true      -- how to behave in the group, not a rotation step: not counted in the 7 steps
@@ -56,6 +60,7 @@ CI.Data.PLAY.SHAMAN = {
     method = { name = 'Method', url = 'method.gg/wow-forever/wow-forever-shaman-leveling-guide-and-talents' },
     tavern = { name = 'Warcraft Tavern', url = 'warcrafttavern.com/forever/guides/shaman-leveling' },
     threat = { name = 'Warcraft Tavern threat guide', url = 'warcrafttavern.com/wow-classic/guides/threat-guide-reference-table', group = true },
+    method_resto = { name = 'Method (Restoration)', url = 'method.gg/wow-forever/class-guides/restoration-shaman/rotation-and-playstyle' },
   },
   starter = {
     guide('tavern', { 'Rockbiter Weapon' }, 'Before you pull: Rockbiter Weapon on your weapon.'),
@@ -70,11 +75,14 @@ CI.Data.PLAY.SHAMAN = {
     elemental = {
       steps = {
         LSHIELD, WSHIELD, TOTEMS, GROUP,
-        SEARING,
+        SEARING, SEARING_MULTI,
         MAGMA,
         sim({ 'Mana Tide Totem' }, 'In a long fight, when your mana gets low: Mana Tide Totem, if you have it.', { 'tough', 'boss' }),
         sim({ 'Lightning Mastery' }, 'Lightning Mastery whenever it is ready, if you have it.'),
-        sim({ 'Chain Lightning' }, 'Chain Lightning whenever it is ready.'),
+        -- D-046 ruling: alone, Warcraft Tavern's Chain Lightning on Clearcasting only (it costs a lot of mana);
+        -- several enemies and dungeons, the WoWSims list (whenever it is ready)
+        guide('tavern', { 'Chain Lightning' }, 'Chain Lightning only when Clearcasting is up: it costs a lot of mana.', { 'quest', 'tough' }),
+        sim({ 'Chain Lightning' }, 'Chain Lightning whenever it is ready.', { 'multi', 'trash', 'boss' }),
         NOVA,
         sim({ 'Flame Shock' }, 'Flame Shock on the enemy, if it is not on yet; not on an enemy that casts spells (keep Earth Shock ready).'),
         sim({ 'Lightning Bolt' }, 'Lightning Bolt the rest of the time.'),
@@ -88,7 +96,7 @@ CI.Data.PLAY.SHAMAN = {
       steps = {
         guide('method', { 'Windfury Weapon', 'Rockbiter Weapon' }, 'Before you pull: Windfury Weapon on your weapon (Rockbiter Weapon until you learn it at 30).'),
         LSHIELD, WSHIELD, TOTEMS, GROUP,
-        SEARING, MAGMA,
+        SEARING, SEARING_MULTI, MAGMA,
         sim({ 'Flame Shock' }, 'Pull with Flame Shock, and put it on again when it ends; not on an enemy that casts spells (keep Earth Shock ready).'),
         sim({ 'Stormstrike' }, 'Stormstrike whenever it is ready.'),
         sim({ 'Lightning Bolt' }, 'When Maelstrom Weapon has 5 stacks: Lightning Bolt.', nil, { mw = true }),
@@ -111,10 +119,11 @@ CI.Data.PLAY.SHAMAN = {
       steps = {
         LSHIELD, GROUP,
         guide('tavern', { 'Lightning Bolt' }, 'Alone: pull with Lightning Bolt, Earth Shock as it comes, then fight in melee.', 'solo'),
-        SEARING, INTERRUPT, KITE, SELF,
+        SEARING, SEARING_MULTI, INTERRUPT, KITE, SELF,
         sim({ 'Mana Tide Totem' }, 'Healing a group, when your mana gets low: Mana Tide Totem.', 'group'),
         sim({ 'Riptide' }, 'Riptide on the tank whenever it is ready.', 'group'),
-        sim({ 'Chain Heal' }, 'Chain Heal for the rest: it heals more on a friend with your Riptide.', 'group'),
+        -- D-046: Warcraft Tavern Shaman leveling (Forever): Chain Heal is best with 3 or more friends close together
+        sim({ 'Chain Heal' }, 'Chain Heal for the rest, best with 3 or more friends close together: it heals more on a friend with your Riptide.', 'group'),
         guide('tavern', { 'Healing Wave' }, 'Healing Wave on one friend who is badly hurt.', 'group'),
         REST,
       },

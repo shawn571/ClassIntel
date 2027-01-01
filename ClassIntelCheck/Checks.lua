@@ -27,11 +27,12 @@ C.PALADIN_IDS = {
 }
 
 C.NAMESPACES = { 'C_SpellBook', 'C_Spell', 'C_Traits', 'C_ClassTalents', 'C_SpecializationInfo', 'C_Item', 'C_AddOns', 'C_TooltipInfo' }
-C.GLOBALS = { 'GetMaxPlayerLevel', 'GetNumTrainerServices', 'GetTrainerServiceInfo', 'GetTrainerServiceLevelReq',
+C.GLOBALS = { 'GetMaxPlayerLevel', 'GetTrainerServiceCost', 'GetPetActionInfo', 'GetPetTrainingPoints', 'GetNumTrainerServices', 'GetTrainerServiceInfo', 'GetTrainerServiceLevelReq',
   'GetTrainerServiceTypeFilter', 'GetSpellInfo', 'GetSpellBookItemInfo', 'GetSpellBookItemName', 'GetNumSpellTabs', 'GetSpellTabInfo',
   'IsSpellKnown', 'IsPlayerSpell', 'GetSpellLevelLearned', 'GetNumTalentTabs', 'GetTalentInfo', 'GetSpecialization',
   'GetNumSpecializations', 'GetItemStats', 'UnitDamage', 'UnitAttackSpeed', 'UnitStat', 'GetInventoryItemLink', 'UnitArmor',
-  'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded', 'issecretvalue', 'canaccessvalue' }
+  'GetInventoryItemID', 'InCombatLockdown', 'IsAddOnLoaded', 'issecretvalue', 'canaccessvalue',
+  'GetWeaponEnchantInfo', 'CanDualWield', 'GetNumSkillLines', 'GetSkillLineInfo', 'UnitRangedDamage', 'IsPlayerSpell' }
 
 local MAX_BOOK = 200
 
@@ -746,7 +747,13 @@ function C.E15(trigger)
   if not ok then return { status = 'fail', why = 'GetNumTrainerServices: ' .. tostring(n) } end
   n = NS.num(n) or 0
   local okT, t = NS.call('GetTime')
+  -- D-042 (E-26): which trainer this is (a pet trainer's rows cost training points, in the cost's 2nd value)
+  local okTT, ttype = NS.callIn('C_Trainer', 'GetTrainerType')
+  local enumT = type(NS.env.Enum) == 'table' and type(NS.env.Enum.TrainerType) == 'table' and NS.env.Enum.TrainerType or nil
+  local trainerType = okTT and NS.plain(ttype) or 'missing'
+  local isPet = enumT and enumT.Pet ~= nil and ttype == enumT.Pet or nil
   local r = { path = 'GetNumTrainerServices + GetTrainerServiceInfo + GetTrainerServiceLevelReq', count = n,
+    trainerType = trainerType, petTrainer = isPet,
     filter = readFilters(), read = { trigger = trigger or 'run', at = okT and t or nil },
     hasLevelReq = NS.has('GetTrainerServiceLevelReq'), hasTooltipInfo = NS.has('C_TooltipInfo', 'GetTrainerService') }
   if n == 0 then r.status, r.why = 'n/a', 'no trainer window open (or it lists nothing)'; return r end
@@ -769,6 +776,8 @@ function C.E15(trigger)
       else
         local okL, lvl = NS.call('GetTrainerServiceLevelReq', i)
         svc.level = okL and NS.num(lvl) or nil
+        local okC, money, points, prof = NS.call('GetTrainerServiceCost', i)   -- D-042: TP cost on a pet trainer
+        if okC then svc.cost = { NS.num(money), NS.num(points), NS.num(prof) } end
         if r.hasTooltipInfo then
           local okTip, data = NS.callIn('C_TooltipInfo', 'GetTrainerService', i)
           if okTip and type(data) == 'table' then svc.id = data.id; svc.tipType = data.type end
@@ -818,6 +827,129 @@ function C.Build()
   local r = { status = 'pass', version = NS.plain(version), build = NS.plain(build), date = NS.plain(date), interface = t,
   }
   if t ~= nil then r.ptr = t >= 16002 end              -- live 16001 gives false; no interface gives nil
+  return r
+end
+
+--- D-045 (E-26): the pet's own spellbook when a pet is out (a Warlock demon or a Hunter pet): family, level, and each
+--- spell's name and rank text, so ClassIntel can confirm how a demon's later ranks are learned on Forever. Tries
+--- GetSpellBookItemName(i, 'pet') and then C_SpellBook with the pet bank; records which path worked. No names of the
+--- pet itself (a player-given name), no GUIDs.
+function C.PetBook()
+  local okH, has, count = NS.call('HasPetSpells')
+  if not okH then return { status = 'n/a', why = 'no HasPetSpells' } end
+  local n = NS.num(count)
+  if not has or not n or n < 1 then return { status = 'n/a', why = 'no pet out (or no pet spells)' } end
+  local okF, fam, famID = NS.call('UnitCreatureFamily', 'pet')
+  local r = { status = 'pass', count = n, family = okF and NS.plain(fam) or 'n/a', familyID = okF and NS.num(famID) or nil,
+    petLevel = NS.num(select(2, NS.call('UnitLevel', 'pet'))), spells = {} }
+  -- D-042 (E-26 for Hunter pets): training points, and the pet bar's 10 slots (name, spell ID, autocast)
+  local okT, tp, used = NS.callIn('C_PetInfo', 'GetPetTrainingPoints')
+  r.tpPath = 'C_PetInfo.GetPetTrainingPoints'
+  if not okT or tp == nil then okT, tp, used = NS.call('GetPetTrainingPoints'); r.tpPath = 'GetPetTrainingPoints' end
+  if okT and tp ~= nil then r.tp, r.tpUsed = NS.num(tp), NS.num(used) else r.tpPath = 'missing' end
+  r.actions = {}
+  for i = 1, 10 do
+    local okA, name, _, isToken, isActive, autoAllowed, autoOn, spellID = NS.call('GetPetActionInfo', i)
+    if okA and name then
+      r.actions[#r.actions + 1] = { slot = i, n = NS.plain(name), id = NS.num(spellID), token = isToken and true or nil,
+        autoAllowed = autoAllowed and true or nil, autoOn = autoOn and true or nil }
+    end
+  end
+  local bank = type(NS.env.Enum) == 'table' and type(NS.env.Enum.SpellBookSpellBank) == 'table' and NS.env.Enum.SpellBookSpellBank.Pet
+  for i = 1, math.min(n, 40) do
+    local ok, name, sub = NS.call('GetSpellBookItemName', i, 'pet')
+    local path = 'GetSpellBookItemName'
+    if not ok or not name then
+      ok, name, sub = NS.callIn('C_SpellBook', 'GetSpellBookItemName', i, bank)
+      path = 'C_SpellBook.GetSpellBookItemName'
+    end
+    if ok and name then
+      r.path = r.path or path
+      local okI, info = NS.callIn('C_SpellBook', 'GetSpellBookItemInfo', i, bank)
+      local id = okI and type(info) == 'table' and NS.num(info.spellID) or nil
+      r.spells[#r.spells + 1] = { n = NS.plain(name), sub = NS.plain(sub), id = id }
+    end
+  end
+  if #r.spells == 0 then r.status = 'fail'; r.why = 'pet spells counted but none could be read' end
+  return r
+end
+
+--- D-047 (E-27): what ClassIntel could read about the player's weapons, before any Weapons section is built.
+--- Per slot (16 main hand, 17 off hand, 18 ranged): item ID, class and subclass IDs, the subclass text and equip
+--- location (GetItemInfoInstant), DPS (GetItemStats); per hand speed (UnitAttackSpeed, UnitRangedDamage); the poison
+--- or imbue state (GetWeaponEnchantInfo); dual wield (CanDualWield, IsPlayerSpell 674); the skill list (name, rank,
+--- max: GetNumSkillLines / GetSkillLineInfo). Each part records the path that worked or "missing" (fail loud: a
+--- missing call is recorded, never guessed). No item links, names of the player or GUIDs are saved.
+C.DUAL_WIELD_ID = 674
+local function flag(v)          -- true / false, or 'secret' (never a secret read as true)
+  local p = NS.plain(v)
+  if p == 'secret' then return 'secret' end
+  return p and true or false
+end
+function C.Weapons()
+  local r = { status = 'pass', slots = {}, paths = {} }
+  for _, slot in ipairs({ 16, 17, 18 }) do
+    local s = { slot = slot }
+    local okI, id = NS.call('GetInventoryItemID', 'player', slot)
+    s.item = okI and NS.num(id) or nil
+    if s.item then
+      local ok, _, _, sub, loc, _, cls, subID = NS.callIn('C_Item', 'GetItemInfoInstant', s.item)
+      local path = 'C_Item.GetItemInfoInstant'
+      if not ok or cls == nil then ok, _, _, sub, loc, _, cls, subID = NS.call('GetItemInfoInstant', s.item); path = 'GetItemInfoInstant' end
+      if ok and cls ~= nil then
+        s.classID, s.subclassID, s.subText, s.equipLoc = NS.num(cls), NS.num(subID), NS.plain(sub), NS.plain(loc)
+        r.paths.info = r.paths.info or path
+      else s.info = 'missing' end
+      local okL, link = NS.call('GetInventoryItemLink', 'player', slot)
+      if okL and link then
+        local st, how = itemStats(link)
+        if st then s.dps = NS.num(st.ITEM_MOD_DAMAGE_PER_SECOND_SHORT); r.paths.dps = r.paths.dps or how
+        else s.notLoaded = true end
+      end
+    end
+    r.slots[#r.slots + 1] = s
+  end
+  local okA, mh, oh = NS.call('UnitAttackSpeed', 'player')
+  if okA then r.speed = { main = NS.num(mh), off = NS.num(oh) }; r.paths.speed = 'UnitAttackSpeed' else r.paths.speed = 'missing' end
+  local okR, rs = NS.call('UnitRangedDamage', 'player')
+  if okR then r.rangedSpeed = NS.num(rs) end
+  local okE, hasM, expM, chM, idM, hasO, expO, chO, idO = NS.call('GetWeaponEnchantInfo')
+  if okE then
+    r.enchant = { main = flag(hasM), mainCharges = NS.num(chM), mainID = NS.num(idM), mainLeft = NS.num(expM),
+      off = flag(hasO), offCharges = NS.num(chO), offID = NS.num(idO), offLeft = NS.num(expO) }
+    r.paths.enchant = 'GetWeaponEnchantInfo'
+  else r.paths.enchant = 'missing' end
+  local okD, can = NS.call('CanDualWield')
+  if okD then r.canDualWield = flag(can) else r.canDualWield = 'missing' end
+  local okP, known = NS.call('IsPlayerSpell', C.DUAL_WIELD_ID)
+  if okP then r.dualWieldSpell = flag(known) else r.dualWieldSpell = 'missing' end
+  local okN, n = NS.call('GetNumSkillLines')
+  n = okN and NS.num(n) or nil
+  if n then
+    r.skills, r.paths.skills = {}, 'GetSkillLineInfo'
+    for i = 1, math.min(n, 80) do
+      local ok, name, header, _, rank, _, _, max = NS.call('GetSkillLineInfo', i)
+      if ok and name then r.skills[#r.skills + 1] = { n = NS.plain(name), header = flag(header) == true or nil, rank = NS.num(rank), max = NS.num(max) } end
+    end
+    if #r.skills == 0 then r.paths.skills = 'GetSkillLineInfo (no rows)' end
+  else r.paths.skills = 'missing' end
+  if r.paths.info == nil and (r.slots[1].item or r.slots[2].item or r.slots[3].item) then r.status = 'fail'; r.why = 'weapons worn but no item info read'
+  elseif not (r.slots[1].item or r.slots[2].item or r.slots[3].item) then r.status = 'n/a'; r.why = 'no weapon worn' end
+  return r
+end
+
+--- D-048 (E-28): can an add-on read and make macros on Forever, and how many slots are free? Read only: which
+--- macro calls exist, the counts (GetNumMacros: account, character) and the limits (MAX_ACCOUNT_MACROS,
+--- MAX_CHARACTER_MACROS). Never reads a macro's text. The write test is R.MacroTest (/cicheck macro).
+C.MACRO_CALLS = { 'GetNumMacros', 'CreateMacro', 'PickupMacro', 'GetMacroInfo', 'GetMacroIndexByName', 'DeleteMacro', 'EditMacro', 'ClearCursor' }
+function C.Macros()
+  local r = { status = 'pass', calls = {} }
+  for _, n in ipairs(C.MACRO_CALLS) do r.calls[n] = type(NS.env[n]) == 'function' end
+  local ok, acc, char = NS.call('GetNumMacros')
+  if ok then r.account, r.character = NS.num(acc), NS.num(char) else r.status = 'fail'; r.why = 'no GetNumMacros' end
+  r.maxAccount, r.maxCharacter = NS.num(NS.env.MAX_ACCOUNT_MACROS), NS.num(NS.env.MAX_CHARACTER_MACROS)
+  if r.maxCharacter and r.character then r.freeCharacter = r.maxCharacter - r.character end
+  if r.maxAccount and r.account then r.freeAccount = r.maxAccount - r.account end
   return r
 end
 

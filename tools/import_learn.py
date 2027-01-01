@@ -43,15 +43,24 @@ HOW = {'T': 'trainer', 'D': 'start', 'Q': 'quest', 'B': 'book', 'O': 'other'}
 def wiki(path=WIKI):
     """D-038: class -> name -> [(level, how, race or None)], from our list of the Forever ability pages."""
     out, cls = {}, None
+    wiki.demon, wiki.demons = {}, {}      # D-045: class -> spell -> demon key; class -> [(key, [summon spells])]
     for line in open(path, encoding='utf-8'):
         line = line.strip()
         if line.startswith('## '):
             cls = line[3:]; out[cls] = {}; continue
         if not line or line.startswith('#'): continue
-        name, lv, src = [x.strip() for x in line.split('|')]
+        if line.startswith('@demon '):
+            key, summons = [x.strip() for x in line[7:].split('|')]
+            wiki.demons.setdefault(cls, []).append((key, [x.strip() for x in summons.split(',')])); continue
+        parts = [x.strip() for x in line.split('|')]
+        assert len(parts) in (3, 4), line
+        name, lv, src = parts[:3]
         m = re.match(r'([TDQBO])(?: \((\w+)\))?$', src)
         assert m, line
         out[cls].setdefault(name, []).append((int(lv), HOW[m.group(1)], m.group(2)))
+        if len(parts) == 4:
+            assert parts[3] in {k for k, _ in wiki.demons.get(cls, [])}, line
+            wiki.demon.setdefault(cls, {})[name] = parts[3]
     return out
 
 
@@ -75,6 +84,7 @@ def rows(root):
 
 
 DIFFER = []            # page vs game learn levels, printed by main (never used as data)
+DEMON_MISSING = []     # D-045: a demon spell the pages list and the spell rows do not have, printed by main
 SHORT_MS = 25000        # D-020: the short fight (Questing, Dungeon: trash) is 25 s
 PULL_MS = 3000          # ... and a damage-over-time spell goes on about 3 s in
 
@@ -134,7 +144,8 @@ def build(root):
         '-- "book" | "other"; howRace[name][race]: where one race learns it another way. Learn levels are the',
         '-- spell rows\' only (D-043: never a page level). From warcraft.wiki.gg\'s Forever ability',
         '-- pages (D-038, label guide; tools/data/forever_abilities.txt). A spell from another game version\'s ID',
-        '-- range that the pages and talents do not list is left out.',
+        '-- range that the pages and talents do not list is left out. demon[name] = demon key: a Warlock demon\'s own',
+        '-- spell, never the Warlock\'s (D-045); demons = { { key, summon = { spell, ... } }, ... } (label guide).',
         'CI = CI or {}',
         'CI.Data = CI.Data or {}',
         'CI.Data.LEARN = {',
@@ -207,6 +218,20 @@ def build(root):
         for name in sorted(how_race):
             lines.append('      [%s] = { %s },' % (json.dumps(name), ', '.join('%s = %s' % (r, json.dumps(h)) for r, h in sorted(how_race[name].items()))))
         lines.append('    },')
+        # D-045: a demon's own spells (the page's minion tables), and each demon's summon spells. A demon spell the
+        # spell rows do not have is reported and left out (fail loud: printed by main).
+        dm = wiki.demon.get(cls, {})
+        if dm or wiki.demons.get(cls):
+            lines.append('    demon = {')
+            for name in sorted(dm):
+                if name in seen: lines.append('      [%s] = %s,' % (json.dumps(name), json.dumps(dm[name])))
+                else: DEMON_MISSING.append('%s %s (%s)' % (cls, name, dm[name]))
+            lines.append('    },')
+            lines.append('    demons = {')
+            for key, summons in wiki.demons.get(cls, []):
+                for sm in summons: assert sm in seen, (cls, sm)
+                lines.append('      { key = %s, summon = { %s } },' % (json.dumps(key), ', '.join(json.dumps(x) for x in summons)))
+            lines.append('    },')
         lines.append('    long = {')
         have = {n for n, _ in longs}
         for name in sorted(FL.get(cls, {})):          # D-021: every candidate gets its verdicts, long or not
@@ -238,6 +263,7 @@ def main(argv):
         print('%-8s talents %3d  spells %3d' % (cls, nt, ns))
     print('left out (another game version, not on the Forever pages): %s' % ', '.join('%s %s' % x for x in build.dropped))
     for d in DIFFER: print('level differs:', d)
+    for d in DEMON_MISSING: print('demon spell not in the spell rows (left out):', d)
     if '--check' in argv:
         cur = open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
         if cur != text:

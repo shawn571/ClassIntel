@@ -13,3 +13,4 @@
 
 - Not now (D-041): hover-only text for Revive and Call Bird of Prey; Warrior Tough enemy matching Questing.
 - After 1.0.0 (D-042): Hunter pet skills, per Reports/D042_PetSkills_Plan.md, once approved.
+- E-26 (D-045): read the pet's spellbook from a `/cicheck` with a demon out; confirm how later demon ranks are learned on Forever, then say so in the demon rows.

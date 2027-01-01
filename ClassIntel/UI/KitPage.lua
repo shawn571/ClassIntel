@@ -61,6 +61,17 @@ local function elsewhere(out, l)
   end
 end
 
+-- D-045: a Warlock's demons' own spells, under a heading per demon, after the Warlock's own lists
+local function demons(out, player)
+  local list = Tr.Demons(player)
+  if #list == 0 then return end
+  out[#out + 1] = { kind = 'trainerNote', text = L.DEMON_NOTE }
+  for _, dm in ipairs(list) do
+    out[#out + 1] = { kind = 'trainerSub', text = string.format(L.DEMON_HEAD, L.DEMON_NAME[dm.key] or dm.key) }
+    for _, r in ipairs(dm.spells) do out[#out + 1] = { kind = 'train', r = r, ready = r.ready } end
+  end
+end
+
 function KP.TrainerLines(player)
   local l = Tr.Lists(player)
   local out = { { kind = 'trainerHead' } }
@@ -72,10 +83,13 @@ function KP.TrainerLines(player)
     end
     out[#out + 1] = { kind = 'trainerNote', text = #l.ready > 0 and L.TRAINER_VISIT_CHECK or L.TRAINER_VISIT }
     elsewhere(out, l)
+    demons(out, player)
     return out, l
   end
   -- D-013 nit 2: nothing to learn now and nothing on the list: one line, the heading with its note
-  if not l.changed and #l.ready == 0 and #l.soon == 0 and #(l.elsewhere or {}) == 0 then out[1].note = L.TRAINER_NOTHING; return out, l end
+  if not l.changed and #l.ready == 0 and #l.soon == 0 and #(l.elsewhere or {}) == 0 then
+    out[1].note = L.TRAINER_NOTHING; demons(out, player); return out, l
+  end
   out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_READY }
   if l.changed then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_CHANGED }
   elseif #l.ready == 0 then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_NOTHING_READY } end
@@ -84,14 +98,35 @@ function KP.TrainerLines(player)
   out[#out + 1] = { kind = 'trainerSub', text = L.TRAINER_SOON }
   if #l.soon == 0 then out[#out + 1] = { kind = 'trainerNote', text = L.TRAINER_NOTHING_SOON } end
   for _, r in ipairs(l.soon) do out[#out + 1] = { kind = 'train', r = r } end
+  demons(out, player)
   return out, l
 end
 
 --- The Trainer section (with "All"), then header rows and ability rows for the current filter:
 --- { kind = 'role', role } | { kind = 'spell', a }.
+--- D-042: "Choose a pet" for a Hunter: the guide's picks by use, then one line per family.
+function KP.PetLines(player)
+  local out, P = {}, CI.Data.PETS
+  if not (P and player and player.class == 'HUNTER' and K.Data('HUNTER')) then return out end
+  out[#out + 1] = { kind = 'trainerHead', label = L.PET_HEAD, pet = true }
+  for _, f in ipairs(P.FOR) do
+    out[#out + 1] = { kind = 'trainerSub', text = string.format(L.PET_FOR_LINE, L.PET_FOR[f.use], P.GUIDES[f.guide].name,
+      table.concat(f.families, ', ')) }
+  end
+  for _, p in ipairs(P.PICKS) do
+    local t = string.format(L.PET_LINE, p.family, p.line, table.concat(p.own, ', '), table.concat(p.eats, ', '))
+    if p.against then t = t .. ' ' .. string.format(L.PET_AGAINST, P.GUIDES[p.against.guide].name, p.against.why) end
+    out[#out + 1] = { kind = 'trainerNote', pet = true, text = t }
+  end
+  out[#out + 1] = { kind = 'trainerNote', pet = true, text = string.format(L.PET_RAID, P.GUIDES[P.RAID.guide].name) }
+  out[#out + 1] = { kind = 'trainerNote', pet = true, text = L.PET_NOTE }
+  return out
+end
+
 function KP.Lines(m)
   local out, last = {}, nil
   if KP.filter == 'all' then for _, x in ipairs((KP.TrainerLines(m.player))) do out[#out + 1] = x end end
+  if KP.filter == 'all' then for _, x in ipairs(KP.PetLines(m.player)) do out[#out + 1] = x end end   -- D-042
   for _, a in ipairs(m.abilities) do
     if KP.filter == 'all' or KP.filter == a.role then
       if a.role ~= last then out[#out + 1] = { kind = 'role', role = a.role }; last = a.role end
@@ -134,12 +169,25 @@ local function trainTip(owner, item)
   local r = item.r
   local data = r.src == 'list'                                  -- D-037: from Data/Learn.lua, not the trainer
   local text
-  if r.how and r.how ~= 'trainer' then text = string.format(L.TRAINER_TIP_FROM[r.how], r.level)   -- D-038
+  local demon = r.demon and (L.DEMON_NAME[r.demon] or r.demon)
+  if demon then                                                                                -- D-045
+    text = string.format(r.how == 'start' and L.DEMON_TIP_START or L.DEMON_TIP_BOOK, demon, r.level)
+    if (r.ranks or 0) > 1 then text = text .. ' ' .. L.DEMON_TIP_RANKS end
+  elseif r.how and r.how ~= 'trainer' then text = string.format(L.TRAINER_TIP_FROM[r.how], r.level)   -- D-038
   elseif data then text = string.format(L.TRAINER_TIP_DATA, r.level)
   else text = item.ready and L.TRAINER_TIP_READY or string.format(L.TRAINER_TIP_SOON, r.level) end
   local lines = { { text = spellText(r) }, { text = text, r = 0.65, g = 0.66, b = 1 },
     { text = string.format(L.KIT_TIP_SOURCE, Gl.SOURCES[r.src or 'game']), r = 0.6, g = 0.61, b = 0.65 } }
   if not G.SpellTooltip(owner, r.spell, lines) then UI.Tooltip(owner, lines, 'cursor') end
+end
+
+local function petTip(owner)                                       -- D-042: the pet section's sources
+  local lines = { { text = L.PET_HEAD }, { text = L.PET_TIP } }
+  for _, k in ipairs({ 'best', 'families', 'icyveins' }) do
+    local g = CI.Data.PETS.GUIDES[k]
+    lines[#lines + 1] = { text = string.format(L.PLAY_TIP_GUIDE, g.name, g.url), r = 0.65, g = 0.66, b = 1 }
+  end
+  UI.Tooltip(owner, lines, 'below')
 end
 
 local function trainerHeadTip(owner)
@@ -176,6 +224,7 @@ local function makeRow(list)
     local k = r.item and r.item.kind
     if k == 'spell' then rowTip(self, r.item.a)
     elseif k == 'train' then trainTip(self, r.item)
+    elseif k == 'trainerHead' and r.item.pet then petTip(self)
     elseif k == 'trainerHead' then trainerHeadTip(self)
     elseif k == 'role' then roleTip(self, r.item.role) end
   end)
@@ -379,7 +428,7 @@ function KP.DrawRows()
         local C = T.C
         local color, label = C.accent, nil
         if k == 'trainerHead' then
-          color, label = C.gold, L.TRAINER_HEAD
+          color, label = C.gold, item.label or L.TRAINER_HEAD
           if item.note then r.note:SetWidth(KP.noteW - (KP.COL.headNote - KP.COL.name)); r.note:SetText(item.note); r.note:SetHeight(h - 6) end
         elseif k == 'trainerSub' then color, label = C.soft, item.text
         else label = string.upper(Gl.ROLE[item.role].label) end
@@ -402,6 +451,7 @@ function KP.Sources()
   -- D-041 audit: the trainer rows' sources too (the footer names every source shown)
   local ok, lines = pcall(KP.TrainerLines)
   for _, x in ipairs(ok and type(lines) == 'table' and lines or {}) do if x.kind == 'train' then seen[x.r.src or 'game'] = true end end
+  if KP.model and #KP.PetLines(KP.model.player) > 0 then seen.guide = true end   -- D-042
   return seen
 end
 

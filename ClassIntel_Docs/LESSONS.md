@@ -31,3 +31,6 @@ One row per mistake class. Add or widen a row in the same commit as the fix. Old
 | A new branch of code not covered | deliberate breaks per part; each miss gets a test | manual (each report lists the breaks) |
 | A test hard-codes something the code computes (zip name) | the test computes it the way the code does | `Tests/test_d035.py#the build refuses a different zip under a version that was sent` |
 | Docs grow past what a session should read | must-read gate; history to archive/ | `Tests/test_check_docs.py#this repo passes` |
+| Another unit's spells listed as the player's (Warlock demon spells as trainer and book spells) | the data tags a pet's own spells; every trainer list skips them | `Tests/test_kit.lua#no demon spell in Ready now, Coming soon, books or the Home count` |
+| A situation tab checked only at a few levels or with no talents (Feral 10-19 page empty; tabs equal to Questing) | the talent dump at 14 levels, every spec and form; each tab needs its own step or a reason | `Tests/test_dump.lua#tough, several, trash and boss each show a step Questing does not, unless REASONS says why` |
+| A step limit that cuts by position (situation steps pushed out by rotation steps) | tactics and free steps don't count and are never cut | `Tests/test_dump.lua#a tactic past the 7 steps still shows (Bear Form Swipe at 40)` |

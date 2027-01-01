@@ -69,7 +69,8 @@ T.describe('M3: the imported WoWSims lists and our steps agree', function()
           if opener then idx = nil end                                  -- an opener step may come first
           if idx then T.truthy(idx > last or (st.vs and idx == last), key .. ': out of order: ' .. st.text); last = idx end
         elseif st.source == 'own' then                                 -- D-041 ruling: ClassIntel's own step, said so
-          T.eq(st.noteKey, 'PLAY_INFERENCE', 'own step marked: ' .. st.text)
+          -- D-049: an owner's rule in a play file is marked as one (as in SituationSteps)
+          T.truthy(st.noteKey == 'PLAY_INFERENCE' or st.noteKey == 'PLAY_RULE_OWNER', 'own step marked: ' .. st.text)
         else
           T.eq(st.source, 'guide'); T.truthy(G[st.guide], 'guide named: ' .. st.text)
         end
@@ -438,13 +439,16 @@ T.describe('D-014 part 2: Warrior My kit and How to play', function()
     T.truthy(CI.Glossary.Get('Rage', 'WARRIOR')); T.isnil(CI.Glossary.Get('Rage', 'PALADIN'))
     T.isnil(CI.Glossary.Get('Seal', 'WARRIOR'))
   end)
-  T.it('Arms without Improved Slam: Slam right after the swing; with it, Slam whenever; the page names the build', function()
+  -- D-046: Forever's Slam is a 1.5 s cast every 15 s (WoWSims Forever rows), so the base text is no longer "right after
+  -- the swing"; the test keeps both variants apart, by the new text
+  T.it('Arms without Improved Slam: Slam when ready (cast, 15 s); with it, Slam whenever; the page names the build', function()
     local tal = { { 1, 501, 5, 12290 }, { 2, 501, 0, 12862 } }
     local W, CI = war(30, tal)
     W:slash('/classintel', 'play')
     local PP = CI.PlayPage
     T.eq(PP.view.specName, 'Arms'); T.eq(PP.view.variant, 'base')
-    T.truthy(has(steps(CI), 'Slam right after your weapon swings'))
+    T.truthy(has(steps(CI), 'Slam whenever it is ready: a 1.5 second cast, every 15 seconds.'))
+    T.falsy(has(steps(CI), 'weapon swings'))
     tal[2][3] = 1
     W:fire('TRAIT_CONFIG_UPDATED'); W:flush()
     T.eq(PP.view.variant, 'islam')
@@ -718,7 +722,8 @@ T.describe('M3 part 5: Mage (D-014, D-019)', function()
     local W, CI = mage(30, tal)
     W:slash('/classintel', 'play')
     T.eq(CI.PlayPage.view.specName, 'Arcane'); T.eq(CI.PlayPage.view.variant, 'base')
-    T.truthy(has(steps(CI), 'until you have Arcane Blast')); T.falsy(has(steps(CI), 'Missile Barrage lights up'))
+    -- D-046: Arcane Blast is a talent, so the step says "take the talent" (was: "until you have Arcane Blast")
+    T.truthy(has(steps(CI), 'until you take the Arcane Blast talent')); T.falsy(has(steps(CI), 'Missile Barrage lights up'))
     tal[2][3] = 1; tal[3][3] = 2; W:fire('TRAIT_CONFIG_UPDATED'); W:flush()
     T.eq(CI.PlayPage.view.variant, 'full')
     T.falsy(has(steps(CI), 'until you have Arcane Blast'))

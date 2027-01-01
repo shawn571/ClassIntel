@@ -34,12 +34,17 @@ local PET = guide('method', { 'Call Pet' }, 'Send your pet in first and let it h
 local GROUP = guide('threat', { 'Call Pet', 'Auto Shot' }, 'In a dungeon: let the tank pull and hit first, and slow down if an enemy turns on you.', { 'trash', 'boss' })
 GROUP.free = true      -- how to behave in the group, not a rotation step: not counted in the 7 steps
 local MELEE = guide('tavern', { 'Wing Clip', 'Concussive Shot' }, 'If the enemy turns on you: Wing Clip or Concussive Shot, step back, and shoot.', 'solo')
-local SECOND = guide('method', { 'Freezing Trap' }, 'If a second enemy comes: Freezing Trap it, and finish the first.', { 'multi' })
+local SECOND = guide('method', { 'Freezing Trap' }, 'If a second enemy comes: Freezing Trap it, and finish the first. Damage breaks the trap, so don\'t hit it.', { 'multi' })
+-- D-046: Survival's melee branch. Mobalytics Survival (Forever, read by the owner): the pet holds the enemy, so melee
+-- is safe; Warcraft Tavern: Raptor Strike, Mongoose Bite when it lights up (Forever 16, 5 s cooldown, after a dodge).
+local SVMELEE = guide('mobalytics_sv', { 'Raptor Strike', 'Mongoose Bite' }, 'Your pet holds the enemy, so melee is safe: Raptor Strike, and Mongoose Bite when it lights up (after you dodge).')
+local MULTI_AFTER = 'With two or more enemies: Multi-Shot first (it shares its cooldown with Aimed Shot).'
 -- D-043 fix 4: the tough-enemy Mend Pet step is in Data/SituationSteps.lua (one step, not two)
 local RAPID = guide('tavern', { 'Rapid Fire' }, 'Rapid Fire whenever it is ready.')
 local MARK = sim({ 'Hunter\'s Mark' }, 'Hunter\'s Mark on the enemy, if it is not marked yet.')
 local VOLLEY = sim({ 'Volley' }, 'With four or more enemies: Volley.', 'multi')
-local MULTI = sim({ 'Multi-Shot' }, 'With two or more enemies: Multi-Shot first.', 'multi')
+-- D-046: Forever's Multi-Shot (18) has a 6 s cooldown shared with Aimed Shot (WoWSims Forever category 2)
+local MULTI = sim({ 'Multi-Shot' }, MULTI_AFTER, { 'multi' })   -- in a dungeon, its own step (SituationSteps)
 local STING = sim({ 'Serpent Sting' }, 'Serpent Sting on an enemy that will live a while.')
 local HAWK = sim({ 'Summon Hawk' }, 'Summon Hawk when it is ready (it shares its cooldown with Arcane Shot).')
 local ARCANE = sim({ 'Arcane Shot' }, 'Arcane Shot whenever it is ready.')
@@ -57,6 +62,8 @@ CI.Data.PLAY.HUNTER = {
   GUIDES = {
     method = { name = 'Method', url = 'method.gg/wow-forever/wow-forever-hunter-leveling-guide-and-talents' },
     tavern = { name = 'Warcraft Tavern', url = 'warcrafttavern.com/forever/guides/hunter-leveling' },
+    mobalytics_sv = { name = 'Mobalytics (Survival)', url = 'mobalytics.gg/wow-forever/classes/survival-hunter-guide-1-60-ludideo' },
+    mobalytics_bm = { name = 'Mobalytics (Beast Mastery)', url = 'mobalytics.gg/wow-forever/classes/1-60-beast-mastery-hunter-leveling-guide' },
     threat = { name = 'Warcraft Tavern threat guide', url = 'warcrafttavern.com/wow-classic/guides/threat-guide-reference-table', group = true },
   },
   starter = {
@@ -72,6 +79,6 @@ CI.Data.PLAY.HUNTER = {
       steps = list({ guide('tavern', { 'Bestial Wrath' }, 'Bestial Wrath whenever it is ready: your pet hits much harder.') }),
     },
     marksmanship = { steps = list() },
-    survival = { steps = list() },
+    survival = { steps = list({ SVMELEE }) },
   },
 }

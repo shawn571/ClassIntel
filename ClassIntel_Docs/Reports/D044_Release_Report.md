@@ -1,5 +1,5 @@
 # D-044 report: 1.0.0 release
-- **PR #4:** merged into main (merge commit in the "Main" line below).
+- **PR #4:** merged into main as `20739d1`; the zip was rebuilt from main and gives the same sha256.
 - **Release zip:** `ClassIntel_v1.0.0.zip`, built from main with `tools/build_package.py --release --check`; two builds give the same sha256.
   - sha256 `b196dc6da1baa3ea89de3b740bc8073f1029fd667911d939b491df4f8cfb1e88`
   - 48 files, ClassIntel only (no ClassIntelCheck, no probe names).

@@ -528,6 +528,234 @@
    "ruling": "D-042 pet skills: no code until the owner says go",
    "kind": "manual",
    "test": "manual"
+  },
+  {
+   "id": "D-045",
+   "ruling": "A Warlock demon's own spells are never in the Warlock's Ready now, Coming soon, books or Home count",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#no demon spell in Ready now, Coming soon, books or the Home count"
+  },
+  {
+   "id": "D-045",
+   "ruling": "Demon spells show under a heading per summoned demon, each with where to get it (the demon has it, or a Grimoire)",
+   "kind": "test",
+   "test": "Tests/test_kit.lua#rows say where to get each spell"
+  },
+  {
+   "id": "D-045",
+   "ruling": "The probe saves a pet's own spellbook (E-26) to confirm later demon ranks",
+   "kind": "test",
+   "test": "Tests/test_check.lua#a demon out: family, level, each spell with its rank"
+  },
+  {
+   "id": "D-045",
+   "ruling": "D-042 pet skills: no code until the owner says go; its plan answers whether the pet page serves demons",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Every situation tab has a step of its own at each level, or a stated reason",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#tough, several, trash and boss each show a step Questing does not, unless REASONS says why"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Shaman Chain Lightning: Clearcasting only when questing or on a tough enemy; whenever ready with several enemies and in dungeons",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Shaman Chain Lightning: Clearcasting only alone, whenever ready with several enemies and in dungeons"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Mage Several enemies: no Ice Block; Frost Nova, then Arcane Explosion",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Mage Several enemies: no Ice Block; Frost Nova, then Arcane Explosion"
+  },
+  {
+   "id": "D-046",
+   "ruling": "No steps without a guide: Paladin group blessings, Judgement of Wisdom, Cower, Frostfire Bolt",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#left out: group blessings, Judgement of Wisdom, Cower, Frostfire Bolt"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Demon-spell steps show only when that demon is known (D-045 tags)",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#a known Spell Lock with no Felhunter, or Torment with no Voidwalker, shows no step"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Hunter: Growl off in dungeons; Immolation Trap for every spec; Aspect of the Beast left out; a Survival melee branch",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Hunter: Growl off in a dungeon; Immolation Trap for every spec, then Explosive Trap; Survival melee"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Warrior: Victory Rush; Slam from Forever's spell data (no swing-timer text); Recklessness without the Death Wish talent",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Warrior: Slam by the Forever spell data; Recklessness without the Death Wish talent"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Druid Feral opens in Bear Form below 20",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#1: Feral at 10-19 opens the Bear Form steps (Cat Form comes at 20)"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Priest: one Fade step",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Priest: one Fade step"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Warlock: no damage over time on Dungeon trash; Torment off in a group",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#Warlock: no damage over time on Dungeon trash; Torment off; demon steps only with that demon"
+  },
+  {
+   "id": "D-046",
+   "ruling": "Rogue dungeon steps are tactics (Sap and group basics free), so they never push out the rotation",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#3: Rogue dungeon steps no longer push out the builder or Evasion"
+  },
+  {
+   "id": "D-046",
+   "ruling": "1.0.2 merges into main only on the owner's word",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-047",
+   "ruling": "Weapons: probe E-27 first; no Weapons display code until its results are in",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-047",
+   "ruling": "E-27 saves weapon type, hand, speed, DPS, poison or imbue per hand, dual wield and skills; a missing call is recorded, a secret stays secret",
+   "kind": "test",
+   "test": "Tests/test_check.lua#missing calls are recorded as missing, never guessed; a secret flag stays secret"
+  },
+  {
+   "id": "D-047",
+   "ruling": "The Rogue opener says Ambush needs a dagger in the main hand",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#the Rogue opener says so wherever it names Ambush"
+  },
+  {
+   "id": "D-047",
+   "ruling": "Weapons advice: no item names; stones by type only (sharpening for blades, weightstones for blunt); poisons Instant on both from 20, Instant main hand and Deadly off hand for elites, rares and dungeons from 30; Fury below 20: a two-hander until Dual Wield (inference)",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-048",
+   "ruling": "Macros tab: design only, no code until the owner approves",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-049",
+   "ruling": "Subtlety with Hemorrhage builds with it only; under 30 the note says it plays like Combat",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#at 30+ no Sinister Strike or Backstab builder step; under 30 the note and the Combat-style builders"
+  },
+  {
+   "id": "D-049",
+   "ruling": "Assassination with Mutilate keeps Sinister Strike only for a Rogue without a dagger in each hand",
+   "kind": "test",
+   "test": "Tests/test_dump.lua#audit: Assassination with Mutilate keeps Sinister Strike only for a Rogue without two daggers"
+  },
+  {
+   "id": "D-049",
+   "ruling": "E-28 write test: never overwrites a macro, refuses a full list or combat, deletes CICHECK afterwards",
+   "kind": "test",
+   "test": "Tests/test_check.lua#refuses when CICHECK exists (never overwritten), when the list is full, and in combat"
+  },
+  {
+   "id": "D-049",
+   "ruling": "Macros: Forever guide macros only, each with its source; Rogue swap keeps <your dagger> with a note; Druid travel lines gated per form",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-049",
+   "ruling": "Spec picker: plan only, no code until the owner approves",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-049b",
+   "ruling": "Spec picker at all levels, Change spec link always visible, never clears a pick silently (two-button question)",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-049b",
+   "ruling": "Talent plan from Forever guides only, each linked; no sims until E-19 calibration and owner approval",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-049b",
+   "ruling": "Macros from Method/Warcraft Tavern only from their Forever pages, each linking its source URL",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-050",
+   "ruling": "Gear advice 1-59: never scold or say 'you can't'; at 60 hand off to BiSIntel, never two add-ons' upgrade lines on one tooltip",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-049c",
+   "ruling": "Warrior and Priest: no recommended tag; the guide's own line with its source",
+   "kind": "test",
+   "test": "Tests/test_picker.lua#each spec has its plain line; the tag and its guide only where a Forever guide says so"
+  },
+  {
+   "id": "D-049c",
+   "ruling": "Rogue, Warrior, Druid, Shaman, Priest talent plans are key-talents mode only",
+   "kind": "test",
+   "test": "Tests/test_picker.lua#every plan talent is a Forever talent of that class, in the tree of that spec, within its ranks; guides exist"
+  },
+  {
+   "id": "D-049c",
+   "ruling": "Per-spec talent plans only; dungeon tank/healer plans later",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-050",
+   "ruling": "Small-upgrade threshold 5%, one constant, edge-tested; Enhancement shared part only; name classes matching armor type and stats; solo neutral line only",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-042",
+   "ruling": "Go: probe E-26 with the D-049 package; Choose a pet from Forever guides; teacher rows own, dated, how checked; build order D-049, D-042, D-050",
+   "kind": "manual",
+   "test": "manual"
+  },
+  {
+   "id": "D-042",
+   "ruling": "E-26 saves the pet's TP, bar (autocast) and pet trainer rows' TP cost; never clicks",
+   "kind": "test",
+   "test": "Tests/test_check.lua#family with its ID, each pet spell with its spell ID, training points, the bar with the Growl autocast"
+  },
+  {
+   "id": "D-042b",
+   "ruling": "Choose a pet names each guide's picks; guides that disagree (Boar) are both shown",
+   "kind": "test",
+   "test": "Tests/test_picker.lua#the Hunter My kit has the section: picks by use, each family with its own ability and food, the guide linked"
+  },
+  {
+   "id": "D-042b",
+   "ruling": "Teacher rows: npc ID optional; ability, rank, side, beast, level, zone, flags, date and how checked required",
+   "kind": "test",
+   "test": "Tests/test_picker.lua#ladders match WoWSims Forever; every row has the required fields and a known ability rank; npc optional"
   }
  ]
 }

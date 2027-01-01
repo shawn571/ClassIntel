@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002
 ## Title: ClassIntel
 ## Notes: What your class's abilities are for, in plain words.
-## Version: 1.0.0
+## Version: 1.0.4
 ## SavedVariablesPerCharacter: ClassIntelCharDB
 
 Core/Text.lua
@@ -34,14 +34,19 @@ Data/SituationSteps.lua
 Data/Learn.lua
 Data/Rotations.lua
 Data/BandSim.lua
+Data/TalentPlans.lua
+Data/Pets.lua
+Data/PetTeachers.lua
 Core/Glossary.lua
 Core/Kit.lua
 Core/Trainer.lua
 Core/Situation.lua
 Core/Ideal.lua
+Core/TalentPlan.lua
 Core/Play.lua
 UI/Table.lua
 UI/Window.lua
+UI/SpecPick.lua
 UI/KitPage.lua
 UI/PlayPage.lua
 UI/Home.lua

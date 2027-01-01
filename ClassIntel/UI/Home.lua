@@ -17,7 +17,7 @@ local ADDON, CI = ...
 CI = CI or {}
 local P, T, W, S = CI.Platform, CI.Theme, CI.Window, CI.Store
 assert(P and P.UI and T and W and S and CI.Kit and CI.Glossary, 'load order: ... UI/Window, UI/KitPage, UI/Home')
-local UI, K, Gl, L = P.UI, CI.Kit, CI.Glossary, CI.L
+local UI, K, Gl, L, G = P.UI, CI.Kit, CI.Glossary, CI.L, P.Game
 
 local H = {}
 CI.Home = H
@@ -50,7 +50,8 @@ function H.Texts(m)
   local p, sp = m.player, m.spec
   local who = string.format(L.WELCOME_WHO, tostring(p.level or '?'), tostring(p.classLoc or p.class or ''))
   local spec
-  if sp.state == 'found' then
+  if sp.state == 'found' and sp.picked then spec = string.format(L.WELCOME_SPEC_PICKED, sp.name)
+  elseif sp.state == 'found' then
     if sp.setup then spec = string.format(L.WELCOME_SPEC_SETUP, sp.name, L.ROLE_WORD[sp.setup] or sp.setup)
     else spec = string.format(L.WELCOME_SPEC_FOUND, sp.name, sp.roleText or L.ROLE_WORD[sp.role] or sp.role) end
   elseif sp.state == 'below10' then spec = L.WELCOME_BELOW10
@@ -89,7 +90,11 @@ function H.OpenTrainer()
   W.Show('kit')
 end
 
-function H.Sources() return { game = true } end
+function H.Sources()
+  local out = { game = true }
+  if H.tp or (H.pick and H.pick.shows and H.pick.shows.picker) then out.guide = true end   -- D-049: the plan, the tags
+  return out
+end
 
 function H.Build(pane, head)
   local C = T.C
@@ -103,6 +108,7 @@ function H.Build(pane, head)
     UI.Tooltip(self, { { text = L.WELCOME_SPEC_TIP }, { text = Gl.Get('spec') }, { text = Gl.Line('talents') } }, 'below')
   end)
   specHit:SetScript('OnLeave', function() UI.HideTooltip() end)
+  H.pick = CI.SpecPick.New(pane, true)                 -- D-049
   local tb = UI.Create('Button', pane)
   H.trainerText = text(tb, T.SIZE.text, C.gold)
   H.trainerText:SetPoint('TOPLEFT', tb, 'TOPLEFT', 0, 0)
@@ -110,6 +116,30 @@ function H.Build(pane, head)
   tb:SetScript('OnEnter', function(self) UI.Tooltip(self, { { text = H.trainerText:GetText() }, { text = L.HOME_TRAINER_TIP } }, 'below') end)
   tb:SetScript('OnLeave', function() UI.HideTooltip() end)
   H.trainer = tb
+  -- D-049: the leveling talent plan
+  H.tpHead = text(pane, T.SIZE.small, C.gold)
+  H.tpNextBox = UI.Create('Button', pane)
+  H.tpNext = text(H.tpNextBox, T.SIZE.text, C.text)
+  H.tpNext:SetPoint('TOPLEFT', H.tpNextBox, 'TOPLEFT', 0, 0)
+  H.tpNextBox:SetScript('OnEnter', function(self)
+    local it = H.tp and H.tp.next
+    if not it then return end
+    local d = CI.Data.PLAY[H.model.player.class]
+    local g = d and d.GUIDES and d.GUIDES[H.tp.guide]
+    local lines = { { text = it.talent } }
+    if it.full then lines[#lines + 1] = { text = string.format(L.TP_FULL_TIP, it.max) } end
+    if g then lines[#lines + 1] = { text = string.format(L.PLAY_TIP_GUIDE, g.name, g.url), r = 0.65, g = 0.66, b = 1 } end
+    G.SpellTooltip(self, it.id, lines)
+  end)
+  H.tpNextBox:SetScript('OnLeave', function() UI.HideTooltip() end)
+  H.tpWhy = text(pane, T.SIZE.small, C.soft)
+  H.tpAfter = text(pane, T.SIZE.small, C.soft)
+  H.tpNote = text(pane, T.SIZE.small, C.muted)
+  H.tpOff = text(pane, T.SIZE.small, C.muted)
+  H.tpAll = text(pane, T.SIZE.small, C.soft)
+  H.tpToggle = W.TabButton(pane, L.TP_SHOW)
+  H.tpToggle.button:SetSize(16 + string.len(L.TP_HIDE) * 7, T.TAB_H)
+  H.tpToggle.button:SetScript('OnClick', function() H.tpOpen = not H.tpOpen; H.Draw() end)
   H.whatsHere = text(pane, T.SIZE.small, C.muted)
   H.whatsHere:SetText(L.HOME_WHATS_HERE)
   H.pageButtons, H.pageLines = {}, {}
@@ -169,12 +199,28 @@ function H.Layout()
   place(H.head, pad, inner, T.SIZE.text, 12)
   place(H.who, pad, inner, T.SIZE.cardName, 6)
   place(H.spec, pad, inner, T.SIZE.text, 10)
+  y = H.pick:Place(y, pad, inner)
   H.trainer:ClearAllPoints(); H.trainer:SetPoint('TOPLEFT', H.pane, 'TOPLEFT', pad, -y)
   H.trainerText:SetWidth(inner)
   local th = UI.TextHeight(H.trainerText, inner, T.SIZE.text)
   H.trainerText:SetHeight(th)
   H.trainer:SetSize(inner, th)
   y = y + th + 14
+  if H.tpHead:IsShown() then
+    place(H.tpHead, pad, inner, T.SIZE.small, 4)
+    H.tpNextBox:ClearAllPoints(); H.tpNextBox:SetPoint('TOPLEFT', H.pane, 'TOPLEFT', pad, -y)
+    H.tpNext:SetWidth(inner)
+    local nh = UI.TextHeight(H.tpNext, inner, T.SIZE.text)
+    H.tpNext:SetHeight(nh); H.tpNextBox:SetSize(inner, nh)
+    y = y + nh + 4
+    for _, fs in ipairs({ H.tpWhy, H.tpAfter, H.tpNote, H.tpOff }) do
+      if fs:IsShown() then place(fs, pad, inner, T.SIZE.small, 4) end
+    end
+    H.tpToggle.button:ClearAllPoints(); H.tpToggle.button:SetPoint('TOPLEFT', H.pane, 'TOPLEFT', pad, -y)
+    y = y + T.TAB_H + 6
+    if H.tpAll:IsShown() then place(H.tpAll, pad, inner, T.SIZE.small, 6) end
+    y = y + 8
+  end
   place(H.whatsHere, pad, inner, T.SIZE.small, 6)
   local bw = 120
   for _, t in ipairs(W.TABS) do
@@ -211,7 +257,19 @@ function H.Draw()
   H.head:SetText(H.firstRun and L.HOME_FIRST or H.LINE)
   H.who:SetText(t.who)
   H.spec:SetText(t.spec)
+  H.pick:Draw(m)
   H.trainerText:SetText(H.TrainerText(m.player))
+  H.tp = m.supported and CI.TalentPlan.Build(m) or nil            -- D-049
+  local tt = H.tp and CI.TalentPlan.Texts(H.tp, m.player.class) or {}
+  local function set(fs, v) fs:SetText(v or ''); if v then fs:Show() else fs:Hide() end end
+  set(H.tpHead, tt.head)
+  set(H.tpNext, tt.next); if tt.next then H.tpNextBox:Show() else H.tpNextBox:Hide() end
+  set(H.tpWhy, tt.why and tt.opens and (tt.why .. ' ' .. tt.opens) or tt.why or tt.opens)
+  set(H.tpAfter, tt.after); set(H.tpNote, tt.note); set(H.tpOff, tt.off)
+  set(H.tpAll, H.tpOpen and #(tt.all or {}) > 0 and table.concat(tt.all, '\n') or nil)
+  if H.tp then H.tpToggle.button:Show() else H.tpToggle.button:Hide() end
+  H.tpToggle.Set(H.tpOpen == true)
+  H.tpToggle.label:SetText(H.tpOpen and L.TP_HIDE or L.TP_SHOW)
   for key, line in pairs(H.pageLines) do line:SetText(key == t.page and t.start or L.PAGES[key].line) end
   for key, o in pairs(H.pageButtons) do o.Set(key == t.page and t.lit == true) end
   H.startButton = H.pageButtons[t.page]

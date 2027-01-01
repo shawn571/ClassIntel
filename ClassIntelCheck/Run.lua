@@ -147,6 +147,14 @@ function R.RunAll(reason)
   if reason == 'level up' then R.MarkLevelUpRun() end
   run.discover = C.Discover()
   run.build = C.Build()                                -- D-033 (E-25): live 1.60.1 or the 1.60.2 PTR
+  local okP, pet = pcall(C.PetBook)                    -- D-045 (E-26): a pet's own spellbook, never stops the run
+  run.petBook = okP and pet or { status = 'fail', why = tostring(pet) }
+  if okP then pcall(R.RecordPet, pet, class) end           -- D-042: kept per class past the run cap
+  local okM, mac = pcall(C.Macros)                     -- D-048 (E-28): macro calls and limits, read only
+  run.macros = okM and mac or { status = 'fail', why = tostring(mac) }
+  local okW, wpn = pcall(C.Weapons)                    -- D-047 (E-27): weapons, enchants, skills; never stops the run
+  run.weapons = okW and wpn or { status = 'fail', why = tostring(wpn) }
+  if okW then pcall(R.RecordWeapons, wpn, class, level) end
   local d = db()
   table.insert(d.runs, run)
   while #d.runs > R.MAX_RUNS do table.remove(d.runs, 1) end
@@ -423,6 +431,30 @@ function R.RetryWeapon(itemID, success)
 end
 
 --- After a level-up run, talent events for 10 s make no run of their own (they come with the level up).
+--- D-047 (E-27): the newest weapons record per class, plus each kind of weapon setup seen (main and off hand
+--- subclass and equip location), at most R.MAX_WEAPON_KINDS per class, the oldest dropped. Out of combat only.
+R.MAX_WEAPON_KINDS = 20
+function R.RecordWeapons(w, class, level)
+  if type(w) ~= 'table' or not class then return end
+  local d = db()
+  d.weapons = type(d.weapons) == 'table' and d.weapons or {}
+  local c = type(d.weapons[class]) == 'table' and d.weapons[class] or { kinds = {} }
+  d.weapons[class] = c
+  c.last, c.level, c.v = w, level, NS.VERSION
+  local function k(s) return tostring(s.subclassID) .. ':' .. tostring(s.equipLoc) end
+  local key = k(w.slots[1] or {}) .. '|' .. k(w.slots[2] or {}) .. '|' .. k(w.slots[3] or {})
+  for i = #c.kinds, 1, -1 do if c.kinds[i].key == key then table.remove(c.kinds, i) end end
+  c.kinds[#c.kinds + 1] = { key = key, level = level, enchant = w.enchant }
+  while #c.kinds > R.MAX_WEAPON_KINDS do table.remove(c.kinds, 1) end
+end
+
+function R.WeaponsChanged()
+  if NS.plain(NS.val('InCombatLockdown')) then return end
+  local classLoc, class = NS.val('UnitClass', 'player')
+  local ok, w = pcall(C.Weapons)
+  if ok then R.RecordWeapons(w, class, NS.val('UnitLevel', 'player')) end
+end
+
 function R.MarkLevelUpRun()
   R.quietTalents = true
   local ok = NS.callIn('C_Timer', 'After', 10, function() R.quietTalents = nil end)
@@ -490,6 +522,10 @@ function R.OnEvent(_, event, a1, a2, a3)      -- a2 of UNIT_SPELLCAST_SUCCEEDED 
     if NS.Leveling then pcall(NS.Leveling.RecordSituation, 'target') end   -- E-21 (D-020)
   elseif event == 'UPDATE_SHAPESHIFT_FORM' then
     if R.loggedIn then pcall(R.FormChanged) end
+  elseif event == 'UNIT_PET' then
+    if a1 == 'player' and R.loggedIn then pcall(R.PetChanged) end           -- E-26 (D-042)
+  elseif event == 'UNIT_INVENTORY_CHANGED' then
+    if a1 == 'player' and R.loggedIn then pcall(R.WeaponsChanged) end   -- E-27 (D-047)
   elseif event == 'GET_ITEM_INFO_RECEIVED' then
     R.RetryWeapon(a1, a2)
   elseif event == 'PLAYER_REGEN_DISABLED' then
@@ -547,17 +583,93 @@ function R.Review()
   return true
 end
 
+--- D-048 (E-28) write test, only on /cicheck macro, out of combat: makes one character macro named CICHECK, reads
+--- it back, picks it up and clears the cursor, then deletes it. Never touches another macro: if CICHECK already
+--- exists, or the character list is full, it says so and makes nothing. Each step's result goes to macroTest, with
+--- the blocked / forbidden counts before and after (an add-on call the game blocks shows there).
+R.MACRO_NAME, R.MACRO_BODY = 'CICHECK', '#showtooltip'
+function R.MacroTest()
+  local d = db()
+  local t = { v = NS.VERSION, steps = {}, blockedBefore = R.combat.blocked, forbiddenBefore = R.combat.forbidden }
+  d.macroTest = t
+  local function step(k, v) t.steps[#t.steps + 1] = { k = k, v = v } end
+  local function done(result, why)
+    t.result, t.why = result, why
+    t.blockedAfter, t.forbiddenAfter = R.combat.blocked, R.combat.forbidden
+    NS.print('macro test: ' .. result .. (why and (' (' .. why .. ')') or ''))
+    return t
+  end
+  if NS.plain(NS.val('InCombatLockdown')) then return done('not run', 'in combat') end
+  local m = C.Macros()
+  t.before = m
+  if not (m.calls.CreateMacro and m.calls.GetMacroIndexByName and m.calls.DeleteMacro) then return done('not run', 'a macro call is missing') end
+  local okI, idx = NS.call('GetMacroIndexByName', R.MACRO_NAME)
+  step('exists', okI and NS.num(idx) or 'error')
+  if not okI then return done('fail', 'GetMacroIndexByName failed') end
+  if (NS.num(idx) or 0) > 0 then return done('not run', 'a macro named CICHECK already exists; it was not changed') end
+  if m.freeCharacter ~= nil and m.freeCharacter <= 0 then return done('not run', 'your character macro list is full') end
+  local okC, made = NS.call('CreateMacro', R.MACRO_NAME, 'INV_MISC_QUESTIONMARK', R.MACRO_BODY, true)
+  step('create', okC and NS.num(made) or tostring(made))
+  if not okC or not NS.num(made) then
+    okC, made = NS.call('CreateMacro', R.MACRO_NAME, 134400, R.MACRO_BODY, true)    -- the icon as a file ID
+    step('create (icon ID)', okC and NS.num(made) or tostring(made))
+  end
+  made = okC and NS.num(made) or nil
+  if not made then return done('fail', 'CreateMacro made nothing') end
+  local okR, name, _, body = NS.call('GetMacroInfo', made)
+  step('read back', okR and (NS.plain(name) == R.MACRO_NAME and NS.plain(body) == R.MACRO_BODY) or false)
+  local okP = NS.call('PickupMacro', made)
+  step('pick up', okP)
+  step('clear cursor', (NS.call('ClearCursor')))
+  local okD = NS.call('DeleteMacro', made)
+  step('delete', okD)
+  local okG, gone = NS.call('GetMacroIndexByName', R.MACRO_NAME)
+  local left = okG and NS.num(gone) or nil
+  step('gone', left == 0)
+  t.after = C.Macros()
+  if left ~= 0 then return done('fail', 'CICHECK could not be deleted: delete it in /macro') end
+  if R.combat.blocked > t.blockedBefore or R.combat.forbidden > t.forbiddenBefore then return done('blocked', 'the game blocked a macro call') end
+  return done('pass')
+end
+
+--- D-042 (E-26): the pet's book, training points and bar, saved per class when a pet comes out (out of combat,
+--- 1 s later so the book is filled). pets[CLASS] = { last, byFamily = { [family] = newest } } (at most R.MAX_PET_KINDS).
+R.MAX_PET_KINDS = 12
+function R.RecordPet(pet, class)
+  if type(pet) ~= 'table' or pet.status ~= 'pass' then return false end
+  local d = db()
+  d.pets = type(d.pets) == 'table' and d.pets or {}
+  local c = type(d.pets[class]) == 'table' and d.pets[class] or { byFamily = {}, order = {} }
+  d.pets[class] = c
+  pet.v = NS.VERSION
+  c.last = pet
+  local fam = tostring(pet.family)
+  if not c.byFamily[fam] then c.order[#c.order + 1] = fam end
+  c.byFamily[fam] = pet
+  while #c.order > R.MAX_PET_KINDS do c.byFamily[table.remove(c.order, 1)] = nil end
+  return true
+end
+function R.PetChanged()
+  local function go()
+    if NS.plain(NS.val('InCombatLockdown')) then return end
+    local ok, pet = pcall(C.PetBook)
+    if ok then pcall(R.RecordPet, pet, NS.plain(select(3, NS.call('UnitClass', 'player'))) or '?') end
+  end
+  if type(NS.env.C_Timer) == 'table' and type(NS.env.C_Timer.After) == 'function' then pcall(NS.env.C_Timer.After, 1, go) else go() end
+end
+
 function R.Command(msg)
   local cmd = string.lower(tostring(msg or '')):match('^%s*(%S*)') or ''
   if cmd == '' or cmd == 'run' then R.RunAll('command'); R.Review(); return 'run' end
   if cmd == 'review' then R.Review(); return 'review' end
+  if cmd == 'macro' then R.MacroTest(); return 'macro' end
   if cmd == 'events' then
     for _, e in ipairs(R.EVENTS) do NS.print(e .. ': ' .. tostring(R.counts[e] or 0)) end
     NS.print(string.format('combat: %d starts, %d ends, %d blocked, %d forbidden', R.combat.starts, R.combat.ends,
       R.combat.blocked, R.combat.forbidden))
     return 'events'
   end
-  NS.print('/cicheck - run the checks now and save them, with ClassIntel\'s page text; /cicheck review - the page text only; /cicheck events - the event counts so far')
+  NS.print('/cicheck - run the checks now and save them, with ClassIntel\'s page text; /cicheck review - the page text only; /cicheck events - the event counts so far; /cicheck macro - make, read back and delete one test macro (CICHECK)')
   return 'help'
 end
 
@@ -568,7 +680,7 @@ function R.Start()
   R.frame = f
   for _, e in ipairs(R.EVENTS) do R.counts[e] = 0; pcall(f.RegisterEvent, f, e) end
   for _, e in ipairs({ 'PLAYER_LOGIN', 'GET_ITEM_INFO_RECEIVED', 'TRAINER_SHOW', 'TRAINER_UPDATE', 'TRAINER_CLOSED', 'ADDON_ACTION_BLOCKED', 'ADDON_ACTION_FORBIDDEN', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED',
-    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM', 'PLAYER_DEAD', 'UNIT_HEALTH', 'UNIT_POWER_UPDATE', 'UNIT_SPELLCAST_SUCCEEDED' }) do
+    'PLAYER_TARGET_CHANGED', 'UPDATE_SHAPESHIFT_FORM', 'PLAYER_DEAD', 'UNIT_HEALTH', 'UNIT_POWER_UPDATE', 'UNIT_SPELLCAST_SUCCEEDED', 'UNIT_INVENTORY_CHANGED', 'UNIT_PET' }) do
     pcall(f.RegisterEvent, f, e)
   end
   pcall(f.SetScript, f, 'OnEvent', R.OnEvent)

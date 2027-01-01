@@ -33,11 +33,15 @@ local function keep(step) step.keep = { 'method', 'tavern' }; return step end
 
 local BUFF = guide('method', { 'Inner Fire', 'Power Word: Fortitude' }, 'Before you pull: Inner Fire and Power Word: Fortitude on yourself.', { 'quest', 'tough', 'multi' })
 local FORT = guide('tavern', { 'Power Word: Fortitude' }, 'Before the pull: Power Word: Fortitude on yourself and your group.', { 'trash', 'boss' })
-local GROUP = guide('threat', { 'Shadow Word: Pain', 'Smite' }, 'In a dungeon: let the tank pull and hit first, and slow down if an enemy turns on you.', { 'trash', 'boss' })
+-- D-046 fix 4: no spell gate. Its first spell, Shadow Word: Pain, does not pay in a level 10 short fight (D-021),
+-- so the short-fight rule hid this group step on Dungeon trash at 10.
+local GROUP = guide('threat', nil, 'In a dungeon: let the tank pull and hit first, and slow down if an enemy turns on you.', { 'trash', 'boss' })
 GROUP.free = true      -- how to behave in the group, not a rotation step: not counted in the 7 steps
 local SHIELD = guide('method', { 'Power Word: Shield' }, 'Power Word: Shield on yourself before you pull, so hits do not push your casts back.', 'solo')
 local PULL = guide('method', { 'Mind Blast', 'Smite' }, 'Pull with Mind Blast from range (Smite until you learn it).', 'solo')
-local PAIN = keep(guide('method', { 'Shadow Word: Pain' }, 'Shadow Word: Pain on the enemy.', 'solo'))
+-- D-046: Icy Veins Shadow (Forever, read by the owner): Shadow Word: Pain on every enemy but one that dies within 9 s
+local PAIN = guide('icyveins', { 'Shadow Word: Pain' }, 'Shadow Word: Pain on the enemy, unless it will die within 9 seconds.', 'solo')
+PAIN.keep = { 'icyveins', 'method', 'tavern' }
 local SCREAM = guide('tavern', { 'Psychic Scream' }, 'If a second enemy reaches you: Psychic Scream makes them run, but they may bring more back.', { 'multi' })
 local SELF = guide('tavern', { 'Lesser Heal', 'Heal', 'Flash Heal' }, 'When your health gets low: heal yourself.', 'solo')
 local REST = guide('tavern', nil, 'Between fights: drink to get your mana back (Spirit makes it come back faster).')
@@ -70,6 +74,9 @@ CI.Data.PLAY.PRIEST = {
   GUIDES = {
     method = { name = 'Method', url = 'method.gg/wow-forever/wow-forever-priest-leveling-guide-and-talents' },
     tavern = { name = 'Warcraft Tavern', url = 'warcrafttavern.com/forever/guides/priest-leveling' },
+    icyveins = { name = 'Icy Veins (Shadow)', url = 'icy-veins.com/wow-forever/shadow-priest-ranged-dps-pve-rotation-cooldowns-abilities' },
+    tavern_disc = { name = 'Warcraft Tavern (Discipline)', url = 'warcrafttavern.com/forever/guides/discipline-priest' },
+    tavern_sh = { name = 'Warcraft Tavern (Shadow)', url = 'warcrafttavern.com/forever/guides/shadow-priest' },
     threat = { name = 'Warcraft Tavern threat guide', url = 'warcrafttavern.com/wow-classic/guides/threat-guide-reference-table', group = true },
   },
   starter = {

@@ -25,9 +25,13 @@ CI.Data.PLAY = CI.Data.PLAY or {}
 local function sits(when) if type(when) == 'table' then return nil, when end return when, nil end
 local function sim(spells, text, when, vs) local w, s = sits(when); return { spells = spells, text = text, source = 'sim', when = w, sits = s, vs = vs } end
 local function guide(g, spells, text, when) local w, s = sits(when); return { spells = spells, text = text, source = 'guide', guide = g, when = w, sits = s } end
+-- D-046 fix 3: a step for one situation is a tactic (`tac`): it doesn't count toward the 7 steps (Core/Play.lua), so
+-- it never pushes out the combo point builder or Evasion. A free step (`free`) doesn't count either (group basics).
+local function tac(st) st.tac = true; return st end
+local function own(text, sits) return { text = text, source = 'own', noteKey = 'PLAY_INFERENCE', sits = sits, free = true } end
 
 local OPEN = guide('method', { 'Stealth', 'Ambush', 'Garrote' },
-  'Before you pull: Stealth, get behind the enemy, then Ambush (or Garrote on an enemy that will live long).')
+  'Before you pull: Stealth, get behind the enemy, then Ambush with a dagger in your main hand (or Garrote on an enemy that will live long).')
 local PREMED = sim({ 'Premeditation' }, 'In Stealth, just before your opener: Premeditation, for 2 free combo points.')
 local FLURRY = sim({ 'Blade Flurry' }, 'With two or more enemies: Blade Flurry, so your hits strike a second enemy.', 'multi')
 local SHANK = sim({ 'Shank' }, 'Shank whenever it is ready, for energy. Needs a weapon in your off hand.')
@@ -36,15 +40,35 @@ local SND = guide('method', { 'Slice and Dice' }, 'Slice and Dice before your ot
 local GHOST = sim({ 'Ghostly Strike' }, 'Ghostly Strike whenever it is ready (from behind, or from any side with Dirty Deeds).')
 local BUILD = sim({ 'Sinister Strike' }, 'Sinister Strike to build combo points.')
 local BACKSTAB = guide('method', { 'Backstab' }, 'With a dagger, from behind: Backstab instead of Sinister Strike.', 'single')
+-- D-049 (owner): with Hemorrhage (Subtlety talent, tier 5 = level 30) it is Subtlety's only builder, so the Sinister
+-- Strike and Backstab builder steps end there; before it, Subtlety plays like Combat (a note says so)
+local function until_(step, spell) local c = {}; for k, v in pairs(step) do c[k] = v end; c.notKnown = spell; return c end
+local SUB_BUILD, SUB_BACKSTAB = until_(BUILD, 'Hemorrhage'), until_(BACKSTAB, 'Hemorrhage')
+local SUB_NOTE = { text = 'Subtlety plays like Combat until Hemorrhage (30).', source = 'own', noteKey = 'PLAY_RULE_OWNER',
+  free = true, notKnown = 'Hemorrhage', opt = { 'Hemorrhage' } }   -- names Hemorrhage before the player has it
+-- D-049 audit: Mutilate needs a dagger in each hand, so with it Sinister Strike stays, for a Rogue without two daggers
+local MUT_BUILD = sim({ 'Sinister Strike' }, 'Without a dagger in each hand: Sinister Strike to build combo points.', nil, { mutsplat = true, mut = true })
+local BASE_BUILD = until_(BUILD, nil); BASE_BUILD.vs = { splat = true, base = true }
 local EVADE = guide('method', { 'Evasion' }, 'When your health gets low: Evasion. If that is not enough, Vanish and get away.')
+EVADE.free = true   -- D-046 fix 3: a way out, not a rotation step; never pushed out by the 7-step limit
 -- D-020 guide steps (read 2026-12-20, our words): Kick to stop a spell (Warcraft Tavern); Feint lowers how angry
 -- an enemy is at you (Method); Gouge and Cheap Shot stop a dangerous enemy (Method); Expose Armor for a dungeon
 -- boss (Warcraft Tavern). Neither guide says how to pull or when to wait for the tank.
-local KICK = guide('tavern', { 'Kick' }, 'In a dungeon: Kick an enemy that is casting a spell.', { 'trash', 'boss' })
-local FEINT = guide('method', { 'Feint' }, 'In a dungeon: Feint when an enemy turns on you, so it goes back to the tank.', { 'trash', 'boss' })
-local STOP = guide('method', { 'Gouge', 'Cheap Shot' }, 'Tough fight: Gouge or Cheap Shot to stop a dangerous enemy for a moment.', { 'tough' })
-local EXPOSE = guide('tavern', { 'Expose Armor' }, 'On a dungeon boss: Expose Armor, so your group\'s attacks hit it harder.', { 'boss' })
-local REST = guide('method', nil, 'Between fights: eat food or use a bandage, and keep poison on your weapons.')
+local KICK = tac(guide('tavern', { 'Kick' }, 'In a dungeon: Kick an enemy that is casting a spell.', { 'trash', 'boss' }))
+-- D-046: Feint, or Vanish (22) when Feint is not ready (Warcraft Tavern Assassination, Forever)
+local FEINT = tac(guide('tavern_ass', { 'Feint' }, 'In a dungeon: if an enemy turns on you, Feint (or Vanish if Feint isn\'t ready), so it goes back to the tank.', { 'trash', 'boss' }))
+-- D-046: Gouge breaks on damage (Icy Veins Forever, read by the owner); Cheap Shot comes at 26 on Forever. At 30+
+-- the Kidney Shot step (Data/SituationSteps.lua) says Cheap Shot, then Kidney Shot.
+local STOP = tac(guide('icyveins', { 'Gouge', 'Cheap Shot' }, 'Tough fight: Gouge or Cheap Shot to stop a dangerous enemy for a moment (damage breaks Gouge).', { 'tough' }))
+local EXPOSE = tac(guide('tavern_ass', { 'Expose Armor' }, 'On a dungeon boss: Expose Armor at 5 combo points, so your group\'s attacks hit it harder.', { 'boss' }))
+-- D-046 fix 8: Forever's poisons come from a level 20 quest (Instant Poison), so the poison part names it
+local REST = guide('method', nil, 'Between fights: eat food or use a bandage, and keep Instant Poison on your weapons.')
+local GROUP = own('In a dungeon: let the tank pull and hit first, then attack its enemy from behind. Don\'t hit an enemy that is sapped or sheeped.', { 'trash', 'boss' })
+local SAP = guide('tavern_ass', { 'Sap' }, 'Before the pull, if the tank asks: Sap one enemy (a caster first) from Stealth so it stays out of the fight.', { 'trash' })
+SAP.free = true
+local ONE = tac(guide('tavern_ass', nil, 'Several enemies: stay on one until it dies; switching loses your combo points. Sap one first if you can.', { 'multi' }))
+STOP.notKnown = 'Kidney Shot'   -- D-046: from 30 the Kidney Shot step says Cheap Shot, then Kidney Shot
+local SNDBOSS = tac(guide('tavern_ass', { 'Slice and Dice' }, 'On a boss: keep Slice and Dice up the whole fight; renew it just before it runs out.', { 'boss' }))
 local function evis(vs, text) return sim({ 'Eviscerate' }, text or 'Eviscerate at 5 combo points.', nil, vs) end
 
 -- the talents the one list tests, and what each picks (every spec reads the same list)
@@ -81,6 +105,8 @@ CI.Data.PLAY.ROGUE = {
   GUIDES = {
     method = { name = 'Method', url = 'method.gg/wow-forever/wow-forever-rogue-leveling-guide-and-talents' },
     tavern = { name = 'Warcraft Tavern', url = 'warcrafttavern.com/forever/guides/rogue-leveling' },
+    tavern_ass = { name = 'Warcraft Tavern (Assassination)', url = 'warcrafttavern.com/forever/guides/assassination-rogue' },
+    icyveins = { name = 'Icy Veins', url = 'icy-veins.com/wow-forever/combat-rogue-leveling' },
   },
   starter = {
     guide('tavern', { 'Sinister Strike' }, 'Sinister Strike to build combo points.'),
@@ -92,7 +118,7 @@ CI.Data.PLAY.ROGUE = {
   specs = {
     assassination = {
       steps = {
-        OPEN, KICK, FEINT, STOP, EXPOSE, PREMED, FLURRY, SHANK, RUSH,
+        OPEN, SAP, GROUP, ONE, KICK, FEINT, STOP, EXPOSE, SNDBOSS, PREMED, FLURRY, SHANK, RUSH,
         sim({ 'Rupture' }, 'Rupture at 3 or more combo points when it is not on the enemy: Blood Splatter makes it last longer.', nil,
           { mutsplat = true, splat = true }),
         SND,
@@ -100,7 +126,7 @@ CI.Data.PLAY.ROGUE = {
         sim({ 'Cold Blood' }, 'Cold Blood at 5 combo points, just before your finisher.', nil, { splat = true, base = true }),
         evis(),
         sim({ 'Mutilate' }, 'Mutilate to build combo points (needs a dagger in each hand).'),
-        BUILD, BACKSTAB, EVADE, REST,
+        MUT_BUILD, BASE_BUILD, BACKSTAB, EVADE, REST,
       },
       variants = {
         { key = 'mutsplat', needs = { 'Mutilate', 'Blood Splatter' }, label = 'Mutilate and Blood Splatter build' },
@@ -125,7 +151,7 @@ CI.Data.PLAY.ROGUE = {
     },
     combat = {
       steps = {
-        OPEN, KICK, FEINT, STOP, EXPOSE, FLURRY, SHANK, RUSH, SND,
+        OPEN, SAP, GROUP, ONE, KICK, FEINT, STOP, EXPOSE, SNDBOSS, FLURRY, SHANK, RUSH, SND,
         evis({ flawless = true }, 'Eviscerate at 5 combo points: Flawless Execution makes it cheaper, so it is your only finisher.'),
         evis({ base = true }),
         BUILD, BACKSTAB, EVADE, REST,
@@ -155,7 +181,7 @@ CI.Data.PLAY.ROGUE = {
     },
     subtlety = {
       steps = {
-        OPEN, KICK, FEINT, STOP, EXPOSE, PREMED,
+        SUB_NOTE, OPEN, SAP, GROUP, ONE, KICK, FEINT, STOP, EXPOSE, SNDBOSS, PREMED,
         sim({ 'Shank' }, 'Shank at 3 combo points or fewer: Boot Knife makes it give combo points. Needs an off-hand weapon.', nil,
           { bkhemo = true, bk = true }),
         sim({ 'Shank' }, 'Shank whenever it is ready, for energy. Needs a weapon in your off hand.', nil, { hemo = true, base = true }),
@@ -164,7 +190,7 @@ CI.Data.PLAY.ROGUE = {
           { bkhemo = true, hemo = true }),
         SND, evis(), GHOST,
         sim({ 'Hemorrhage' }, 'Hemorrhage to build combo points.'),
-        BUILD, BACKSTAB, EVADE, REST,
+        SUB_BUILD, SUB_BACKSTAB, EVADE, REST,
       },
       variants = {
         { key = 'bkhemo', needs = { 'Boot Knife', 'Hemorrhage' }, label = 'Hemorrhage and Boot Knife build' },

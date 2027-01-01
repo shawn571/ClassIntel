@@ -107,6 +107,47 @@ function K.Spec(player)
   return out
 end
 
+---------------------------------------------------------------------------
+-- D-049: the spec picker (display only: it changes which steps ClassIntel shows, never the talents)
+---------------------------------------------------------------------------
+
+K.PICK_STATES = { below10 = true, none = true, split = true }   -- the talents don't decide: the picker shows
+
+local function specByKey(class, key)
+  for _, sp in ipairs(specsOf(class) or {}) do if sp.key == key then return sp end end
+end
+K.SpecByKey = specByKey
+
+--- The spec ClassIntel uses: the talents' own when there is no pick, else the pick (never switched silently).
+--- Returns the spec and, when the talents point to another tree than the pick and the player has not chosen to
+--- keep it against that tree, the question { found = key, foundName, pick = key, pickName }.
+function K.Apply(sp, class)
+  local pick = S.Pick and S.Pick()
+  if not pick or sp.state == 'unreadable' then return sp, nil end
+  local def = specByKey(class, pick.key)
+  if not def then return sp, nil end
+  if sp.state == 'found' and sp.key == pick.key then return sp, nil end
+  local out = {}
+  for k, v in pairs(sp) do out[k] = v end
+  out.state, out.key, out.name, out.role, out.roleText, out.setup = 'found', def.key, def.name, def.role, def.roleText, nil
+  out.picked, out.talentState, out.talentKey = true, sp.state, sp.key
+  local ask
+  if sp.state == 'found' and pick.kept ~= sp.key then
+    ask = { found = sp.key, foundName = sp.name, pick = def.key, pickName = def.name }
+  end
+  return out, ask
+end
+
+--- The player's choices (from the picker and the question).
+function K.SetPick(key) S.SetPick(key, nil); K.Refresh() end
+function K.KeepPick(found) local p = S.Pick(); if p then S.SetPick(p.key, found) end; K.Refresh() end
+function K.SwitchToTalents() S.SetPick(nil); K.Refresh() end
+function K.Refresh()
+  local m = K.Current()
+  m.spec, m.ask = K.Apply(m.talentSpec or m.spec, m.player.class)
+  if CI.Window and CI.Window.Redraw then CI.Window.Redraw() end
+end
+
 --- The points as "Holy 5, Protection 0, Retribution 26".
 function K.PointsText(spec)
   local parts = {}
@@ -137,7 +178,9 @@ end
 function K.Read()
   local player = P.Player()
   local d = data(player.class)
-  local m = { player = player, spec = K.Spec(player), abilities = {}, supported = d ~= nil }
+  local raw = K.Spec(player)
+  local m = { player = player, talentSpec = raw, abilities = {}, supported = d ~= nil }
+  m.spec, m.ask = K.Apply(raw, player.class)          -- D-049: the pick, when the player made one
   local book, path = G.Book(player.classLoc)
   m.path = path
   if not book then m.why = path; return m end
@@ -200,7 +243,7 @@ end
 
 -- what the pages show; two reads with the same signature need no redraw
 local function signature(m)
-  local t = { tostring(m.player.level), m.spec.state, tostring(m.spec.key), K.PointsText(m.spec) }
+  local t = { tostring(m.player.level), m.spec.state, tostring(m.spec.key), K.PointsText(m.spec), tostring(m.spec.picked), tostring(m.ask and m.ask.found) }
   for _, a in ipairs(m.abilities) do t[#t + 1] = a.id .. (a.new and '+' or '') end
   return table.concat(t, ',')
 end

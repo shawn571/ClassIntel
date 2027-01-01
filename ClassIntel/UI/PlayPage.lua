@@ -62,6 +62,7 @@ function PP.Build(pane, head)
   PP.pane, PP.head = pane, head
   PP.based = text(pane, T.SIZE.small, C.muted)
   PP.variant = text(pane, T.SIZE.small, C.gold)
+  PP.pick = CI.SpecPick.New(pane, false)               -- D-049: the question and the Change spec link
   -- D-019: the gold note on what the steps lack, with its tooltip, and the ideal-rotation toggle
   PP.idealBox = UI.Create('Button', pane)
   PP.ideal = text(PP.idealBox, T.SIZE.small, C.gold)
@@ -128,6 +129,7 @@ function PP.Layout()
   end
   place(PP.head, pad, inner, T.SIZE.text, 6)
   if PP.based:IsShown() then place(PP.based, pad, inner, T.SIZE.small, 8) end
+  y = PP.pick:Place(y, pad, inner)
   if PP.variant:IsShown() then place(PP.variant, pad, inner, T.SIZE.small, 8) end
   if PP.idealBox:IsShown() then
     PP.idealBox:ClearAllPoints(); PP.idealBox:SetPoint('TOPLEFT', PP.pane, 'TOPLEFT', pad, -y)
@@ -209,9 +211,11 @@ function PP.Draw()
   elseif v.kind == 'spec' then
     based = string.format(v.guideOnly and L.PLAY_BASED_GUIDE or L.PLAY_BASED, tostring(v.specName), tostring(v.level))
     if v.test then based = based .. ' ' .. string.format(L.PLAY_BASED_TEST, tostring(v.specName)) end
+    if m.spec and m.spec.picked then based = based .. ' ' .. L.PLAY_PICKED end
   elseif v.kind == 'starter' then based = L.PLAY_STARTER
   else based = L.PLAY_NOSPEC end
   PP.based:SetText(based or '')
+  PP.pick:Draw(m)
   if based then PP.based:Show() else PP.based:Hide() end
   local vt
   if v.state == 'list' and v.variantLabel then vt = string.format(L.PLAY_VARIANT, v.variantLabel) end

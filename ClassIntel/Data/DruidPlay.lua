@@ -43,10 +43,16 @@ local function gear(names)
   return out
 end
 
+-- D-046: group basics no guide we read covers: a ClassIntel inference, labelled so; free (not counted in the 7 steps)
+local GROUP = { text = 'In a dungeon: let the tank pull and hold the enemy a few seconds before you start. Don\'t hit an enemy someone has put to sleep or turned into a sheep.',
+  source = 'own', noteKey = 'PLAY_INFERENCE', sits = { 'trash', 'boss' }, free = true }
+
 CI.Data.PLAY.DRUID = {
   GUIDES = {
     method = { name = 'Method', url = 'method.gg/wow-forever/wow-forever-druid-leveling-guide-and-talents' },
     tavern = { name = 'Warcraft Tavern', url = 'warcrafttavern.com/forever/guides/druid-leveling' },
+    method_resto = { name = 'Method (Restoration)', url = 'method.gg/wow-forever/class-guides/restoration-druid/rotation-and-playstyle' },
+    icyveins = { name = 'Icy Veins', url = 'icy-veins.com/wow-forever/feral-druid-leveling' },
   },
   starter = {
     BUFF,
@@ -59,9 +65,9 @@ CI.Data.PLAY.DRUID = {
   specs = {
     balance = {
       steps = {
-        BUFF,
+        BUFF, GROUP,
         sim({ 'Innervate' }, 'When your mana gets low: Innervate on yourself.'),
-        sim({ 'Hurricane' }, 'With many enemies grouped together: Hurricane.', 'multi'),
+        sim({ 'Hurricane' }, 'With many enemies grouped together: Hurricane.', { 'multi' }),   -- D-046: in a dungeon, its own step (SituationSteps)
         keep(sim({ 'Moonfire' }, 'Moonfire on each enemy that will live a while.')),
         sim({ 'Insect Swarm' }, 'Insect Swarm on enemies that will live a while.'),
         sim({ 'Starfire' }, 'Starfire while Eclipse is up: each Wrath that lands gives it.', nil, { eclipse = true }),
@@ -78,6 +84,7 @@ CI.Data.PLAY.DRUID = {
       toggle = 'form',
       modeSpecs = { bear = 'feral_bear' },
       steps = {
+        GROUP,
         sim({ 'Prowl', 'Dash', 'Ravage' }, 'Before you pull: Prowl, get behind the enemy (Dash to close in), then Ravage.'),
         sim({ 'Faerie Fire' }, 'Faerie Fire on enemies that will live a while: they take more from your hits.'),
         sim({ 'Ferocious Bite' }, 'Ferocious Bite to finish an enemy, or at 5 combo points with energy to spare.'),
@@ -118,7 +125,8 @@ CI.Data.PLAY.DRUID = {
         sim({ 'Demoralizing Roar' }, 'Demoralizing Roar so the enemies near you hit softer.'),
         sim({ 'Primal Bite' }, 'Primal Bite whenever it is ready, to hold the enemy on you.'),
         sim({ 'Lacerate' }, 'Lacerate on the enemy you tank.'),
-        sim({ 'Swipe' }, 'Swipe when two or more enemies are on you.', 'multi'),
+        -- D-046: a tactic (not one of the 7), so the step limit never pushes it off Several enemies
+        (function() local s = sim({ 'Swipe' }, 'Swipe when two or more enemies are on you.', { 'multi' }); s.tac = true; return s end)(),
         sim({ 'Maul' }, 'Maul when your rage is high.'),
         REST,
       },

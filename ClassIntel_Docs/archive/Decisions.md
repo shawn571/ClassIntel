@@ -1016,3 +1016,98 @@ For 1.0.0:
 - DISCORD_1.0.0.md with a #classintel-releases post and an #announcements post.
 - Handoff updated: 1.0.0 released; next up is D-042 pet skills (plan approved, no code until I say go).
 Report in one line pointing to the report file."
+
+## D-045 (2026-12-29): Warlock demon spells (1.0.1); D-042 to say whether the pet page serves demons
+
+The user's words: "1.0.0 verified (release zip sha256 b196dc6d… matches; test package installed on live and PTR). CurseForge upload is mine.
+Next, as 1.0.1 (bug fix, approved scope): Warlock demon spells in My kit, Trainer. Today they're mixed into the Warlock's own lists (e.g. Firebolt Rank 3 in Coming soon next to Bane of Agony; Fire Shield and Sacrifice under "From a book") with no demon named and no word on where to get them. Confirm against Forever's own data how demon spells are learned (Classic: books from the demon trainer); then show them under their own heading per demon, with where to get them, and keep them out of the Warlock's own Ready now and Coming soon and out of the Home count. Regression tests, audit, report.
+D-042 (Hunter pet skills) stays after 1.0.1; in its design, say whether the pet page can also serve Warlock demons. No code for D-042 until I say go."
+
+Claude, within: warcraft.wiki.gg Warlock abilities (Forever) has a table per minion with a Source column: "Default" (Firebolt, Torment, Lash of Pain, Devour Magic) or a Grimoire (the other 12). It names no vendor and says nothing on later ranks; the Grimoire item pages list demon-trainer vendors in the capital cities. The Succubus and Incubus share one table ("Sayaad").
+
+## D-046 (2026-12-30): the situations audit, built as 1.0.2
+
+The user's words (audit): "New audit, D-046, report first, no code: every class x spec x situation (Questing, Tough enemy, Several enemies, Dungeon trash, Dungeon boss) at levels 10, 20, 30, 40, 50 and 60. ... Keep PR #5 (1.0.1) as it is; the Warlock test is underway."
+
+The user's words (build): "D-046: Mobalytics and Icy Veins Forever were read on my side; facts (paraphrased) with URLs. Re-check any you build on: ... Rulings: Shaman CL: quest/tough follow WT (Clearcasting only), multi/dungeon follow sim. Mage multi: drop Ice Block, add Frost Nova + Arcane Explosion. No-guide steps (Paladin group blessings, Judgement of Wisdom, Cower, Frostfire Bolt): leave out. Demon-spell steps: gate on the demon being known, via D-045 tags. Hunter: Growl-off yes; Immolation Trap all specs; Aspect of the Beast out until its Forever tooltip is checked; add a Survival melee branch; make a talent dump. Warrior: Victory Rush yes; Slam per Forever sim data (drop swing-timer text); find the Recklessness/Death Wish cause; Shield Bash and Challenging Shout now sourced. Druid: open Bear below 20; tank step yes as a labelled inference; drop Cower. Rogue: make the dungeon steps tac, Sap/group basics free; use the sourced SnD and Sap steps. Priest: one Fade step. Warlock: drop DoTs on short trash; add Torment off. Paladin: check blessing target count in Forever spell data; hold Judgement of Wisdom. Fix the 8 confirmed bugs plus the approved steps as 1.0.2 on top of PR #5, with regression tests, the audit and deliberate breaks, then one test package. Report in one line."
+
+Claude, within: the guide facts are the owner's reading (Mobalytics and Icy Veins return 403 here); each was checked against Forever's spell data only. Blessings: WoWSims Forever rows 19740, 19742 and 20217 target one friend (Greater Blessings from 52), so no group-blessing step. Recklessness/Death Wish: the name check hid the step without the Death Wish talent; it now has a Recklessness-only form. The fits demon gate duplicated the name check and was removed (deliberate break: no test could tell them apart).
+
+## D-047 (2026-12-30): weapons plan approved; probe E-27 first
+
+The user's words: "D-047 approved. Start with probe E-27 (ClassIntelCheck only) and send the package; I'll install it and test on Rogue, Warrior, Shaman and Hunter.
+Answers:
+1. Rogue dagger swap (icy-veins.com/wow-forever/subtlety-rogue-leveling): an Ambush macro puts a dagger in the main hand (slot 16) and a slow weapon in the off hand (17), then casts Ambush; a Sinister Strike macro reverses it. Ambush needs a main-hand dagger, from 18. A swap costs a GCD and resets auto-attack. Prefer slow weapons: instant attacks scale with weapon damage (2.8 speed at 14 DPS beats 1.9 at 15). Mobalytics Forever Rogue leveling: slow main hand, faster off hand.
+2. Poisons per hand: Mobalytics Forever Rogue leveling (mobalytics.gg/wow-forever/classes/rogue-leveling-guide): leveling/short fights Instant on both; dungeons/elites/rares Instant MH + Deadly OH. Icy Veins: highest Instant on both while leveling. games.gg Forever: add Deadly at 30. Rule: 20+ Instant both; 30+ elites/rares/dungeons Instant MH, Deadly OH. Known issue (games.gg): since the 25 Nov hotfix poisons are bind on pickup, so they can't be bought from another Rogue.
+3. Item names: leave out.
+4. Stones: the type rule only (sharpening for blades, weightstones for blunt), no levels.
+5. Fury below 20: "a two-hander until you learn Dual Wield" as a labelled inference.
+Order: finish 1.0.2 (D-046 + the Subtlety fixes) first; E-27 can ship in the same test package if that's cheaper. No D-047 display code until E-27 results are in."
+
+Claude, within: 1.0.2 was already sent (shipped.json), so E-27 ships as 1.0.3 with 1.0.2's content. No other Subtlety fix was on record; the one found from answer 1 is in 1.0.3: the Rogue opener now says Ambush needs a dagger in the main hand. Answer 1's "2.8 speed at 14 DPS beats 1.9 at 15" holds for the unnormalized Shank and white hits; Forever's Sinister Strike, Backstab and Ambush are normalized (WoWSims fd91935), so the plan keeps that distinction.
+
+## D-048 (2026-12-30): Macros tab, design only
+
+The user's words: "New feature, design only (D-048), after 1.0.2; no code until I approve. A "Macros" tab per class x spec: macros a new player would use, each with what it does, the spell(s) it needs and the level it becomes usable (from Learn.lua, e.g. the Rogue Ambush/Sinister Strike weapon-swap pair from 18, when Ambush is learned), the source guide, and plain setup steps. Write our own macro text from the guides' ideas (credit the guide); verify each works in Forever's macro system (#showtooltip, /castsequence, /startattack, /equipslot, modifiers). Candidate sources: Icy Veins Forever Subtlety (Ambush/Sinister Strike swap; their general swap macro is garbled, so don't copy it), Mobalytics Forever Hunter (one-button melee: /startattack, Raptor Strike, Mongoose Bite), and the other Forever class guides. Two ways to get a macro, decided by a probe: 1. Copy box (always): a selectable text box, "Click, then Ctrl+C", plus "/macro > New > paste > pick an icon". 2. "Create macro" button: CreateMacro + PickupMacro so the player drags it onto a bar; out of combat only, player-clicked, never overwrites an existing macro, and respects the account/character macro limits. Probe E-28 (ClassIntelCheck): are CreateMacro/PickupMacro/GetNumMacros usable by add-ons on Forever, and what are the limits? Report ClassIntel_Docs/Reports/D048_Macros_Plan.md: the macro list per spec with levels and sources, the probe, the display, tests and effort, and open questions. Reply in one line."
+
+## D-049 (2026-12-30): D-048 approved with probe E-28; Subtlety builder fixes; spec picker plan
+
+The user's words: "1.0.3 (7ea87b8) installed on live and PTR, verified against the package. The build being tested is 1.0.3: E-27 weapon checks on Rogue/Warrior/Shaman/Hunter, plus the Warlock 1.0.1 and Druid review leftovers. Results come with "logged out, check".
+D-048 approved, start with probe E-28. Answers:
+1. Macros from the Forever guides only (Icy Veins, Mobalytics), each with its source. No ClassIntel-written macros yet.
+2. Rogue swap: keep the <your dagger> placeholder plus a "replace with your weapon's name" note. Revisit after E-27.
+3. E-28 write test OK on one character: never overwrite an existing macro, report clearly if slots are full, delete CICHECK afterward.
+4. Druid travel: show each form line from the level that form is learned (gate per form), not only from 30.
+Subtlety fixes (never reached you; still present in 7ea87b8, level 30 shows both "Hemorrhage to build" and "Sinister Strike to build"):
+a. With Hemorrhage known (30+), Subtlety drops the Sinister Strike and Backstab builder steps; Hemorrhage is the only builder.
+b. Add a note for Subtlety under 30: "Subtlety plays like Combat until Hemorrhage (30)."
+c. Audit every class for the same pattern (a talent builder that should replace the base builder) and fix any found, with regression tests.
+Then a short plan for a spec picker: auto-detect as now, plus a player override that shows on a 'split'/'below10' state; plan only, no code until I approve."
+
+Claude, within: answer 1 names Icy Veins and Mobalytics; the plan's list also had Method and Warcraft Tavern Forever macros (the guides I could read). Kept as Forever guides with their source, none written by ClassIntel; open to the owner. Audit c: only Assassination had the same pattern, and Mutilate needs a dagger in each hand, so Sinister Strike stays there as "Without a dagger in each hand: ...". Druid Claw/Shred are by position, not a talent builder.
+
+## D-049b / D-050 (2026-12-31): spec picker revised; gear upgrade advice planned
+
+The user's words: "Spec picker: approved in principle, with UX changes and a talent plan added. Revise D049_SpecPicker_Plan.md (plan only, no code):
+1. Each spec button gets one plain line (role, weapons, playstyle) and a "Recommended for leveling" tag taken from the Forever guides, with the source shown. "Spec" gets a tooltip.
+2. Show the picker at all levels (1-9 too) and keep a small "Change spec" link always visible.
+3. Never clear a pick silently: when talents disagree, ask "Your talents point to X. Keep Y or switch?" with two buttons.
+4. Leveling talent plan per spec from the Forever guides (Mobalytics, Icy Veins, Method, Warcraft Tavern; Forever pages only, each linked): "Next point: <talent> (rank n/m)" with a one-line why, the next 3 points, a full list on demand, and a calm note if they spent a point elsewhere. No sims for this now; later the levelsim may test each guide build against 1-2 alternatives, only after E-19 calibration and my approval (S-6).
+5. Macro sources: Method/Warcraft Tavern OK only from Forever pages; each macro links its source URL.
+New feature, separate plan after the picker (D-050, plan only): gear upgrade advice for levels 1-59. [...] Stat weights per spec and level band [...] Item tooltip [...] "Made for someone else" warning [...] Never scold or say "you can't". At 60 hand off to BiSIntel; never two addons writing upgrade lines on the same tooltip. Fold in G-1 (Gear page). List open questions."
+
+## D-049c / D-042 go (2027-01-01)
+
+The user's words: "Both plans approved (D-049 v2 and D-050, 71bcb03). Build D-049 first, then D-050 starting with probe E-29; each as its own test package after my 1.0.4 results (1.0.4 testing in progress).
+Icy Veins/Mobalytics: Claude read Icy Veins Forever Subtlety leveling; it gives the order in prose only (Subtlety until Hemorrhage at 30, then the rest of Subtlety, then Combat, then Assassination), no point-by-point ranks. Don't wait on me for orders.
+D-049 answers:
+1. Warrior and Priest: no "Recommended" tag; show the guide's own line with its source (Method: Priest "Shadow from 40"; Warrior "Arms for groups, Protection solo").
+2. Rogue, Warrior, Druid, Shaman, Priest: key-talents mode only, no made-up point order. You may add Icy Veins' optional tip as a labelled option: early Improved Sinister Strike and Remorseless Attacks, reset at 30 (source: icy-veins.com/wow-forever/subtlety-rogue-leveling).
+3. Per-spec plans only for now; dungeon tank/healer plans later as their own item.
+D-050 answers:
+1. 5% threshold OK to start; one constant, edge-tested.
+2. Shaman Enhancement: show only the shared part, mark the rest "guides differ", link both.
+3. Name only classes that match both the armor type and the stats (leather + Int: Druid; leather + Agility: Rogue/Druid).
+4. Solo: a neutral "Made for cloth wearers" line only; the "most groups expect you to pass" wording only in a group."
+
+Then: "D-042 Hunter pets: go.
+- Ship probe E-26 in the next test package (with the D-049 build) so pet data comes in early.
+- Build order: D-049, then D-042, then D-050.
+- Add a "Choose a pet" part: best families for leveling/dungeons from Forever guides (Warcraft Tavern best-hunter-pets, Icy Veins hunter-pets-guide), our own words, source linked; family unique ability and diet shown.
+- Teacher table: facts may be looked up on Petopia/Wowhead/ConquestCapped Forever pages, never copied; our own rows with date and how checked, as the plan says. Claude can read pages you get 403 on; list the rows you need and Claude fills them.
+- Open Q1 evidence: ConquestCapped Forever says the new family abilities cost no TP; confirm with E-26."
+
+Claude, within: the Icy Veins Subtlety option is left out because Improved Sinister Strike is not a Forever talent (WoWSims Forever talent trees at the pin); Remorseless Attacks alone would not be the guide's tip. Guide talents from another tree (Method: Pursuit of Justice for Protection Paladin; Puncturing Wounds, Blade Flurry, Riposte for Assassination) are left out of key-mode plans (D-019 rule 6: the spec's own tree). Druid Feline Swiftness and Warrior Tactical Mastery (Method) are not Forever talents.
+
+## D-042b (2027-01-01)
+
+The user's words: "Icy Veins Forever pet picks (hunter-pets-guide, read by Claude 2026-12-31):
+- Leveling: Cat, Raptor or Bear (Bite + Claw, two Focus spenders), depending on starting zone. Bear strong early because Swipe is a low-cooldown AoE. Advises against Boar (Bite only).
+- No dungeon-specific families; raids: max the pet's resistance for the fight (e.g. Fire).
+- PvP: fast-attacking pets (1.0-1.2 speed) push back casts.
+Add these to "Choose a pet" with source, our words.
+Cower: ConquestCapped Forever says every family learns it from wild beasts; the pet trainer doesn't sell it. Add Cower rows to the teacher table (ranks at pet 5/15/25/35/45/55).
+Teacher rows: Claude fills them in batches. Batch 1: Bite, Claw, Cower, Dash, Dive, Swipe, Prowl, Savage Rend, both sides. Make npc ID optional in Data/PetTeachers.lua (name + level + zone + side + flags required); E-26/in-game can fill IDs later. Don't block the Choose-a-pet part on the table.
+Talent plan cuts (Improved Sinister Strike not a Forever talent): agreed."
+
+Claude, within: each leveling pick names its guide (Warcraft Tavern: Cat, Boar; Icy Veins: Cat, Raptor, Bear), and the Boar disagreement is shown, not merged. PvP picks are left out (ClassIntel is for leveling and dungeons). Cower pet ranks from WoWSims spelldata (1742, 1753-1756, 16697) match the owner's levels.

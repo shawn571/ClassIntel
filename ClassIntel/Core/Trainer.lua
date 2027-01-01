@@ -122,6 +122,43 @@ local function rankNo(id)
   return sub, type(sub) == 'string' and tonumber(sub:match('(%d+)')) or nil
 end
 
+--- D-045: a Warlock demon's own spell (Data/Learn.lua demon, from the Forever page's minion tables): the demon
+--- learns it, not the Warlock, so it is never in the Warlock's Ready now, Coming soon, books or Home count.
+function Tr.IsDemonSpell(class, name)
+  local d = learnData(class)
+  return name ~= nil and d ~= nil and d.demon ~= nil and d.demon[name] ~= nil
+end
+
+--- D-045: each demon the player can summon (a summon spell known), with its own spells by first level:
+--- { { key, spells = { { name, spell, level, how = 'start' | 'book', ranks, ready, icon, src = 'guide' } } } }.
+function Tr.Demons(player)
+  player = player or P.Player()
+  local d = learnData(player.class)
+  local level = tonumber(player.level) or 0
+  local out = {}
+  if not (d and d.demons and d.demon and d.spells) then return out end
+  for _, dm in ipairs(d.demons) do
+    local have = false
+    for _, sm in ipairs(dm.summon) do
+      local rk = d.spells[sm]
+      if rk and rk[1] and G.Known(rk[1][1]) == true then have = true end
+    end
+    if have then
+      local list = {}
+      for name, key in pairs(d.demon) do
+        local rk = d.spells[name]
+        if key == dm.key and rk and rk[1] then
+          list[#list + 1] = { name = name, spell = rk[1][1], level = rk[1][2], how = d.how and d.how[name] or 'book',
+            ranks = #rk, ready = rk[1][2] <= level, icon = G.SpellIcon(rk[1][1]), src = 'guide', demon = dm.key }
+        end
+      end
+      table.sort(list, function(a, b) if a.level ~= b.level then return a.level < b.level end; return a.name < b.name end)
+      out[#out + 1] = { key = dm.key, spells = list }
+    end
+  end
+  return out
+end
+
 --- D-037: the spells Data/Learn.lua says are due by the player's level and that they don't know: one row per spell,
 --- its highest rank due. Talent spells and other races' spells are left out. Label sim.
 function Tr.Due(player)
@@ -140,7 +177,7 @@ function Tr.Due(player)
     local how = d.how[name]
     local hr = d.howRace and d.howRace[name]
     if hr and player.race and hr[player.race] then how = hr[player.race] end
-    if raceOk and how and not (d.talents and d.talents[name]) then
+    if raceOk and how and not (d.talents and d.talents[name]) and not Tr.IsDemonSpell(player.class, name) then
       local best, no
       for i, rk in ipairs(ranks) do if rk[2] and rk[2] > 0 and rk[2] <= level then best, no = rk, i end end
       if how == 'start' and no and no > 1 then how = 'trainer' end   -- known from the start; later ranks: the trainer
@@ -173,7 +210,8 @@ function Tr.Upcoming(player)
     local how = d.how[name]
     local hr = d.howRace and d.howRace[name]
     if hr and player.race and hr[player.race] then how = hr[player.race] end
-    if raceOk and (how == 'trainer' or how == 'start') and not (d.talents and d.talents[name]) then
+    if raceOk and (how == 'trainer' or how == 'start') and not (d.talents and d.talents[name])
+      and not Tr.IsDemonSpell(player.class, name) then
       for i, rk in ipairs(ranks) do
         local lvl = rk[2]
         if lvl and lvl > level and not (how == 'start' and i == 1) then
@@ -220,7 +258,7 @@ function Tr.Lists(player)
   for _, r in ipairs(saved.rows) do
     local lvl = tonumber(r.l)
     local name = r.n or r.s
-    if name and lvl and lvl > 0 and G.Known(r.s) ~= true then
+    if name and lvl and lvl > 0 and G.Known(r.s) ~= true and not Tr.IsDemonSpell(player.class, r.n) then
       local rank, no = rankNo(r.s)
       local row = { spell = r.s, name = r.n, level = lvl, rank = rank, rankNo = no, icon = r.i or G.SpellIcon(r.s) }
       local isReady = lvl <= level and (r.t == 'available' or (r.t == 'unavailable' and lvl > visitLevel))

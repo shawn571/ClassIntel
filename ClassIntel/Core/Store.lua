@@ -118,4 +118,17 @@ function S.SetVariant(spec, key)
   return true
 end
 
+--- D-049: the spec the player picked ({ key, kept }: kept = the tree the talents pointed to when they chose to keep
+--- the pick), or nil. Only the spec key and that tree key are saved.
+function S.Pick()
+  local v = db and db.pickedSpec
+  if type(v) ~= 'table' or type(v.key) ~= 'string' then return nil end
+  return { key = v.key, kept = type(v.kept) == 'string' and v.kept or nil }
+end
+function S.SetPick(key, kept)
+  if not S.IsWritable() then return false end
+  db.pickedSpec = key and { key = key, kept = kept } or nil
+  return true
+end
+
 function S.Reset() db, writable = nil, false end

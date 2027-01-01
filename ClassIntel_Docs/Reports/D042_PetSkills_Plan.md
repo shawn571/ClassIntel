@@ -69,3 +69,17 @@ Tests use a fake client stub for each call.
 4. Can Beast Lore's tooltip be read? Answered by E-26.
 5. Is attack speed still listed as an ability (it was in the beta)?
 6. Answered (D-042 ruling): the player's own faction zones plus contested zones; never the other faction's zones.
+
+## 8. Warlock demons on the same page? (D-045, owner's question)
+- **Yes for the page, no for the teacher search.** One "Your pet" section in My kit can serve both: which pet or demon you have, its own spells, and where each comes from. 1.0.1 already has the demon half: `Tr.Demons` lists each summoned demon's spells with its source (from the start, or a Grimoire), labelled guide.
+- **What differs:**
+
+  | | Hunter pet | Warlock demon |
+  |---|---|---|
+  | Source of a skill | taming a beast that knows it (zone, beast level) | the demon has it, or a Grimoire book from a demon trainer |
+  | Data needed | beasts by skill rank and zone (section 3) | none beyond the Forever page (done in 1.0.1) |
+  | Training points | yes | no |
+  | Later ranks | per beast | not confirmed on Forever; probe E-26 records the pet's spellbook |
+
+- **Plan:** build D-042 as a shared "Your pet" section, with a Hunter part (teachers, training points) and a Warlock part that moves the 1.0.1 demon rows into it. The beast teacher search stays Hunter-only. Effort for the Warlock part on top of D-042: small (the rows exist; it moves them and adds "your demon knows this", read from E-26 once proven).
+- **Open:** whether E-26's pet spellbook works on Forever (pet out at `/cicheck`). If it does, both halves can show what the pet already knows.
