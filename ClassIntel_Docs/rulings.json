@@ -749,7 +749,7 @@
    "id": "D-042b",
    "ruling": "Choose a pet names each guide's picks; guides that disagree (Boar) are both shown",
    "kind": "test",
-   "test": "Tests/test_picker.lua#a Hunter's My kit has the section: picks by use, each family with its own ability and food, the guide linked"
+   "test": "Tests/test_picker.lua#the Hunter My kit has the section: picks by use, each family with its own ability and food, the guide linked"
   },
   {
    "id": "D-042b",

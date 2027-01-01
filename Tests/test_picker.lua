@@ -206,7 +206,7 @@ end)
 
 T.describe('D-042: Choose a pet (Hunters)', function()
   local function hunter() return session({ class = 'HUNTER', classLoc = 'Hunter', level = 12 }) end
-  T.it('a Hunter\'s My kit has the section: picks by use, each family with its own ability and food, the guide linked', function()
+  T.it('the Hunter My kit has the section: picks by use, each family with its own ability and food, the guide linked', function()
     local W, CI = hunter()
     local lines = CI.KitPage.PetLines(CI.Kit.Current().player)
     T.eq(lines[1].label, 'CHOOSE A PET')
