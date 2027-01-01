@@ -12,9 +12,10 @@
 
 ## D-042 part 1
 - **Probe E-26 extended** (ships in 1.0.5): the pet's family and family ID, each pet spell with its spell ID, training points (`C_PetInfo.GetPetTrainingPoints`, else the global, else "missing"), the pet bar's 10 slots (name, spell ID, autocast on or off: Growl), saved per class per family when a pet comes out (UNIT_PET, out of combat). At a trainer: the trainer type (pet or not) and each row's cost (training points in the 2nd value).
-- **Choose a pet** (Hunter, My kit): leveling Cat and Boar, dungeons Cat and Wolf, each with its own ability (WoWSims) and food (Warcraft Tavern Forever), guides linked. Icy Veins' hunter-pets-guide returns 403 here: its picks are not in yet.
+- **Choose a pet** (Hunter, My kit): each pick names its guide. Leveling: Warcraft Tavern Cat, Boar; Icy Veins Cat, Raptor, Bear (and it advises against Boar, shown on Boar's line). Dungeons: Warcraft Tavern Cat, Wolf. Raids: train the pet's resistance (Icy Veins). Each family with its own ability (WoWSims) and food (Warcraft Tavern). PvP picks left out.
+- **Teacher table:** `Data/PetTeachers.lua` holds the batch 1 ladders (Cower ranks 5-55 from WoWSims spelldata, matching yours) and an empty row list with a tested format; npc ID optional. Nothing displays it yet.
 - **Sources disagree on Q1:** Warcraft Tavern Forever says the new family abilities are learned by taming and cost TP; ConquestCapped says no TP. E-26 settles it.
 - **Teacher rows to fill:** `Reports/D042_Teacher_Rows_Needed.md` (each ability's ranks with pet level and spell ID, the families, the row format).
 
-## Questions
-1. Icy Veins hunter-pets-guide (Forever): which families does it recommend for leveling and dungeons, and why, in a line each?
+## Waiting on
+- Batch 1 teacher rows (`Reports/D042_Teacher_Rows_Needed.md`).

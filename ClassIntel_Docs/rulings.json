@@ -744,6 +744,18 @@
    "ruling": "E-26 saves the pet's TP, bar (autocast) and pet trainer rows' TP cost; never clicks",
    "kind": "test",
    "test": "Tests/test_check.lua#family with its ID, each pet spell with its spell ID, training points, the bar with the Growl autocast"
+  },
+  {
+   "id": "D-042b",
+   "ruling": "Choose a pet names each guide's picks; guides that disagree (Boar) are both shown",
+   "kind": "test",
+   "test": "Tests/test_picker.lua#a Hunter's My kit has the section: picks by use, each family with its own ability and food, the guide linked"
+  },
+  {
+   "id": "D-042b",
+   "ruling": "Teacher rows: npc ID optional; ability, rank, side, beast, level, zone, flags, date and how checked required",
+   "kind": "test",
+   "test": "Tests/test_picker.lua#ladders match WoWSims Forever; every row has the required fields and a known ability rank; npc optional"
   }
  ]
 }

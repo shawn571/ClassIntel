@@ -109,15 +109,16 @@ function KP.PetLines(player)
   local out, P = {}, CI.Data.PETS
   if not (P and player and player.class == 'HUNTER' and K.Data('HUNTER')) then return out end
   out[#out + 1] = { kind = 'trainerHead', label = L.PET_HEAD, pet = true }
-  for _, use in ipairs({ 'leveling', 'dungeons' }) do
-    local names = {}
-    for _, p in ipairs(P.PICKS) do for _, u in ipairs(p.uses) do if u == use then names[#names + 1] = p.family end end end
-    if #names > 0 then out[#out + 1] = { kind = 'trainerSub', text = string.format(L.PET_FOR_LINE, L.PET_FOR[use], table.concat(names, ', ')) } end
+  for _, f in ipairs(P.FOR) do
+    out[#out + 1] = { kind = 'trainerSub', text = string.format(L.PET_FOR_LINE, L.PET_FOR[f.use], P.GUIDES[f.guide].name,
+      table.concat(f.families, ', ')) }
   end
   for _, p in ipairs(P.PICKS) do
-    out[#out + 1] = { kind = 'trainerNote', pet = true,
-      text = string.format(L.PET_LINE, p.family, p.line, table.concat(p.own, ', '), table.concat(p.eats, ', ')) }
+    local t = string.format(L.PET_LINE, p.family, p.line, table.concat(p.own, ', '), table.concat(p.eats, ', '))
+    if p.against then t = t .. ' ' .. string.format(L.PET_AGAINST, P.GUIDES[p.against.guide].name, p.against.why) end
+    out[#out + 1] = { kind = 'trainerNote', pet = true, text = t }
   end
+  out[#out + 1] = { kind = 'trainerNote', pet = true, text = string.format(L.PET_RAID, P.GUIDES[P.RAID.guide].name) }
   out[#out + 1] = { kind = 'trainerNote', pet = true, text = L.PET_NOTE }
   return out
 end
@@ -182,7 +183,7 @@ end
 
 local function petTip(owner)                                       -- D-042: the pet section's sources
   local lines = { { text = L.PET_HEAD }, { text = L.PET_TIP } }
-  for _, k in ipairs({ 'best', 'families' }) do
+  for _, k in ipairs({ 'best', 'families', 'icyveins' }) do
     local g = CI.Data.PETS.GUIDES[k]
     lines[#lines + 1] = { text = string.format(L.PLAY_TIP_GUIDE, g.name, g.url), r = 0.65, g = 0.66, b = 1 }
   end

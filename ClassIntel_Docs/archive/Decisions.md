@@ -1098,3 +1098,16 @@ Then: "D-042 Hunter pets: go.
 - Open Q1 evidence: ConquestCapped Forever says the new family abilities cost no TP; confirm with E-26."
 
 Claude, within: the Icy Veins Subtlety option is left out because Improved Sinister Strike is not a Forever talent (WoWSims Forever talent trees at the pin); Remorseless Attacks alone would not be the guide's tip. Guide talents from another tree (Method: Pursuit of Justice for Protection Paladin; Puncturing Wounds, Blade Flurry, Riposte for Assassination) are left out of key-mode plans (D-019 rule 6: the spec's own tree). Druid Feline Swiftness and Warrior Tactical Mastery (Method) are not Forever talents.
+
+## D-042b (2027-01-01)
+
+The user's words: "Icy Veins Forever pet picks (hunter-pets-guide, read by Claude 2026-12-31):
+- Leveling: Cat, Raptor or Bear (Bite + Claw, two Focus spenders), depending on starting zone. Bear strong early because Swipe is a low-cooldown AoE. Advises against Boar (Bite only).
+- No dungeon-specific families; raids: max the pet's resistance for the fight (e.g. Fire).
+- PvP: fast-attacking pets (1.0-1.2 speed) push back casts.
+Add these to "Choose a pet" with source, our words.
+Cower: ConquestCapped Forever says every family learns it from wild beasts; the pet trainer doesn't sell it. Add Cower rows to the teacher table (ranks at pet 5/15/25/35/45/55).
+Teacher rows: Claude fills them in batches. Batch 1: Bite, Claw, Cower, Dash, Dive, Swipe, Prowl, Savage Rend, both sides. Make npc ID optional in Data/PetTeachers.lua (name + level + zone + side + flags required); E-26/in-game can fill IDs later. Don't block the Choose-a-pet part on the table.
+Talent plan cuts (Improved Sinister Strike not a Forever talent): agreed."
+
+Claude, within: each leveling pick names its guide (Warcraft Tavern: Cat, Boar; Icy Veins: Cat, Raptor, Bear), and the Boar disagreement is shown, not merged. PvP picks are left out (ClassIntel is for leveling and dungeons). Cower pet ranks from WoWSims spelldata (1742, 1753-1756, 16697) match the owner's levels.

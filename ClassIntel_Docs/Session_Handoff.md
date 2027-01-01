@@ -7,7 +7,7 @@ Updated 2026-12-30.
 - **Release waits for:** the owner's tests and text review; then approval to merge PR #5 and release.
 - **After release (from D-044):** the owner's Druid/Warlock `/cicheck review`; findings go in the next 1.0.x.
 - **Next:** built, not packaged: D-049 picker + talent plan, E-26 pet probe, D-042 Choose a pet (`Reports/D049_D042_Build_Report.md`). Package 1.0.5 after the owner's 1.0.4 results and fixes. Then D-042 teacher table (owner's reviewer fills `Reports/D042_Teacher_Rows_Needed.md`; E-26 settles Q1), then D-050 (E-29 first).
-- **Open owner questions:** Icy Veins pet picks; teacher rows.
+- **Open owner questions:** none; waiting on 1.0.4 results and batch 1 teacher rows.
 - **Tests:** 523 Lua (5.1 and 5.3); every Python suite; `tools/check_docs.py`.
 - **WoWSims pin:** `fd91935`.
 - **Queue:** TODO.md. Not now: hover-only text for Revive and Call Bird of Prey; Warrior Tough enemy matching Questing.

@@ -212,7 +212,9 @@ T.describe('D-042: Choose a pet (Hunters)', function()
     T.eq(lines[1].label, 'CHOOSE A PET')
     local texts = {}
     for _, x in ipairs(lines) do texts[#texts + 1] = x.text or '' end
-    T.truthy(has(texts, 'For leveling: Cat, Boar.')); T.truthy(has(texts, 'For dungeons: Cat, Wolf.'))
+    T.truthy(has(texts, 'For leveling (Warcraft Tavern (best pets)): Cat, Boar.')); T.truthy(has(texts, 'For dungeons (Warcraft Tavern (best pets)): Cat, Wolf.'))
+    T.truthy(has(texts, 'For leveling (Icy Veins (pets)): Cat, Raptor, Bear.'))
+    T.truthy(has(texts, 'Icy Veins (pets) advises against it: it has only one main attack (Bite).'), 'the guides differ on Boar: both shown')
     T.truthy(has(texts, 'Wolf: Furious Howl makes your group hit harder. Its own ability: Furious Howl. Eats meat.'))
     W:slash('/classintel', 'kit')
     T.truthy(has(CI.Review.Pages().pages.kit, 'CHOOSE A PET'))
@@ -224,11 +226,42 @@ T.describe('D-042: Choose a pet (Hunters)', function()
   end)
   T.it('each pick\'s family and own abilities are a WoWSims Forever family and ability; guides named', function()
     local _, CI = hunter()
-    local FAM = { Cat = { 'Prowl' }, Boar = { 'Charge' }, Wolf = { 'Furious Howl' } }   -- pet_families_auto_gen.go
+    local FAM = { Cat = { 'Prowl' }, Boar = { 'Charge' }, Wolf = { 'Furious Howl' }, Raptor = { 'Savage Rend' }, Bear = { 'Swipe' } }   -- pet_families_auto_gen.go
+    local picked = {}
+    for _, f in ipairs(CI.Data.PETS.FOR) do
+      T.truthy(CI.Data.PETS.GUIDES[f.guide], f.guide)
+      for _, n in ipairs(f.families) do picked[n] = true end
+    end
     for _, p in ipairs(CI.Data.PETS.PICKS) do
+      T.truthy(picked[p.family], p.family .. ' is some guide\'s pick')
       T.truthy(FAM[p.family], p.family)
       for i, a in ipairs(p.own) do T.eq(a, FAM[p.family][i]) end
-      T.truthy(#p.eats > 0 and #p.uses > 0)
+      T.truthy(#p.eats > 0)
     end
+  end)
+end)
+
+T.describe('D-042: pet teacher table', function()
+  T.it('ladders match WoWSims Forever; every row has the required fields and a known ability rank; npc optional', function()
+    local _, CI = session({ class = 'HUNTER', classLoc = 'Hunter', level = 12 })
+    local PT = CI.Data.PET_TEACH
+    T.eq(table.concat(PT.ABILITIES.Cower.ranks, ','), '5,15,25,35,45,55')
+    for name, a in pairs(PT.ABILITIES) do T.eq(#a.ranks, #a.ids, name) end
+    local SIDE = { Alliance = true, Horde = true, both = true }
+    local function valid(r)
+      local a = PT.ABILITIES[r.ability]
+      return a and type(r.rank) == 'number' and a.ranks[r.rank] ~= nil and SIDE[r.side] and type(r.beast) == 'string'
+        and type(r.level) == 'table' and r.level[1] and r.level[1] <= (r.level[2] or r.level[1]) and type(r.zone) == 'string'
+        and type(r.rare) == 'boolean' and type(r.elite) == 'boolean' and type(r.quest) == 'boolean'
+        and tostring(r.checked):match('^%d%d%d%d%-%d%d%-%d%d$') ~= nil and type(r.how) == 'string'
+        and (r.npc == nil or type(r.npc) == 'number')
+    end
+    for i, r in ipairs(PT.ROWS) do T.truthy(valid(r), 'row ' .. i) end
+    -- the check itself, on known answers
+    local good = { ability = 'Bite', rank = 2, side = 'Horde', beast = 'x', level = { 8, 9 }, zone = 'z', rare = false,
+      elite = false, quest = false, checked = '2027-01-01', how = 'page' }
+    T.truthy(valid(good), 'a row with no npc is valid')
+    good.rank = 9; T.falsy(valid(good), 'Bite has 8 ranks'); good.rank = 2
+    good.checked = nil; T.falsy(valid(good), 'a row must say when it was checked')
   end)
 end)

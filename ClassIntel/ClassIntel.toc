@@ -36,6 +36,7 @@ Data/Rotations.lua
 Data/BandSim.lua
 Data/TalentPlans.lua
 Data/Pets.lua
+Data/PetTeachers.lua
 Core/Glossary.lua
 Core/Kit.lua
 Core/Trainer.lua
